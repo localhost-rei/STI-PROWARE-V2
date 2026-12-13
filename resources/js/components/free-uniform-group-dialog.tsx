@@ -1,10 +1,23 @@
 import { useForm } from '@inertiajs/react';
-import { CheckCircle2, Gift, Hourglass, LoaderCircle, X } from 'lucide-react';
+import {
+    CircleAlert,
+    Gift,
+    Hourglass,
+    LoaderCircle,
+    RotateCw,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import FreeUniformController from '@/actions/App/Http/Controllers/FreeUniformController';
 import ConfirmDialog from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
-import { TableHeading } from '@/components/panel';
+import { LINE_BUTTON, SOLID_BUTTON, StatusTag } from '@/components/new-look';
+import {
+    WINDOW_HEAD,
+    WINDOW_ROW,
+    WindowFacts,
+    WindowTable,
+} from '@/components/report-parts';
 import {
     Dialog,
     DialogClose,
@@ -13,120 +26,198 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { formatDateOrdered, formatDateTime } from '@/lib/format';
+import { formatUnits } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import type { FreeUniformGroupDetails, FreeUniformPiece } from '@/types';
 
 type Student = FreeUniformGroupDetails['students'][number];
 
 /**
- * One group, opened with View Details: when they enrolled and who recorded
- * it, then each student with their Enrollment Form #, set and sizes, and
- * whether each piece was given. A piece still to give can be given here
- * once it arrives, in another size if the student agrees; readOnly (Sales
- * Reports) shows the group only: giving stays on the Free Uniforms page.
+ * One group, opened with View (the new look, 13 Dec 2026, from the approved
+ * picture): its numbers in one row, then each student with their Enrollment
+ * Form #, set and sizes, and whether each piece was given. A piece still to
+ * give can be given here once it arrives (only in the recorded size);
+ * readOnly (Inventory Report) shows the group only: giving stays on the Free
+ * Uniforms page.
  */
 export default function FreeUniformGroupDialog({
     open,
     details,
     onClose,
     readOnly = false,
+    failed = false,
+    onRetry,
 }: {
     open: boolean;
     /** Undefined while it loads. */
     details: FreeUniformGroupDetails | null | undefined;
     onClose: () => void;
     readOnly?: boolean;
+    /** The details could not be loaded (offline or a server error). */
+    failed?: boolean;
+    onRetry?: () => void;
 }) {
+    const pieces = details?.students.flatMap((student) => [
+        student.top,
+        student.pants,
+    ]);
+    const given = pieces?.filter((piece) => piece.given).length ?? 0;
+    const pending = (pieces?.length ?? 0) - given;
+    const waiting =
+        details?.students.filter(
+            (student) => !student.top.given || !student.pants.given,
+        ).length ?? 0;
+
     return (
         <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-            <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-5xl [&>button:last-child]:hidden">
-                {!details ? (
-                    <div className="flex flex-col items-center gap-3 px-6 py-16 text-sm font-bold text-slate-500">
-                        <DialogTitle className="sr-only">
-                            Group details
-                        </DialogTitle>
-                        <DialogDescription className="sr-only">
-                            Loading
-                        </DialogDescription>
-                        {details === null ? (
-                            'This group was not found.'
-                        ) : (
-                            <>
-                                <LoaderCircle
-                                    size={28}
-                                    className="animate-spin text-blue-600"
-                                />
-                                Loading…
-                            </>
-                        )}
-                    </div>
-                ) : (
-                    <>
-                        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-                            <div className="flex items-start gap-3">
-                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                                    <Gift size={22} />
-                                </span>
-                                <div>
-                                    <DialogTitle className="text-lg font-black text-slate-900">
-                                        Group #{details.id} · enrolled{' '}
-                                        {formatDateOrdered(details.enrolled_on)}
-                                    </DialogTitle>
-                                    <DialogDescription className="text-sm text-slate-500">
-                                        {setsSummary(details.students)} ·
-                                        recorded by {details.recorded_by} ·{' '}
-                                        {formatDateTime(details.recorded_at)}
-                                    </DialogDescription>
-                                    <GroupStatus students={details.students} />
-                                </div>
+            <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-[22px] border-slate-200 p-0 sm:max-w-225 [&>button:last-child]:hidden">
+                <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4.5">
+                    <div className="flex min-w-0 items-start gap-3">
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-100">
+                            <Gift size={21} />
+                        </span>
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <DialogTitle className="text-lg font-semibold">
+                                    {details ? `Group #${details.id}` : 'Group'}
+                                </DialogTitle>
+                                {details &&
+                                    (waiting === 0 ? (
+                                        <StatusTag tone="green">
+                                            All Given
+                                        </StatusTag>
+                                    ) : (
+                                        <StatusTag tone="amber">
+                                            {waiting} Pending
+                                        </StatusTag>
+                                    ))}
                             </div>
-                            <DialogClose className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
-                                <X size={20} />
-                                <span className="sr-only">Close</span>
-                            </DialogClose>
+                            <DialogDescription className="text-sm text-slate-500">
+                                {details
+                                    ? `Enrolled ${formatDateOrdered(details.enrolled_on)} · ${setsSummary(details.students)} · recorded by ${details.recorded_by}, ${formatDateTime(details.recorded_at)}`
+                                    : 'The students of this group and their sets'}
+                            </DialogDescription>
                         </div>
+                    </div>
+                    <DialogClose className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                        <X size={20} />
+                        <span className="sr-only">Close</span>
+                    </DialogClose>
+                </div>
 
-                        <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="min-h-0 overflow-y-auto">
+                    {failed && details === undefined ? (
+                        <div role="alert" className="px-6 py-14 text-center">
+                            <CircleAlert
+                                size={32}
+                                className="mx-auto text-red-500"
+                            />
+                            <p className="mt-3 text-base font-semibold">
+                                The details could not be loaded
+                            </p>
+                            <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+                                Check your internet connection and try again.
+                            </p>
+                            {onRetry && (
+                                <button
+                                    type="button"
+                                    data-test="try-again"
+                                    onClick={onRetry}
+                                    className={cn(
+                                        LINE_BUTTON,
+                                        'mt-4 h-9 px-3.75 text-sm',
+                                    )}
+                                >
+                                    <RotateCw size={15} />
+                                    Try again
+                                </button>
+                            )}
+                        </div>
+                    ) : details === null ? (
+                        <p className="px-6 py-14 text-center text-sm text-slate-500">
+                            This group was not found.
+                        </p>
+                    ) : details === undefined ? (
+                        <div
+                            role="status"
+                            className="flex items-center justify-center gap-2 px-6 py-16 text-sm text-slate-500"
+                        >
+                            <LoaderCircle size={18} className="animate-spin" />
+                            Loading…
+                        </div>
+                    ) : (
+                        <>
+                            <WindowFacts
+                                facts={[
+                                    [
+                                        'Students',
+                                        details.students.length.toLocaleString(
+                                            'en-PH',
+                                        ),
+                                    ],
+                                    ['Sets', setsShort(details.students)],
+                                    [
+                                        'Given',
+                                        <span
+                                            key="given"
+                                            className="text-green-700"
+                                        >
+                                            {formatUnits(given, 'Piece')}
+                                        </span>,
+                                    ],
+                                    [
+                                        'Pending',
+                                        <span
+                                            key="pending"
+                                            className={cn(
+                                                pending > 0 && 'text-amber-700',
+                                            )}
+                                        >
+                                            {formatUnits(pending, 'Piece')}
+                                        </span>,
+                                    ],
+                                ]}
+                            />
                             {details.note && (
-                                <p className="border-b border-slate-100 px-6 py-3 text-sm text-slate-600">
+                                <p className="border-b border-slate-200 px-6 py-2.5 text-[13px] text-slate-500">
                                     Note: {details.note}
                                 </p>
                             )}
-                            <div className="overflow-x-auto">
-                                <table className="w-full min-w-200">
-                                    <thead className="bg-slate-50">
-                                        <tr>
-                                            <TableHeading>Student</TableHeading>
-                                            {mixedSets(details.students) && (
-                                                <TableHeading>Set</TableHeading>
+                            <WindowTable minWidth="min-w-160">
+                                <thead>
+                                    <tr className={WINDOW_HEAD}>
+                                        <th>Student</th>
+                                        {mixedSets(details.students) && (
+                                            <th>Set</th>
+                                        )}
+                                        <th>Top</th>
+                                        <th>Bottom</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {details.students.map((student) => (
+                                        <StudentRow
+                                            key={student.id}
+                                            student={student}
+                                            showSet={mixedSets(
+                                                details.students,
                                             )}
-                                            <TableHeading>Top</TableHeading>
-                                            <TableHeading>Bottom</TableHeading>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {details.students.map((student) => (
-                                            <StudentRow
-                                                key={student.id}
-                                                student={student}
-                                                showSet={mixedSets(
-                                                    details.students,
-                                                )}
-                                                readOnly={readOnly}
-                                            />
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+                                            readOnly={readOnly}
+                                        />
+                                    ))}
+                                </tbody>
+                            </WindowTable>
+                        </>
+                    )}
+                </div>
 
-                        <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 px-6 py-3">
-                            <DialogClose className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50">
-                                Close
-                            </DialogClose>
-                        </div>
-                    </>
-                )}
+                <div className="flex justify-end border-t border-slate-200 px-6 py-3.5">
+                    <DialogClose
+                        className={cn(LINE_BUTTON, 'h-9.5 px-4 text-sm')}
+                    >
+                        Close
+                    </DialogClose>
+                </div>
             </DialogContent>
         </Dialog>
     );
@@ -149,27 +240,17 @@ function setsSummary(students: Student[]): string {
     return [...counts].map(([name, count]) => `${name} × ${count}`).join(' · ');
 }
 
-function mixedSets(students: Student[]): boolean {
-    return new Set(students.map((student) => student.set_name)).size > 1;
+/** "5 BSTM", or "3 sets" when the group has several. */
+function setsShort(students: Student[]): string {
+    const names = new Set(students.map((student) => student.set_name));
+
+    return names.size === 1
+        ? `${students.length} ${[...names][0]}`
+        : `${names.size} kinds`;
 }
 
-/** All given, or how many students still wait for a piece. */
-function GroupStatus({ students }: { students: Student[] }) {
-    const waiting = students.filter(
-        (student) => !student.top.given || !student.pants.given,
-    ).length;
-
-    return waiting === 0 ? (
-        <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-200">
-            <CheckCircle2 size={13} />
-            All given
-        </span>
-    ) : (
-        <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-black text-amber-800 ring-1 ring-amber-200">
-            <Hourglass size={13} />
-            {waiting} {waiting === 1 ? 'student' : 'students'} pending
-        </span>
-    );
+function mixedSets(students: Student[]): boolean {
+    return new Set(students.map((student) => student.set_name)).size > 1;
 }
 
 function StudentRow({
@@ -185,30 +266,26 @@ function StudentRow({
 
     return (
         <>
-            <tr className="border-t border-slate-100 align-top text-sm">
-                <td className="px-5 py-4">
-                    <p className="font-black text-slate-900">{student.name}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+            <tr className={WINDOW_ROW}>
+                <td>
+                    <span className="block font-semibold">{student.name}</span>
+                    <span className="block text-[13px] text-slate-500">
                         Form #{student.enrollment_form_number}
                         {student.course_section &&
                             ` · ${student.course_section}`}
-                    </p>
+                    </span>
                 </td>
-                {showSet && (
-                    <td className="px-5 py-4 font-bold text-slate-700">
-                        {student.set_name}
-                    </td>
-                )}
-                <td className="px-5 py-4">
+                {showSet && <td>{student.set_name}</td>}
+                <td>
                     <PieceStatus piece={student.top} />
                 </td>
-                <td className="px-5 py-4">
+                <td>
                     <PieceStatus piece={student.pants} />
                 </td>
             </tr>
             {owed && (
-                <tr className="bg-amber-50/50">
-                    <td colSpan={showSet ? 4 : 3} className="px-5 pb-4">
+                <tr>
+                    <td colSpan={showSet ? 4 : 3} className="px-6 pb-3">
                         <GiveRest student={student} />
                     </td>
                 </tr>
@@ -217,41 +294,28 @@ function StudentRow({
     );
 }
 
-/** "Polo M ✓" when given; "Polo M" with Still to give when not. */
+/** "Polo M" with Given in green, or Pending in amber. */
 function PieceStatus({ piece }: { piece: FreeUniformPiece }) {
-    if (piece.given) {
-        return (
-            <p className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                {piece.name} {piece.size}
-                <CheckCircle2
-                    size={15}
-                    className="text-emerald-600"
-                    aria-label="Given"
-                />
-            </p>
-        );
-    }
-
     return (
-        <div>
-            <p className="font-bold text-slate-800">
+        <>
+            <span className="block font-medium">
                 {piece.name} {piece.size}
-            </p>
-            <p
+            </span>
+            <span
                 className={cn(
-                    'mt-0.5 inline-flex items-center gap-1 text-xs font-black text-amber-700',
+                    'block text-[13px]',
+                    piece.given ? 'text-green-700' : 'text-amber-700',
                 )}
             >
-                <Hourglass size={13} />
-                Pending
-            </p>
-        </div>
+                {piece.given ? 'Given' : 'Pending'}
+            </span>
+        </>
     );
 }
 
 /**
  * Give the pieces still to give, only in the size recorded for the student
- * (no other size). Give now works only when that size has stock.
+ * (no other size). Give Now works only when that size has stock.
  */
 function GiveRest({ student }: { student: Student }) {
     const form = useForm({});
@@ -286,43 +350,54 @@ function GiveRest({ student }: { student: Student }) {
         });
 
     return (
-        <div className="space-y-2 rounded-xl border border-amber-200 bg-white px-4 py-3">
-            <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm font-black text-amber-800">
-                    Arrived? Give it now:
-                </span>
-                {/* Only the recorded size, with what is left of it. */}
-                {owed.map((piece) => (
-                    <span
-                        key={piece.label}
-                        className={cn(
-                            'rounded-xl border px-3 py-2 text-sm font-bold',
-                            piece.inStock
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                : 'border-red-200 bg-red-50 text-red-700',
-                        )}
-                    >
-                        {piece.label} —{' '}
-                        {piece.inStock ? `${piece.left} left` : 'out of stock'}
+        <div
+            data-test="give-rest"
+            className="rounded-xl border border-amber-200 bg-amber-50 px-3.75 py-2.5 text-sm text-amber-900"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex min-w-0 items-start gap-2">
+                    <Hourglass size={16} className="mt-0.5 shrink-0" />
+                    <span>
+                        {student.name} is waiting for{' '}
+                        {owed.map((piece, index) => (
+                            <span key={piece.label}>
+                                {index > 0 && ' and '}
+                                <b className="font-semibold">{piece.label}</b> (
+                                {piece.inStock
+                                    ? `${piece.left} left in stock`
+                                    : 'out of stock'}
+                                )
+                            </span>
+                        ))}
+                        .
                     </span>
-                ))}
+                </p>
                 <button
                     type="button"
+                    data-test="give-now"
                     // Only the recorded size, and only when it has stock.
                     disabled={form.processing || leaving.length === 0}
+                    title={
+                        leaving.length === 0
+                            ? 'Out of stock. Give it after Stock In.'
+                            : undefined
+                    }
                     onClick={() => setConfirming(true)}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0D6EFD] px-4 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className={cn(
+                        SOLID_BUTTON,
+                        'h-8.5 px-3.25 text-[13px] disabled:pointer-events-none disabled:opacity-40',
+                    )}
                 >
                     {form.processing ? (
                         <LoaderCircle size={15} className="animate-spin" />
                     ) : (
                         <Gift size={15} />
                     )}
-                    Give now
+                    Give Now
                 </button>
             </div>
             {stayingOwed.length > 0 && (
-                <p className="text-xs font-bold text-red-600">
+                <p className="mt-1 text-[13px] text-red-700">
                     {stayingOwed.map((piece) => piece.label).join(' and ')}{' '}
                     {stayingOwed.length === 1 ? 'is' : 'are'} out of stock. Give{' '}
                     {stayingOwed.length === 1 ? 'it' : 'them'} after Stock In.
@@ -336,11 +411,13 @@ function GiveRest({ student }: { student: Student }) {
                 }
             />
             <ConfirmDialog
+                newLook
                 open={confirming}
                 title={`Give ${student.name} the rest of the free set?`}
                 description={`${leaving.map((piece) => piece.label).join(' and ')} ${leaving.length === 1 ? 'leaves' : 'leave'} the stock now, as Free (promo).${stayingOwed.length > 0 ? ` ${stayingOwed.map((piece) => piece.label).join(' and ')} ${stayingOwed.length === 1 ? 'is' : 'are'} out of stock and ${stayingOwed.length === 1 ? 'stays' : 'stay'} pending.` : ''} This cannot be undone.`}
                 cancelLabel="Check again"
-                confirmLabel="Give now"
+                confirmLabel="Give Now"
+                confirmIcon={Gift}
                 busy={form.processing}
                 onConfirm={give}
                 onClose={() => setConfirming(false)}

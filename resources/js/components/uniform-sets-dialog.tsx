@@ -1,9 +1,23 @@
 import { useForm } from '@inertiajs/react';
-import { LoaderCircle, Pencil, Plus, Save, Shirt, X } from 'lucide-react';
+import {
+    ArrowLeft,
+    LoaderCircle,
+    Pencil,
+    Plus,
+    Save,
+    Shirt,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import UniformSetController from '@/actions/App/Http/Controllers/UniformSetController';
 import DraftRestoredNotice from '@/components/draft-restored-notice';
-import InputError from '@/components/input-error';
+import { LINE_BUTTON, SOLID_BUTTON } from '@/components/new-look';
+import { Field, InputBox, SelectBox } from '@/components/product-form-parts';
+import {
+    WINDOW_HEAD,
+    WINDOW_ROW,
+    WindowTable,
+} from '@/components/report-parts';
 import {
     Dialog,
     DialogClose,
@@ -11,11 +25,11 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Checkbox } from '@/components/ui/checkbox';
-import type { UniformSetOption } from '@/types';
 import { useFormDraft } from '@/hooks/use-form-draft';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { confirmLeave } from '@/lib/back-guard';
+import { cn } from '@/lib/utils';
+import type { UniformSetOption } from '@/types';
 
 type SetForm = {
     name: string;
@@ -27,15 +41,15 @@ type SetForm = {
     sold_as_set: boolean;
 };
 
-const inputClasses =
-    'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100';
+const BUTTON = 'h-9.5 px-4 text-sm';
 
 /**
- * The uniform sets, one per course: what its free set is made of (the
- * blouse and / or polo, and the pants), each an existing product with its
- * own Item Code and sizes. Sold as a set, students can also buy it
- * whole in the store, at what its pieces cost (girls choose the ladies'
- * pants or the skirt). Add a set, or change one.
+ * The uniform sets, one per course (the new look, 13 Dec 2026, from the
+ * approved pictures): what its free set is made of (the blouse and / or
+ * polo, and the pants), each an existing product with its own Item Code and
+ * sizes. Sold as a set, students can also buy it whole in the store, at
+ * what its pieces cost (girls choose the ladies' pants or the skirt). Add a
+ * set, or change one.
  */
 export default function UniformSetsDialog({
     open,
@@ -63,125 +77,179 @@ export default function UniformSetsDialog({
             open={open}
             onOpenChange={(isOpen) => !isOpen && confirmLeave(close)}
         >
-            <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-2xl [&>button:last-child]:hidden">
-                <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+            <DialogContent
+                className={cn(
+                    'flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-[22px] border-slate-200 p-0 [&>button:last-child]:hidden',
+                    editing === null ? 'sm:max-w-250' : 'sm:max-w-160',
+                )}
+            >
+                <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4.5">
                     <div className="flex items-start gap-3">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                            <Shirt size={22} />
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-100">
+                            <Shirt size={21} />
                         </span>
                         <div>
-                            <DialogTitle className="text-lg font-black text-slate-900">
-                                Uniform sets
+                            <DialogTitle className="text-lg font-semibold">
+                                {editing === null
+                                    ? 'Uniform Sets'
+                                    : editing === 'new'
+                                      ? 'Add a Set'
+                                      : `Change the ${editing.name} Set`}
                             </DialogTitle>
                             <DialogDescription className="text-sm text-slate-500">
-                                One set per course: a polo and pants (male), or
-                                a blouse and ladies&apos; pants or a skirt
-                                (female).
+                                {editing === null
+                                    ? "One set per course: a polo and pants (male), or a blouse and ladies' pants or a skirt (female)."
+                                    : 'One set per course.'}
                             </DialogDescription>
                         </div>
                     </div>
-                    <DialogClose className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                    <DialogClose className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
                         <X size={20} />
                         <span className="sr-only">Close</span>
                     </DialogClose>
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                    {editing !== null ? (
-                        <SetEditor
-                            key={editing === 'new' ? 'new' : editing.id}
-                            set={editing === 'new' ? null : editing}
-                            products={products}
-                            onDone={() => setEditing(null)}
-                        />
-                    ) : (
-                        <div className="space-y-3">
+                {editing !== null ? (
+                    <SetEditor
+                        key={editing === 'new' ? 'new' : editing.id}
+                        set={editing === 'new' ? null : editing}
+                        products={products}
+                        onDone={() => setEditing(null)}
+                    />
+                ) : (
+                    <>
+                        <div className="min-h-0 overflow-y-auto">
                             {sets.length === 0 ? (
-                                <p className="rounded-2xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                                <p className="px-6 py-12 text-center text-sm text-slate-500">
                                     No uniform set yet. Add one for each course,
                                     e.g. BSIT.
                                 </p>
                             ) : (
-                                sets.map((set) => (
-                                    <div
-                                        key={set.id}
-                                        className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 p-4"
-                                    >
-                                        <div className="min-w-0 text-sm">
-                                            <p className="font-black text-slate-900">
-                                                {set.name} set
-                                            </p>
-                                            <p className="mt-1 text-slate-600">
-                                                Top:{' '}
-                                                {[
-                                                    set.blouse?.product_name,
-                                                    set.polo?.product_name,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' or ')}
-                                            </p>
-                                            <p className="text-slate-600">
-                                                Pants:{' '}
-                                                {set.pants?.product_name ?? '—'}
-                                            </p>
-                                            {(set.ladies_pants ||
-                                                set.skirt) && (
-                                                <p className="text-slate-600">
-                                                    For girls buying the set:{' '}
+                                <WindowTable minWidth="min-w-190">
+                                    <thead>
+                                        <tr className={WINDOW_HEAD}>
+                                            <th>Set</th>
+                                            <th>Top</th>
+                                            <th>Pants</th>
+                                            <th className="text-right">
+                                                Given To
+                                            </th>
+                                            <th>
+                                                <span className="sr-only">
+                                                    Change
+                                                </span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {sets.map((set) => (
+                                            <tr
+                                                key={set.id}
+                                                data-test="uniform-set-row"
+                                                className={cn(
+                                                    WINDOW_ROW,
+                                                    'align-middle',
+                                                )}
+                                            >
+                                                <td>
+                                                    <span className="block font-semibold">
+                                                        {set.name} set
+                                                    </span>
+                                                    <span
+                                                        className={cn(
+                                                            'block text-[13px]',
+                                                            set.sold_as_set
+                                                                ? 'text-blue-700'
+                                                                : 'text-slate-500',
+                                                        )}
+                                                    >
+                                                        {set.sold_as_set
+                                                            ? 'Sold as a set in the store'
+                                                            : 'Not sold as a set in the store'}
+                                                    </span>
+                                                </td>
+                                                <td>
                                                     {[
-                                                        set.ladies_pants
+                                                        set.blouse
                                                             ?.product_name,
-                                                        set.skirt?.product_name,
+                                                        set.polo?.product_name,
                                                     ]
                                                         .filter(Boolean)
-                                                        .join(' or ')}
-                                                </p>
-                                            )}
-                                            <p
-                                                className={`mt-1 text-xs font-bold ${set.sold_as_set ? 'text-blue-700' : 'text-slate-400'}`}
-                                            >
-                                                {set.sold_as_set
-                                                    ? 'Sold as a set in the store'
-                                                    : 'Not sold as a set in the store'}
-                                            </p>
-                                            <p className="mt-1 text-xs text-slate-400">
-                                                Given to {set.students_count}{' '}
-                                                {set.students_count === 1
-                                                    ? 'student'
-                                                    : 'students'}
-                                            </p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setEditing(set)}
-                                            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-black text-blue-700 transition hover:bg-blue-100"
-                                        >
-                                            <Pencil size={14} />
-                                            Change
-                                        </button>
-                                    </div>
-                                ))
+                                                        .join(' or ') || '—'}
+                                                </td>
+                                                <td>
+                                                    <span className="block">
+                                                        {set.pants
+                                                            ?.product_name ??
+                                                            '—'}
+                                                    </span>
+                                                    {(set.ladies_pants ||
+                                                        set.skirt) && (
+                                                        <span className="block text-[13px] text-slate-500">
+                                                            Girls:{' '}
+                                                            {[
+                                                                set.ladies_pants
+                                                                    ?.product_name,
+                                                                set.skirt
+                                                                    ?.product_name,
+                                                            ]
+                                                                .filter(Boolean)
+                                                                .join(' or ')}
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="text-right whitespace-nowrap">
+                                                    {set.students_count}{' '}
+                                                    {set.students_count === 1
+                                                        ? 'student'
+                                                        : 'students'}
+                                                </td>
+                                                <td className="text-right">
+                                                    <button
+                                                        type="button"
+                                                        data-test="change-set"
+                                                        onClick={() =>
+                                                            setEditing(set)
+                                                        }
+                                                        className={cn(
+                                                            LINE_BUTTON,
+                                                            'h-8 px-3 text-[13px]',
+                                                        )}
+                                                    >
+                                                        <Pencil size={14} />
+                                                        Change
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </WindowTable>
                             )}
-
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-6 py-3.5">
                             <button
                                 type="button"
+                                data-test="add-set"
                                 onClick={() => setEditing('new')}
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700"
+                                className={cn(SOLID_BUTTON, BUTTON)}
                             >
                                 <Plus size={16} />
-                                Add a set
+                                Add a Set
                             </button>
+                            <DialogClose className={cn(LINE_BUTTON, BUTTON)}>
+                                Close
+                            </DialogClose>
                         </div>
-                    )}
-                </div>
+                    </>
+                )}
             </DialogContent>
         </Dialog>
     );
 }
 
 /**
- * Add a set, or change one: its course name, its products, and the price
- * students pay for the whole set in the store.
+ * Add a set, or change one: its course name, its products, and whether
+ * students can buy the whole set in the store.
  */
 function SetEditor({
     set,
@@ -219,13 +287,20 @@ function SetEditor({
         field: keyof Omit<SetForm, 'name' | 'sold_as_set'>,
         label: string,
         hint: string,
+        required = false,
     ) => (
-        <label className="grid gap-1.5">
-            <span className="text-sm font-black text-slate-700">{label}</span>
-            <select
+        <Field
+            id={`uniform-set-${field}`}
+            label={label}
+            error={errors[field]}
+            required={required && data[field] === ''}
+        >
+            <SelectBox
+                id={`uniform-set-${field}`}
                 value={data[field]}
+                chosen={data[field] !== ''}
+                invalid={Boolean(errors[field])}
                 onChange={(event) => setData(field, event.target.value)}
-                className={inputClasses}
             >
                 <option value="">{hint}</option>
                 {products.map((product) => (
@@ -233,9 +308,8 @@ function SetEditor({
                         {product.name}
                     </option>
                 ))}
-            </select>
-            <InputError message={errors[field]} />
-        </label>
+            </SelectBox>
+        </Field>
     );
 
     return (
@@ -256,113 +330,139 @@ function SetEditor({
                     form.post(UniformSetController.store().url, options);
                 }
             }}
-            className="space-y-4"
+            className="flex min-h-0 flex-col"
         >
             {unsaved.prompt}
-            <p className="text-base font-black text-slate-900">
-                {set ? `Change the ${set.name} set` : 'Add a set'}
-            </p>
-            {draft.restored && (
-                <DraftRestoredNotice
-                    onDiscard={draft.discard}
-                    onDismiss={draft.dismiss}
-                />
-            )}
-
-            <label className="grid gap-1.5">
-                <span className="text-sm font-black text-slate-700">
-                    Course
-                </span>
-                <input
-                    value={data.name}
-                    onChange={(event) => setData('name', event.target.value)}
-                    maxLength={60}
-                    placeholder="e.g. BSIT"
-                    className={inputClasses}
-                    autoFocus
-                />
-                <InputError message={errors.name} />
-            </label>
-
-            {productSelect(
-                'blouse_product_id',
-                'Blouse (for female students)',
-                'No blouse',
-            )}
-            {productSelect(
-                'polo_product_id',
-                'Polo (for male students)',
-                'No polo',
-            )}
-            {productSelect('pants_product_id', 'Pants', 'Choose the pants…')}
-
-            <div className="space-y-4 rounded-2xl border border-blue-100 bg-blue-50/40 p-4">
-                <label className="flex cursor-pointer items-start gap-3">
-                    <Checkbox
-                        checked={data.sold_as_set}
-                        onCheckedChange={(checked) =>
-                            setData('sold_as_set', checked === true)
-                        }
-                        aria-invalid={Boolean(errors.sold_as_set)}
-                        className="mt-0.5 size-5"
+            <div className="min-h-0 space-y-3.5 overflow-y-auto px-6 py-4">
+                {draft.restored && (
+                    <DraftRestoredNotice
+                        newLook
+                        onDiscard={draft.discard}
+                        onDismiss={draft.dismiss}
                     />
-                    <span>
-                        <span className="block text-sm font-black text-slate-900">
-                            Sell this set in the store
-                        </span>
-                        <span className="block text-xs leading-5 text-slate-500">
-                            Students can buy the top and bottom together, at
-                            what the two cost. Boys get the polo and pants;
-                            girls get the blouse and the ladies' pants or the
-                            skirt.
-                        </span>
-                    </span>
-                </label>
-                <InputError message={errors.sold_as_set} />
-                {productSelect(
-                    'ladies_pants_product_id',
-                    "Ladies' Pants (for girls)",
-                    "No ladies' pants",
                 )}
+
+                <Field
+                    id="uniform-set-name"
+                    label="Course"
+                    error={errors.name}
+                    required={data.name.trim() === ''}
+                >
+                    <InputBox
+                        id="uniform-set-name"
+                        value={data.name}
+                        onChange={(event) =>
+                            setData('name', event.target.value)
+                        }
+                        maxLength={60}
+                        placeholder="e.g. BSIT"
+                        invalid={Boolean(errors.name)}
+                        autoFocus
+                    />
+                </Field>
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                    {productSelect(
+                        'polo_product_id',
+                        'Polo (for male students)',
+                        'No polo',
+                    )}
+                    {productSelect(
+                        'blouse_product_id',
+                        'Blouse (for female students)',
+                        'No blouse',
+                    )}
+                </div>
                 {productSelect(
-                    'skirt_product_id',
-                    'Skirt (for girls)',
-                    'No skirt',
+                    'pants_product_id',
+                    'Pants',
+                    'Choose the pants…',
+                    true,
                 )}
+
+                <div className="space-y-3 rounded-[14px] border border-slate-200 p-3.5">
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                        <input
+                            type="checkbox"
+                            data-test="sold-as-set"
+                            checked={data.sold_as_set}
+                            onChange={(event) =>
+                                setData('sold_as_set', event.target.checked)
+                            }
+                            aria-invalid={Boolean(errors.sold_as_set)}
+                            className="mt-0.5 size-4.5 shrink-0 accent-slate-900"
+                        />
+                        <span>
+                            <span className="block text-sm font-medium">
+                                Sell this set in the store
+                            </span>
+                            <span className="block text-[13px] leading-5 text-slate-500">
+                                Students can buy the top and bottom together, at
+                                what the two cost. Boys get the polo and pants;
+                                girls get the blouse and the ladies&apos; pants
+                                or the skirt.
+                            </span>
+                        </span>
+                    </label>
+                    {errors.sold_as_set && (
+                        <p className="text-[13px] text-red-700">
+                            {errors.sold_as_set}
+                        </p>
+                    )}
+                    <div className="grid gap-3.5 sm:grid-cols-2">
+                        {productSelect(
+                            'ladies_pants_product_id',
+                            "Ladies' Pants (for girls)",
+                            "No ladies' pants",
+                        )}
+                        {productSelect(
+                            'skirt_product_id',
+                            'Skirt (for girls)',
+                            'No skirt',
+                        )}
+                    </div>
+                </div>
+
+                <p className="text-[13px] leading-5 text-slate-500">
+                    Each is a product in Products, with its own Item Code and
+                    sizes. A product not there yet? Add it in Products first.
+                    {set &&
+                        ' Students already given this set keep the pieces they got.'}
+                </p>
             </div>
 
-            <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
-                Each is a product in Products, with its own Item Code and sizes.
-                A product not there yet? Add it in Products first.
-                {set &&
-                    ' Students already given this set keep the pieces they got.'}
-            </p>
-
-            <div className="flex justify-end gap-3">
-                {/* Cancel throws what was typed away (asks first). */}
+            <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-3.5">
+                {/* Going back throws what was typed away (asks first). */}
                 <button
                     type="button"
+                    data-test="back-to-sets"
                     onClick={() =>
                         unsaved.confirmDiscard(() => {
                             draft.discard();
                             onDone();
                         })
                     }
-                    className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
+                    className={cn(LINE_BUTTON, BUTTON)}
                 >
-                    Cancel
+                    <ArrowLeft size={16} />
+                    Back to Sets
                 </button>
                 <button
                     type="submit"
+                    data-test="save-set"
                     disabled={processing}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className={cn(
+                        SOLID_BUTTON,
+                        BUTTON,
+                        'disabled:pointer-events-none disabled:opacity-40',
+                    )}
                 >
                     {processing ? (
-                        <LoaderCircle size={17} className="animate-spin" />
+                        <LoaderCircle size={16} className="animate-spin" />
                     ) : (
-                        <Save size={17} />
+                        <Save size={16} />
                     )}
-                    Save set
+                    Save Set
                 </button>
             </div>
         </form>

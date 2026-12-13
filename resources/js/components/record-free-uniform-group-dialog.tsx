@@ -6,7 +6,8 @@ import FreeUniformController from '@/actions/App/Http/Controllers/FreeUniformCon
 import ConfirmDialog from '@/components/confirm-dialog';
 import DraftRestoredNotice from '@/components/draft-restored-notice';
 import InputError from '@/components/input-error';
-import RequiredLabel, { RequiredNote } from '@/components/required-label';
+import { LINE_BUTTON, SOLID_BUTTON } from '@/components/new-look';
+import RequiredLabel from '@/components/required-label';
 import {
     Dialog,
     DialogClose,
@@ -25,6 +26,7 @@ import type {
 import { useFormDraft } from '@/hooks/use-form-draft';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { confirmLeave } from '@/lib/back-guard';
+import { openCalendar } from '@/lib/open-calendar';
 
 type StudentInput = {
     key: number;
@@ -159,7 +161,16 @@ type GroupForm = {
 };
 
 const inputClasses =
-    'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 aria-invalid:border-red-400 aria-invalid:ring-2 aria-invalid:ring-red-100';
+    'h-10 w-full rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-medium text-slate-950 outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-400 focus:ring-4 focus:ring-blue-100 aria-invalid:border-red-400 aria-invalid:ring-4 aria-invalid:ring-red-100';
+
+/** A Blouse / Polo (or bottom) choice: grey, the chosen one white. */
+const choiceClasses = (chosen: boolean) =>
+    cn(
+        'h-8.5 rounded-lg text-sm font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-40',
+        chosen
+            ? 'bg-white text-slate-950 shadow-[0_1px_2px_rgba(15,23,42,0.14)]'
+            : 'text-slate-500 hover:text-slate-950',
+    );
 
 /** A student card's boxes, as named in the list of problems. */
 const STUDENT_FIELDS: Record<string, string> = {
@@ -174,7 +185,8 @@ const STUDENT_FIELDS: Record<string, string> = {
 };
 
 /**
- * The Record a group pop-up: the date the students enrolled together, then
+ * The Record a Group window (the new look, 13 Dec 2026; required boxes show
+ * only the red star): the date the students enrolled together, then
  * one card per student (at least the promo's group size): name, Enrollment
  * Form #, course / section, the course's set, Blouse or Polo with its size,
  * and the bottom with its size (the pants with the polo; the ladies' pants
@@ -199,7 +211,7 @@ export default function RecordFreeUniformGroupDialog({
             open={open}
             onOpenChange={(isOpen) => !isOpen && confirmLeave(onClose)}
         >
-            <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-5xl [&>button:last-child]:hidden">
+            <DialogContent className="flex max-h-[94vh] flex-col gap-0 overflow-hidden rounded-[22px] border-slate-200 p-0 sm:max-w-225 [&>button:last-child]:hidden">
                 {open && (
                     <GroupForm
                         sets={sets}
@@ -508,23 +520,25 @@ function GroupForm({
         >
             {unsaved.prompt}
             <ConfirmDialog
+                newLook
                 open={confirming}
                 title={`Record ${students} ${students === 1 ? 'student' : 'students'} and give their free ${students === 1 ? 'set' : 'sets'}?`}
                 description={`${leaveTheStock}${outOfStock} This cannot be undone.`}
                 cancelLabel="Check again"
-                confirmLabel="Record the group"
+                confirmLabel="Record the Group"
+                confirmIcon={Gift}
                 busy={form.processing}
                 onConfirm={record}
                 onClose={() => setConfirming(false)}
             />
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4.5">
                 <div className="flex items-start gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                        <Gift size={22} />
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-100">
+                        <Gift size={21} />
                     </span>
                     <div>
-                        <DialogTitle className="text-lg font-black text-slate-900">
-                            Record a group
+                        <DialogTitle className="text-lg font-semibold">
+                            Record a Group
                         </DialogTitle>
                         <DialogDescription className="text-sm text-slate-500">
                             At least {groupSize} students who enrolled together.
@@ -532,28 +546,29 @@ function GroupForm({
                         </DialogDescription>
                     </div>
                 </div>
-                <DialogClose className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                <DialogClose className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
                     <X size={20} />
                     <span className="sr-only">Close</span>
                 </DialogClose>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/60 px-6 py-5">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4">
                 {draft.restored && (
                     <DraftRestoredNotice
+                        newLook
                         onDiscard={draft.discard}
                         onDismiss={draft.dismiss}
                     />
                 )}
-                <RequiredNote saveLabel="Save and give the sets" />
                 <div
                     id="free-uniform-details"
-                    className="grid scroll-mt-4 gap-4 sm:grid-cols-[14rem_1fr]"
+                    className="grid scroll-mt-4 gap-3 sm:grid-cols-[15rem_1fr]"
                 >
                     <label className="grid gap-1.5">
-                        <span className="text-sm font-black text-slate-700">
-                            {/* "required" goes once the box is right. */}
+                        <span className="text-sm font-medium">
+                            {/* The red star goes once the box is right. */}
                             <RequiredLabel
+                                starOnly
                                 required={openChecks.has('enrolled_on')}
                             >
                                 Date enrolled
@@ -563,6 +578,7 @@ function GroupForm({
                             type="date"
                             value={data.enrolled_on}
                             max={today}
+                            onClick={openCalendar}
                             onChange={(event) => {
                                 clear(['enrolled_on']);
                                 setData('enrolled_on', event.target.value);
@@ -573,9 +589,7 @@ function GroupForm({
                         <InputError message={shownErrors.enrolled_on} />
                     </label>
                     <label className="grid gap-1.5">
-                        <span className="text-sm font-black text-slate-700">
-                            Note (optional)
-                        </span>
+                        <span className="text-sm font-medium">Note</span>
                         <input
                             value={data.note}
                             onChange={(event) => {
@@ -613,19 +627,20 @@ function GroupForm({
                     id="free-uniform-students"
                     type="button"
                     onClick={addStudent}
-                    className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-black text-blue-700 shadow-sm transition hover:bg-blue-50"
+                    className={cn(LINE_BUTTON, 'h-9 px-3.75 text-sm')}
                 >
                     <Plus size={16} />
-                    Add a student
+                    Add a Student
                 </button>
                 <InputError message={errors.students} />
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t border-slate-200 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <p
+                    data-test="group-count"
                     className={cn(
-                        'text-sm font-bold',
-                        tooFew ? 'text-amber-700' : 'text-slate-600',
+                        'text-sm font-semibold',
+                        tooFew ? 'text-amber-700' : 'text-slate-950',
                     )}
                 >
                     {data.students.length}{' '}
@@ -634,7 +649,7 @@ function GroupForm({
                     {data.students.length === 1 ? 'set' : 'sets'}
                     {tooFew && ` · add at least ${groupSize}`}
                     {!tooFew && checks.length > 0 && (
-                        <span className="block text-xs font-bold text-amber-700">
+                        <span className="block text-[13px] font-normal text-amber-700">
                             Save works once{' '}
                             {checks.length === 1
                                 ? '1 field is'
@@ -643,7 +658,7 @@ function GroupForm({
                         </span>
                     )}
                 </p>
-                <div className="flex justify-end gap-3">
+                <div className="flex justify-end gap-2">
                     {/* Cancel throws what was typed away (asks first); an
                         accidental close keeps it as a draft. */}
                     <button
@@ -654,7 +669,7 @@ function GroupForm({
                                 onClose();
                             })
                         }
-                        className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
+                        className={cn(LINE_BUTTON, 'h-9.5 px-4 text-sm')}
                     >
                         Cancel
                     </button>
@@ -672,7 +687,10 @@ function GroupForm({
                         <button
                             type="submit"
                             disabled={processing || !canSave}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-700 disabled:pointer-events-none disabled:opacity-60"
+                            className={cn(
+                                SOLID_BUTTON,
+                                'h-9.5 px-4 text-sm disabled:pointer-events-none disabled:opacity-40',
+                            )}
                             data-test="save-free-uniform-group"
                         >
                             {processing ? (
@@ -683,7 +701,7 @@ function GroupForm({
                             ) : (
                                 <Gift size={17} />
                             )}
-                            Save and give the sets
+                            Save and Give the Sets
                         </button>
                     </span>
                 </div>
@@ -747,25 +765,26 @@ function StudentCard({
     return (
         <section
             id={`free-uniform-student-${index}`}
-            className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="scroll-mt-4 rounded-[14px] border border-slate-200 bg-white px-4 py-3.5"
         >
             <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="text-sm font-black text-slate-900">
-                    Student {number}
-                </p>
+                <p className="text-[15px] font-semibold">Student {number}</p>
                 {canRemove && (
                     <button
                         type="button"
                         onClick={onRemove}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-black text-red-700 transition hover:bg-red-100"
+                        className={cn(
+                            LINE_BUTTON,
+                            'h-8 px-2.75 text-[13px] text-red-700 hover:border-red-200 hover:bg-red-50',
+                        )}
                     >
-                        <Trash2 size={13} />
+                        <Trash2 size={14} />
                         Remove
                     </button>
                 )}
             </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-[1.2fr_1fr_1fr]">
                 <Field
                     label="Name"
                     error={error('name')}
@@ -800,17 +819,14 @@ function StudentCard({
                         className={inputClasses}
                     />
                 </Field>
-                <Field
-                    label="Course / Section (optional)"
-                    error={error('course_section')}
-                >
+                <Field label="Course / Section" error={error('course_section')}>
                     <input
                         value={student.course_section}
                         onChange={(event) =>
                             onChange({ course_section: event.target.value })
                         }
                         maxLength={60}
-                        placeholder="e.g. BSIT 1A"
+                        placeholder="e.g. BSIT 1-A"
                         aria-invalid={Boolean(error('course_section'))}
                         className={inputClasses}
                     />
@@ -851,7 +867,7 @@ function StudentCard({
                     isGroup
                     required={needs('top_kind')}
                 >
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid h-10 grid-cols-2 gap-0.5 rounded-[10px] bg-slate-100 p-0.75">
                         {(['blouse', 'polo'] as const).map((kind) => (
                             <button
                                 key={kind}
@@ -859,11 +875,8 @@ function StudentCard({
                                 disabled={!tops.includes(kind)}
                                 onClick={() => chooseTop(kind)}
                                 aria-pressed={student.top_kind === kind}
-                                className={cn(
-                                    'h-11 rounded-xl text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-40',
-                                    student.top_kind === kind
-                                        ? 'bg-blue-600 text-white shadow-sm'
-                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                                className={choiceClasses(
+                                    student.top_kind === kind,
                                 )}
                             >
                                 {kind === 'blouse' ? 'Blouse' : 'Polo'}
@@ -897,7 +910,7 @@ function StudentCard({
                             isGroup
                             required={needs('bottom_kind')}
                         >
-                            <div className="grid grid-cols-2 gap-1.5">
+                            <div className="grid h-10 grid-cols-2 gap-0.5 rounded-[10px] bg-slate-100 p-0.75">
                                 {bottoms.map((kind) => (
                                     <button
                                         key={kind}
@@ -911,11 +924,8 @@ function StudentCard({
                                         aria-pressed={
                                             student.bottom_kind === kind
                                         }
-                                        className={cn(
-                                            'h-11 rounded-xl text-sm font-black transition',
-                                            student.bottom_kind === kind
-                                                ? 'bg-blue-600 text-white shadow-sm'
-                                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                                        className={choiceClasses(
+                                            student.bottom_kind === kind,
                                         )}
                                     >
                                         {BOTTOM_LABELS[kind]}
@@ -992,7 +1002,10 @@ function SizeField({
                 disabled={piece === null}
                 onChange={(event) => onChange(event.target.value)}
                 aria-invalid={Boolean(error)}
-                className={cn(inputClasses, 'disabled:bg-slate-50')}
+                className={cn(
+                    inputClasses,
+                    'disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
+                )}
             >
                 <option value="">
                     {piece === null ? placeholder : 'Choose the size…'}
@@ -1007,7 +1020,7 @@ function SizeField({
                 ))}
             </select>
             {chosen && left(chosen) === 0 && (
-                <span className="text-xs font-bold text-amber-700">
+                <span className="text-[13px] text-amber-700">
                     Out of stock: saved as pending.
                 </span>
             )}
@@ -1029,7 +1042,7 @@ function Field({
     label: string;
     error?: string;
     isGroup?: boolean;
-    /** Shown as "*Name required". */
+    /** Shown as a red star until the box is right. */
     required?: boolean;
     children: ReactNode;
 }) {
@@ -1037,8 +1050,10 @@ function Field({
 
     return (
         <Wrapper className="grid content-start gap-1.5">
-            <span className="text-xs font-black tracking-wide text-slate-500 uppercase">
-                <RequiredLabel required={required}>{label}</RequiredLabel>
+            <span className="text-sm font-medium">
+                <RequiredLabel starOnly required={required}>
+                    {label}
+                </RequiredLabel>
             </span>
             {children}
             <InputError message={error} />
