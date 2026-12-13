@@ -147,7 +147,7 @@ export default function MyOrders({
 
             <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-3">
                 <h1 className="flex items-center gap-2.5 text-xl font-black tracking-tight text-slate-900">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0D6EFD] text-white">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0b1f4d] text-white">
                         <Package className="size-5" />
                     </span>
                     My Orders
@@ -172,7 +172,7 @@ export default function MyOrders({
                     </p>
                     <Link
                         href={home({ query: { view: 'merchandise' } })}
-                        className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0D6EFD] px-5 text-sm font-black text-white transition hover:bg-blue-700 active:scale-95"
+                        className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0f172a] px-5 text-sm font-black text-white transition hover:bg-slate-700 active:scale-95"
                     >
                         See All Merchandise
                     </Link>
@@ -205,7 +205,7 @@ export default function MyOrders({
                                         className={cn(
                                             'flex h-[54px] shrink-0 items-center gap-2 border-b-3 px-3.5 font-extrabold whitespace-nowrap transition',
                                             open
-                                                ? 'border-[#0D6EFD] text-[#0D4FB8]'
+                                                ? 'border-[#0b1f4d] text-[#0b1f4d]'
                                                 : 'border-transparent text-slate-600 hover:text-slate-900',
                                         )}
                                     >
@@ -214,7 +214,7 @@ export default function MyOrders({
                                             className={cn(
                                                 'inline-flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11.5px] font-black',
                                                 open
-                                                    ? 'bg-[#0D6EFD] text-white'
+                                                    ? 'bg-[#0b1f4d] text-white'
                                                     : 'bg-[#eef2f7] text-slate-600',
                                             )}
                                         >
@@ -225,7 +225,7 @@ export default function MyOrders({
                             })}
                         </nav>
                         <div className="px-4 pt-1 pb-3">
-                            <label className="flex h-10 w-full max-w-80 items-center gap-2 rounded-[11px] border-[1.5px] border-slate-200 px-3 text-slate-400 transition focus-within:border-blue-400">
+                            <label className="flex h-10 w-full max-w-80 items-center gap-2 rounded-[11px] border-[1.5px] border-slate-200 px-3 text-slate-400 transition focus-within:border-[#16397f]">
                                 {searching ? (
                                     <LoaderCircle
                                         size={16}
@@ -262,7 +262,7 @@ export default function MyOrders({
                     <div className="mt-3 rounded-[18px] border border-[#dbe3ee] bg-white shadow-[0_1px_4px_rgba(15,23,42,.06)]">
                         <div
                             className={cn(
-                                'hidden h-11 items-center gap-3.5 rounded-t-[17px] bg-blue-50 px-4 text-[13px] font-extrabold text-blue-800 lg:grid',
+                                'hidden h-11 items-center gap-3.5 rounded-t-[17px] border-b border-slate-200 bg-slate-50 px-4 text-[13px] font-medium text-slate-500 lg:grid',
                                 COLUMNS,
                             )}
                         >
@@ -371,7 +371,7 @@ function OrderLine({ order }: { order: MyOrder }) {
             <span className={cn('max-lg:hidden', closed && 'opacity-60')}>
                 <Link
                     href={StudentOrderController.slip(order.id)}
-                    className="font-extrabold text-blue-700 hover:underline"
+                    className="font-extrabold text-[#0b1f4d] hover:underline"
                     title="View the issuance slip"
                 >
                     {order.number}
