@@ -15,14 +15,31 @@ import type { Auth } from '@/types';
 const FIELD =
     'h-11 w-full rounded-[9px] border border-slate-300 bg-white px-3.5 text-base font-semibold text-slate-950 shadow-none transition outline-none placeholder:text-[15px] placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:border-[#16397f] focus:ring-4 focus:ring-blue-100 focus-visible:border-[#16397f] focus-visible:ring-4 focus-visible:ring-blue-100 aria-invalid:border-red-400 aria-invalid:ring-4 aria-invalid:ring-red-100 md:text-base';
 
+/** Each staff role's name, and where their name is shown. */
+const ROLES = {
+    cashier: {
+        label: 'Cashier',
+        hint: 'Shown as "Recorded by" on the payments you record.',
+    },
+    specialist: {
+        label: 'PROWARE Specialist',
+        hint: 'Shown on what you record, e.g. deliveries and released orders.',
+    },
+    school_admin: {
+        label: 'School Admin',
+        hint: 'Shown on the reminders you send to the Specialist about late orders.',
+    },
+};
+
 const BIG_BUTTON = cn(
     SOLID_BUTTON,
     'h-11 w-full text-[15px] disabled:pointer-events-none disabled:opacity-60',
 );
 
 /**
- * The cashier's Account Settings (11 Dec 2026, from the approved picture):
- * one page with their name and their password.
+ * Account Settings for the staff (the cashier's from 11 Dec 2026; the
+ * Specialist's and the School Admin's from 13 Dec 2026, from the approved
+ * pictures): one page with their name and their password.
  */
 export default function AccountSettings({
     passwordRules,
@@ -48,6 +65,7 @@ AccountSettings.layout = { newLook: true, pageName: 'Account Settings' };
 function NameBox() {
     const { auth } = usePage<{ auth: Auth }>().props;
     const getInitials = useInitials();
+    const role = ROLES[auth.user.role as keyof typeof ROLES] ?? ROLES.cashier;
 
     return (
         <section className={cn(BOX, 'flex flex-col overflow-hidden')}>
@@ -62,7 +80,7 @@ function NameBox() {
                     >
                         {auth.user.name}
                     </p>
-                    <p className="text-sm text-white/80">Cashier</p>
+                    <p className="text-sm text-white/80">{role.label}</p>
                 </div>
             </div>
 
@@ -79,7 +97,7 @@ function NameBox() {
                         <Field
                             label="Name"
                             error={errors.name}
-                            hint='Shown as "Recorded by" on the payments you record.'
+                            hint={role.hint}
                         >
                             <input
                                 name="name"

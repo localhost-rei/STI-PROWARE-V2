@@ -13,17 +13,20 @@ class SecurityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_password_page_opens_without_asking_for_the_password_again()
+    public function test_the_staff_change_the_password_on_account_settings_without_asking_for_it_again()
     {
-        $user = User::factory()->create();
+        foreach ([User::factory()->create(), User::factory()->specialist()->create(), User::factory()->schoolAdmin()->create(), User::factory()->cashier()->create()] as $staff) {
+            $this->actingAs($staff)
+                ->get(route('security.edit'))
+                ->assertRedirect(route('profile.edit'));
 
-        $this->actingAs($user)
-            ->get(route('security.edit'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/security')
-                ->has('passwordRules'),
-            );
+            $this->get(route('profile.edit'))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->component('account-settings')
+                    ->has('passwordRules'),
+                );
+        }
     }
 
     public function test_a_student_changes_the_password_on_the_my_account_page()
@@ -53,7 +56,7 @@ class SecurityTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->get(route('security.edit'))
+            ->get(route('profile.edit'))
             ->assertInertia(fn (Assert $page) => $page
                 ->missing('canManageTwoFactor')
                 ->missing('canManagePasskeys')

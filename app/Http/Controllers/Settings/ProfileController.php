@@ -14,7 +14,7 @@ use Inertia\Response;
  * Your profile: the name can be changed here. The email is shown only,
  * since changing it needs the new address verified by email. Students get
  * one My Account page in the store (name, Student ID, password), and the
- * cashier one Account Settings page (name, password).
+ * staff one Account Settings page (name, password).
  */
 class ProfileController extends Controller
 {
@@ -26,13 +26,11 @@ class ProfileController extends Controller
             return Inertia::render('storefront/account', ['passwordRules' => Password::defaults()->toPasswordRulesString()]);
         }
 
-        if ($user->isCashier()) {
-            return Inertia::render('cashier/account', [
-                'passwordRules' => Password::defaults()->toPasswordRulesString(),
-            ]);
-        }
-
-        return Inertia::render('settings/profile');
+        // The staff: one Account Settings page (the cashier since 11 Dec 2026, the
+        // Specialist and the School Admin since 13 Dec 2026).
+        return Inertia::render('account-settings', [
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+        ]);
     }
 
     public function update(ProfileUpdateRequest $request): RedirectResponse
