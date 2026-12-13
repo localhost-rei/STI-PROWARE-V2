@@ -334,10 +334,8 @@ export default function PurchaseOrdersIndex({
                                 nothingYet={
                                     cards.all === 0 && filters.period === 'all'
                                 }
-                                onClearSearch={() => {
-                                    setSearch('');
-                                    show({ search: null });
-                                }}
+                                // Emptying the box searches again by itself.
+                                onClearSearch={() => setSearch('')}
                             />
                         ) : (
                             <TableScroll
