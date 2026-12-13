@@ -6,27 +6,23 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Services\Auth\SignOutOtherDevices;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
-use Inertia\Response;
 
 /**
  * Your password: changed with the current one. Students change it on their
- * My Account page, the cashier on Account Settings. (Two-step login and
+ * My Account page, the staff on Account Settings. (Two-step login and
  * passkeys are not used in PROWARE for now.)
  */
 class SecurityController extends Controller
 {
-    public function edit(Request $request): Response|RedirectResponse
+    /**
+     * Everyone changes the password on one page with their name (My Account
+     * for buyers, Account Settings for the staff), so old links open it.
+     */
+    public function edit(): RedirectResponse
     {
-        if ($request->user()->isBuyer() || $request->user()->isCashier()) {
-            return to_route('profile.edit');
-        }
-
-        return Inertia::render('settings/security', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]);
+        return to_route('profile.edit');
     }
 
     public function update(PasswordUpdateRequest $request): RedirectResponse
