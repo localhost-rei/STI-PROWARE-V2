@@ -7,6 +7,7 @@ import {
     Smartphone,
     Undo2,
     X,
+    Check,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -721,6 +722,7 @@ function PaymentForm({
             </form>
 
             <ConfirmDialog
+                newLook
                 open={confirming}
                 title={`Record the payment for ${number ?? ''}?`}
                 description={`${buyer} pays ${formatPeso(amount)} by ${form.data.method === 'cash' ? `cash: ${formatPeso(received)} received, ${formatPeso(change)} change` : `GCash, reference ${reference}`}. ${
@@ -730,6 +732,7 @@ function PaymentForm({
                 } OR# ${orNumber}. If it is recorded by mistake, it can be undone today with a reason.`}
                 cancelLabel="Cancel"
                 confirmLabel="Mark as Paid"
+                confirmIcon={Check}
                 tone="dark"
                 busy={form.processing}
                 onConfirm={markPaid}

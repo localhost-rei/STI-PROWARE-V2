@@ -450,7 +450,7 @@ function PreorderForm({
             className={cn(
                 'inline-flex h-10 items-center gap-1.5 rounded-[11px] border-[1.5px] border-dashed bg-white px-3 text-[13px] font-extrabold transition active:scale-95',
                 canAddChosen
-                    ? 'border-blue-300 text-blue-700 hover:border-[#0D6EFD] hover:bg-[#F5F9FF]'
+                    ? 'border-slate-300 text-[#0b1f4d] hover:border-slate-400 hover:bg-slate-50'
                     : 'border-slate-300 text-slate-400',
             )}
         >

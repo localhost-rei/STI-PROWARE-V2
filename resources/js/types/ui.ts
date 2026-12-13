@@ -29,4 +29,8 @@ export type AuthLayoutProps = {
     name?: string;
     title?: string;
     description?: string;
+    /** The big line on the navy half (sign-in pages). */
+    asideTitle?: string;
+    /** The line under it. */
+    asideLine?: string;
 };

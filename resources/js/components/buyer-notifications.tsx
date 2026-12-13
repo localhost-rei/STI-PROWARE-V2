@@ -356,7 +356,7 @@ export default function BuyerNotifications({
                         className={cn(
                             'flex h-10 items-center gap-1.5 border-b-3 px-2.5 text-[13.5px] font-extrabold transition',
                             tab === each
-                                ? 'border-[#0D6EFD] text-[#0D4FB8]'
+                                ? 'border-[#0b1f4d] text-[#0b1f4d]'
                                 : 'border-transparent text-slate-600 hover:text-slate-900',
                         )}
                     >
@@ -457,7 +457,7 @@ export default function BuyerNotifications({
                                             'mt-1.5 size-[9px] shrink-0 rounded-full',
                                             notification.read
                                                 ? 'bg-transparent'
-                                                : 'bg-[#0D6EFD]',
+                                                : 'bg-[#16397f]',
                                         )}
                                     />
                                 </button>

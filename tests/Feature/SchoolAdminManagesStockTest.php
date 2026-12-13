@@ -34,7 +34,6 @@ test('the School Admin opens the stock and product pages', function () {
         route('products.edit', $product),
         route('products.stock-history', ['product' => $product->id]),
         route('purchase-orders.scan'),
-        route('deliveries.create'),
         route('item-links.index'),
     ] as $page) {
         $this->get($page)->assertOk();

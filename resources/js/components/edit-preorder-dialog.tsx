@@ -86,7 +86,7 @@ export default function EditPreorderDialog({
                     <>
                         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
                             <div className="flex items-start gap-3">
-                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0b1f4d]">
                                     <Pencil size={20} />
                                 </span>
                                 <div>
@@ -261,7 +261,7 @@ function EditForm({
                     }
                 />
 
-                <p className="rounded-xl bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-900">
+                <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600">
                     {changed && movesToEnd
                         ? 'A bigger quantity or another size or color moves your preorder to the end of the line, behind everyone already waiting.'
                         : 'Only lowering the quantity keeps your place in line. A bigger quantity or another size or color moves it to the end of the line.'}
@@ -280,7 +280,7 @@ function EditForm({
                 <button
                     type="submit"
                     disabled={!canSave}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-3 text-sm font-black text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {form.processing ? (
                         <LoaderCircle size={17} className="animate-spin" />
@@ -293,6 +293,7 @@ function EditForm({
 
             {/* Losing its place cannot be undone, so the buyer answers first. */}
             <ConfirmDialog
+                newLook
                 open={confirming}
                 title="Move to the end of the line?"
                 description={`${formatUnits(quantity, 'Piece')} of ${chosen?.label || preorder.product_name}: your preorder moves to the end of the line, behind everyone already waiting. Early-bird pieces you already have stay with it. This cannot be undone.`}

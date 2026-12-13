@@ -103,12 +103,14 @@ export default function LockedAccounts({
 
             {unlocking && (
                 <ConfirmDialog
+                    newLook
                     open
                     title={`Unlock ${unlocking.name}'s account?`}
                     description={`Check that you are talking to ${unlocking.name} first. They can sign in right away.`}
                     cancelLabel="Keep locked"
                     confirmLabel="Unlock"
-                    tone="green"
+                    confirmIcon={LockOpen}
+                    tone="dark"
                     busy={busy}
                     onConfirm={() => unlock(unlocking)}
                     onClose={() => setUnlocking(null)}

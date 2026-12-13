@@ -199,7 +199,7 @@ export default function StorefrontProductDialog({
                                                 className={cn(
                                                     'h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2',
                                                     index === photoIndex
-                                                        ? 'border-[#0D6EFD]'
+                                                        ? 'border-[#0f172a]'
                                                         : 'border-transparent',
                                                 )}
                                                 aria-label={

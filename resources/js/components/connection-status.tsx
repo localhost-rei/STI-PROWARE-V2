@@ -91,7 +91,7 @@ export default function ConnectionStatus() {
     if (offline) {
         return (
             <Notice
-                className="bg-red-600 text-white"
+                tone="bg-red-100 text-red-700"
                 icon={WifiOff}
                 title="You are offline"
             >
@@ -103,7 +103,7 @@ export default function ConnectionStatus() {
     if (slow) {
         return (
             <Notice
-                className="bg-amber-500 text-white"
+                tone="bg-amber-100 text-amber-700"
                 icon={Hourglass}
                 title="Still loading"
             >
@@ -115,7 +115,7 @@ export default function ConnectionStatus() {
     if (backOnline) {
         return (
             <Notice
-                className="bg-emerald-600 text-white"
+                tone="bg-green-100 text-green-700"
                 icon={Wifi}
                 title="Back online"
             >
@@ -127,14 +127,15 @@ export default function ConnectionStatus() {
     return null;
 }
 
-/** A colored card at the top: its icon and title tell the situation at a glance. */
+/** A white card at the top: its coloured icon and title tell the situation at a glance. */
 function Notice({
-    className,
+    tone,
     icon: Icon,
     title,
     children,
 }: {
-    className: string;
+    /** The icon's box: red offline, amber slow, green back online. */
+    tone: string;
     icon: typeof Wifi;
     title: string;
     children: ReactNode;
@@ -145,15 +146,15 @@ function Notice({
             aria-live="polite"
             className="pointer-events-none fixed inset-x-0 top-3 z-9998 flex justify-center px-4"
         >
-            <div
-                className={`flex max-w-xl items-center gap-3 rounded-2xl px-4 py-3 shadow-lg ${className}`}
-            >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
+            <div className="flex max-w-xl items-center gap-3 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2.75 text-slate-950 shadow-[0_16px_36px_rgba(2,6,23,0.18)]">
+                <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${tone}`}
+                >
                     <Icon size={20} />
                 </span>
                 <span className="text-sm leading-5">
-                    <span className="block font-black">{title}</span>
-                    <span className="font-semibold">{children}</span>
+                    <span className="block font-semibold">{title}</span>
+                    <span className="text-slate-600">{children}</span>
                 </span>
             </div>
         </div>

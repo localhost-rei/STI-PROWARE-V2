@@ -154,20 +154,16 @@ test('record delivery lists the orders still waiting, oldest first, and each pop
     $done->items()->update(['quantity_delivered' => 5]);
     $done->refreshDeliveryProgress();
 
+    // On Receive Stock (the old "Which order arrived?" page was removed, 13 Dec 2026).
     $this->actingAs($this->specialist)
-        ->get(route('deliveries.create'))
+        ->get(route('deliveries.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('deliveries/create')
-            ->has('orders.data', 2)
-            ->where('orders.data.0.order_number', '30650')
-            ->where('orders.data.1.order_number', '30722')
-            ->where('orders.data.1.quantity_remaining', 15)
+            ->has('waitingOrders.data', 2)
+            ->where('waitingOrders.data.0.order_number', '30650')
+            ->where('waitingOrders.data.1.order_number', '30722')
+            ->where('waitingOrders.data.1.quantity_remaining', 15)
         );
-
-    $this->get(route('deliveries.create', ['search' => '30722']))->assertInertia(fn (Assert $page) => $page
-        ->has('orders.data', 1)
-        ->where('search', '30722'));
 
     $newer = PurchaseOrder::query()->where('order_number', '30722')->sole();
     $this->getJson(route('purchase-orders.waiting-items', $newer))
@@ -468,7 +464,6 @@ test('the cashier cannot see or record deliveries (the Specialist and the School
     $this->actingAs(User::factory()->cashier()->create());
 
     $this->get(route('deliveries.index'))->assertForbidden();
-    $this->get(route('deliveries.create'))->assertForbidden();
     $this->post(route('deliveries.store'), [...papers()])->assertForbidden();
     $this->post(route('purchase-orders.close', $order), [])->assertForbidden();
     $this->getJson(route('purchase-orders.show', $order))->assertForbidden();

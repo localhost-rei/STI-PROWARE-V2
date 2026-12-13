@@ -546,6 +546,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
             )}
 
             <ConfirmDialog
+                newLook
                 open={asking}
                 title={`Remove ${removingName} from your wishlist?`}
                 description={`You can add ${removing.length === 1 ? 'it' : 'them'} again from the store.`}

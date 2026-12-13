@@ -313,6 +313,7 @@ export default function Cart({
             )}
 
             <ConfirmDialog
+                newLook
                 open={asking}
                 title={`Remove ${selectedCount === 1 ? '1 item' : `${selectedCount} items`} from your cart?`}
                 description={`You can add ${selectedCount === 1 ? 'it' : 'them'} again from the store.`}
@@ -724,6 +725,7 @@ function CartLineRow({
             </div>
 
             <ConfirmDialog
+                newLook
                 open={confirming}
                 title={`Remove ${what} from your cart?`}
                 description="You can add it again from the store."

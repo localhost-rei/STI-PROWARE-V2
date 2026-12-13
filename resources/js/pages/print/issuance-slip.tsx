@@ -43,7 +43,7 @@ export default function PrintIssuanceSlip({
                     <button
                         type="button"
                         onClick={() => window.print()}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-4 py-2.5 text-sm font-black text-white shadow-sm hover:bg-blue-700"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-4 py-2.5 text-sm font-black text-white shadow-sm hover:bg-slate-700"
                     >
                         <Printer size={17} />
                         Print

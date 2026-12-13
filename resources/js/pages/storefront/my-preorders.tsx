@@ -628,6 +628,7 @@ function PreorderRow({
 
             {/* It cannot be undone, so the buyer answers first. */}
             <ConfirmDialog
+                newLook
                 open={confirming}
                 title={`Cancel your preorder for ${row.product_name}${row.variant_label ? ` (${row.variant_label})` : ''}?`}
                 description="You lose your place in line and any early-bird price. Preordering again puts you at the end of the line. This cannot be undone."
