@@ -316,7 +316,7 @@ export default function Cart({
                 open={asking}
                 title={`Remove ${selectedCount === 1 ? '1 item' : `${selectedCount} items`} from your cart?`}
                 description={`You can add ${selectedCount === 1 ? 'it' : 'them'} again from the store.`}
-                cancelLabel={selectedCount === 1 ? 'Keep It' : 'Keep Them'}
+                cancelLabel="Cancel"
                 confirmLabel="Remove"
                 tone="red"
                 busy={removing}
@@ -727,7 +727,7 @@ function CartLineRow({
                 open={confirming}
                 title={`Remove ${what} from your cart?`}
                 description="You can add it again from the store."
-                cancelLabel="Keep It"
+                cancelLabel="Cancel"
                 confirmLabel="Remove"
                 tone="red"
                 busy={busy}

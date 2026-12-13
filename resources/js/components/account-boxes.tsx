@@ -241,13 +241,13 @@ export function PasswordBox({ passwordRules }: { passwordRules: string }) {
                         </Field>
 
                         <Field
-                            label="Type the new password again"
+                            label="Confirm new password"
                             error={errors.password_confirmation}
                         >
                             <PasswordInput
                                 name="password_confirmation"
                                 autoComplete="new-password"
-                                placeholder="New password again"
+                                placeholder="Confirm your new password"
                                 passwordrules={passwordRules}
                                 aria-invalid={Boolean(
                                     errors.password_confirmation,

@@ -91,11 +91,11 @@ export default function CameraScanDialog({
             setState('failed');
             setProblem(
                 text.includes('insecure')
-                    ? 'The browser allows the camera only on a secure address (https, or 127.0.0.1 on this computer). Type the order number instead.'
+                    ? 'The browser allows the camera only on a secure address (https, or 127.0.0.1 on this computer). Enter the order number instead.'
                     : text.includes('NotAllowed') || text.includes('Permission')
                       ? 'The camera was blocked. Click the camera icon in the address bar, allow it, then try again.'
                       : text.includes('not found') || text.includes('NotFound')
-                        ? 'No camera was found on this computer. Type the order number instead.'
+                        ? 'No camera was found on this computer. Enter the order number instead.'
                         : 'The camera could not start. Close other apps using it, then try again, or type the order number.',
             );
         });

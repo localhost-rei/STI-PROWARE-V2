@@ -793,7 +793,7 @@ function AddExceptionDialog({
                                         maxLength={120}
                                         autoFocus
                                         autoComplete="off"
-                                        placeholder="Type a name, ID number or email"
+                                        placeholder="Enter a name, ID number or email"
                                         before=""
                                         invalid={Boolean(form.errors.email)}
                                     />
@@ -907,7 +907,7 @@ function BuyerResults({
         return (
             <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-slate-500">
                 <Search size={14} />
-                Type at least 2 letters to find the buyer.
+                Enter at least 2 characters to find the buyer.
             </p>
         );
     }

@@ -260,9 +260,9 @@ function WelcomeBanner({
                 <h1 className="text-3xl leading-tight font-black tracking-tight md:text-[2rem]">
                     {buyerName ? (
                         <>
-                            Hi {buyerName},
+                            Welcome back,
                             <br />
-                            welcome back!
+                            {buyerName}
                         </>
                     ) : (
                         'Official STI merchandise'
@@ -301,7 +301,7 @@ function WelcomeBanner({
                             }
                             className="inline-flex h-10 items-center rounded-xl bg-[#FFD400] px-5 text-sm font-black text-slate-900 transition hover:bg-yellow-300"
                         >
-                            Shop now
+                            Shop Now
                         </button>
                     )}
                 </div>

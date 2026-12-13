@@ -233,7 +233,7 @@ function LinkItemForm({
                             ? 'Buyers waiting for it are served first and notified. A link cannot be undone.'
                             : 'From now on, its deliveries go into stock by themselves. A link cannot be undone.'
                     }
-                    cancelLabel="Check again"
+                    cancelLabel="Go Back"
                     confirmLabel="Link Item"
                     busy={processing}
                     onConfirm={submit}
@@ -623,7 +623,7 @@ function FindProduct({
                         }
                     }}
                     maxLength={120}
-                    placeholder="Type the product name"
+                    placeholder="Enter the product name"
                     aria-label="Find the product"
                     data-test="find-product"
                     autoFocus

@@ -1358,7 +1358,7 @@ export default function ProductForm({
                                                 }))
                                             }
                                             maxLength={30}
-                                            placeholder="Type the product name first"
+                                            placeholder="Enter the product name first"
                                             invalid={Boolean(errors.item_code)}
                                             className="uppercase placeholder:normal-case"
                                         />

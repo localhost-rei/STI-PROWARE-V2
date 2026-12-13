@@ -293,8 +293,8 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                         Your wishlist is empty
                     </h2>
                     <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                        Press the heart on an item in All Merchandise to save it
-                        here for later.
+                        Select the heart on an item in All Merchandise to save
+                        it here for later.
                     </p>
                     <Link
                         href={home({ query: { view: 'merchandise' } })}
@@ -549,7 +549,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                 open={asking}
                 title={`Remove ${removingName} from your wishlist?`}
                 description={`You can add ${removing.length === 1 ? 'it' : 'them'} again from the store.`}
-                cancelLabel={removing.length === 1 ? 'Keep It' : 'Keep Them'}
+                cancelLabel="Cancel"
                 confirmLabel="Remove"
                 tone="red"
                 busy={busy}

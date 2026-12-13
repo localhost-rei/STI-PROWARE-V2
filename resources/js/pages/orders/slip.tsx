@@ -689,7 +689,7 @@ function PreorderSheet({ result }: { result: PreorderSlipResult }) {
                 open={confirming}
                 title="Release this preorder?"
                 description={`The ${formatUnits(readyPieces, 'Piece')} ${readyPieces === 1 ? 'leaves' : 'leave'} the stock now. This cannot be undone.`}
-                cancelLabel="Check again"
+                cancelLabel="Go Back"
                 confirmLabel="Release"
                 confirmIcon={Package}
                 busy={busy}

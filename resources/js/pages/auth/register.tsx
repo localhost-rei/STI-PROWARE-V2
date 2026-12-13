@@ -287,7 +287,7 @@ export default function Register() {
                             }
                             maxLength={255}
                             autoComplete="new-password"
-                            placeholder="Type the password again"
+                            placeholder="Confirm your password"
                             aria-label="Confirm password"
                             required
                         />

@@ -489,7 +489,7 @@ export function OptionChoices({
                                 onKeyDown={onKeyDown}
                                 maxLength={40}
                                 autoFocus
-                                placeholder="Type a choice"
+                                placeholder="Enter a choice"
                                 aria-label={`Add a choice to ${option.name || 'this option'}`}
                                 invalid={duplicate !== null}
                                 boxClass="h-9 w-50"

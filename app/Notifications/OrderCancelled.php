@@ -47,7 +47,7 @@ class OrderCancelled extends Notification implements PushesToPhones
     {
         return [
             'title' => "Cancelled: {$this->order->itemsText()}",
-            'body' => $this->order->cancel_reason ?? 'Ask the PROWARE office.',
+            'body' => $this->order->cancel_reason ?? 'Contact the PROWARE office.',
             'data' => ['kind' => 'order_cancelled', 'order_id' => $this->order->id],
         ];
     }

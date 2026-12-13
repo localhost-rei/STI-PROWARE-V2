@@ -110,7 +110,7 @@ test('only a waiting preorder of an item still taking preorders can be changed',
 
     $this->travelTo(CarbonImmutable::parse('2026-10-21 08:00', 'Asia/Manila'));
     $this->patch(route('my-preorders.update', $small), ['product_variant_id' => $this->small->id, 'quantity' => '1'])
-        ->assertSessionHasErrors(['preorder' => 'Preorders for Event Shirt are closed, so this preorder can no longer be changed here. Ask the PROWARE office.']);
+        ->assertSessionHasErrors(['preorder' => 'Preorders for Event Shirt are closed, so this preorder can no longer be changed here. Contact the PROWARE office.']);
 
     expect($small->refresh()->quantity)->toBe(2);
 });

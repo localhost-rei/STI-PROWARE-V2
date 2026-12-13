@@ -524,7 +524,7 @@ function GroupForm({
                 open={confirming}
                 title={`Record ${students} ${students === 1 ? 'student' : 'students'} and give their free ${students === 1 ? 'set' : 'sets'}?`}
                 description={`${leaveTheStock}${outOfStock} This cannot be undone.`}
-                cancelLabel="Check again"
+                cancelLabel="Go Back"
                 confirmLabel="Record the Group"
                 confirmIcon={Gift}
                 busy={form.processing}

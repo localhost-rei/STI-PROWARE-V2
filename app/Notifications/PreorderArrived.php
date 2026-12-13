@@ -48,9 +48,9 @@ class PreorderArrived extends Notification implements PushesToPhones
 
         return [
             'title' => $this->variant === null
-                ? "Your preordered item is here: {$this->product->name}"
+                ? "Your preordered item has arrived: {$this->product->name}"
                 : "Back in stock: {$this->product->name}".($label === null ? '' : " ({$label})"),
-            'body' => 'You can now add it to your cart and order it. It is not held for you, so order soon.',
+            'body' => 'It can now be added to your cart and ordered. It is not reserved for you, so order it soon.',
             'data' => ['kind' => 'preorder_arrived', 'product_id' => $this->product->id],
         ];
     }

@@ -19,7 +19,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
                 {({ processing }) => (
                     <AuthSubmitButton
                         processing={processing}
-                        label="Send the link again"
+                        label="Resend Verification Link"
                         processingLabel="Sending..."
                     />
                 )}

@@ -304,7 +304,7 @@ export default function PurchaseOrderDetailsDialog({
                                                 )
                                             ) : (
                                                 <span className="text-slate-400">
-                                                    Nothing yet
+                                                    None yet
                                                 </span>
                                             )}
                                         </Fact>

@@ -96,7 +96,7 @@ export function buyerLook(data: StaffNotification['data']): Look | null {
                 icon: Ban,
                 tone: RED,
                 title: data.items,
-                text: data.reason ?? 'Ask the PROWARE office.',
+                text: data.reason ?? 'Contact the PROWARE office.',
                 button: 'View Order',
             };
         case 'payment_undone':
@@ -229,7 +229,7 @@ export function buyerLook(data: StaffNotification['data']): Look | null {
                 kind: 'ORDERING',
                 icon: CheckCircle2,
                 tone: GREEN,
-                title: 'You can order again',
+                title: 'Ordering is available again',
                 text: 'The PROWARE office lifted your ordering pause.',
                 button: 'Shop Now',
             };
@@ -375,7 +375,7 @@ export default function BuyerNotifications({
                     <Bell size={34} className="mx-auto text-slate-300" />
                     <p className="mt-3 text-sm font-semibold text-slate-600">
                         {tab === 'unread'
-                            ? 'You are all caught up'
+                            ? 'No unread notifications'
                             : 'No notifications yet'}
                     </p>
                     <p className="mt-1 text-xs text-slate-400">

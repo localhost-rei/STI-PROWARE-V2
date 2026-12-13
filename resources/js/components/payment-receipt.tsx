@@ -197,7 +197,7 @@ export default function PaymentReceipt({
             </div>
 
             <p className="mt-6 text-center text-xs font-black uppercase">
-                Thank you!
+                Thank you for your purchase.
             </p>
 
             <Divider />

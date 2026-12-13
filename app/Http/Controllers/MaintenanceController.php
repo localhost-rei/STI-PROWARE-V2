@@ -121,7 +121,7 @@ class MaintenanceController extends Controller
     {
         $text = trim((string) $request->validate(
             ['search' => ['required', 'string', 'min:2', 'max:120']],
-            ['search' => 'Type at least 2 letters of the name, email or ID number.'],
+            ['search' => 'Enter at least 2 characters of the name, email or ID number.'],
         )['search']);
 
         $buyers = User::query()

@@ -39,7 +39,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
 
                         <AuthSubmitButton
                             processing={processing}
-                            label="Send me the link"
+                            label="Send Reset Link"
                             processingLabel="Sending..."
                             dataTest="email-password-reset-link-button"
                         />
@@ -48,7 +48,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
             </Form>
 
             <p className="mt-6 text-center text-sm text-slate-500">
-                Remembered it?{' '}
+                Remember your password?{' '}
                 <Link href={login()} className={authLinkClasses}>
                     Back to Log in
                 </Link>
@@ -60,5 +60,5 @@ export default function ForgotPassword({ status }: { status?: string }) {
 ForgotPassword.layout = {
     title: 'Forgot your password?',
     description:
-        'Type the email you log in with. We will send you a link to set a new password.',
+        'Enter the email you use to log in. A link to set a new password will be sent to it.',
 };
