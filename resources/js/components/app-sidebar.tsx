@@ -283,6 +283,25 @@ function useStaffMenuSections(): NavSection[] {
                     title: 'Maintenance',
                     href: MaintenanceController.index(),
                     icon: Settings,
+                    // Its own pages (13 Dec 2026), not tabs in one page.
+                    children: [
+                        {
+                            title: 'System Settings',
+                            href: MaintenanceController.index(),
+                        },
+                        {
+                            title: 'User Accounts',
+                            href: MaintenanceController.accounts(),
+                        },
+                        {
+                            title: 'Store Notice',
+                            href: MaintenanceController.storeNotice(),
+                        },
+                        {
+                            title: 'Change History',
+                            href: MaintenanceController.history(),
+                        },
+                    ],
                 },
             ],
         },

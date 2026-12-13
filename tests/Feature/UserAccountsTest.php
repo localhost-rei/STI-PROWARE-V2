@@ -20,19 +20,18 @@ test('the Specialist sees only students and STI staff, filtered and searched', f
     $staffBuyer = User::factory()->create(['name' => 'Joel Manalo', 'role' => UserRole::Employee, 'employee_id' => 'EMP-0200']);
     $staffBuyer->forceFill(['locked_until' => now()->addMinutes(10)])->save();
 
-    $this->actingAs($this->specialist)->get(route('maintenance.index', ['tab' => 'accounts']))->assertInertia(fn (Assert $page) => $page
-        ->component('maintenance/index')
-        ->where('tab', 'accounts')
+    $this->actingAs($this->specialist)->get(route('maintenance.accounts'))->assertInertia(fn (Assert $page) => $page
+        ->component('maintenance/user-accounts')
         ->where('accounts.counts', ['all' => 2, 'student' => 1, 'employee' => 1, 'locked' => 1])
         ->has('accounts.rows.data', 2));
 
-    $this->get(route('maintenance.index', ['tab' => 'accounts', 'show' => 'locked']))->assertInertia(fn (Assert $page) => $page
+    $this->get(route('maintenance.accounts', ['show' => 'locked']))->assertInertia(fn (Assert $page) => $page
         ->has('accounts.rows.data', 1)
         ->where('accounts.rows.data.0.name', 'Joel Manalo')
         ->where('accounts.rows.data.0.status', 'locked'));
 
     foreach (['02000123456', 'DELACRUZ', 'juan'] as $search) {
-        $this->get(route('maintenance.index', ['tab' => 'accounts', 'search' => $search]))->assertInertia(fn (Assert $page) => $page
+        $this->get(route('maintenance.accounts', ['search' => $search]))->assertInertia(fn (Assert $page) => $page
             ->has('accounts.rows.data', 1)
             ->where('accounts.rows.data.0.name', 'Juan Dela Cruz')
             ->where('accounts.rows.data.0.id_number', '02000123456'));
@@ -51,8 +50,8 @@ test('the School Admin sees only the Specialist and the cashiers', function () {
 });
 
 test('a wrong filter opens the list without it and says what to choose', function () {
-    $this->actingAs($this->specialist)->get(route('maintenance.index', ['show' => 'cashier']))
-        ->assertRedirect(route('maintenance.index'))
+    $this->actingAs($this->specialist)->get(route('maintenance.accounts', ['show' => 'cashier']))
+        ->assertRedirect(route('maintenance.accounts'))
         ->assertInertiaFlash('toast.message', 'Choose All, Students, STI Staff or Locked. The list is shown without its filters.');
     $this->actingAs($this->schoolAdmin)->get(route('user-accounts.index', ['show' => 'student']))
         ->assertRedirect(route('user-accounts.index'))
