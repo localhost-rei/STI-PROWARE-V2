@@ -1,32 +1,25 @@
 import { Head } from '@inertiajs/react';
-import Profile from '@/pages/settings/profile';
-import Security from '@/pages/settings/security';
+import { NameBox, PasswordBox } from '@/components/account-boxes';
 
 /**
- * A buyer's (student or STI staff) My Account page in the store: their name
- * (printed on the issuance slip), email and Student ID or Employee ID (shown
- * only), and their password. Buyers sign in with a PROWARE password until Microsoft 365 sign-in is
- * connected.
+ * A buyer's (student or STI staff) My Account page in the store, in the new
+ * look (13 Dec 2026, from the approved pictures, like the staff Account
+ * Settings): their name (printed on the issuance slip), email and Student ID
+ * or Employee ID (shown only), and their password. Buyers sign in with a
+ * PROWARE password until Microsoft 365 sign-in is connected.
  */
 export default function Account({ passwordRules }: { passwordRules: string }) {
     return (
-        <div className="mx-auto max-w-3xl space-y-6">
-            <div>
-                <h1 className="text-3xl font-black text-slate-900">
-                    My Account
-                </h1>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Your name as it appears on the issuance slip, and the
-                    password you use to sign in on the website and the phone
-                    app.
-                </p>
-            </div>
-
-            <Profile />
-            <Security passwordRules={passwordRules} />
-
-            {/* Last, so it wins over the two forms' own titles. */}
+        <div className="space-y-3.5">
             <Head title="My Account" />
+            <h1 className="text-2xl font-bold tracking-tight text-[#0b1f4d]">
+                My Account
+            </h1>
+
+            <div className="grid gap-3.5 lg:grid-cols-2">
+                <NameBox />
+                <PasswordBox passwordRules={passwordRules} />
+            </div>
         </div>
     );
 }
