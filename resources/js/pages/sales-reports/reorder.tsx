@@ -1,33 +1,41 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    ArrowRight,
-    Download,
-    Eye,
+    History,
     PackageCheck,
     PackageX,
-    Search,
+    SearchX,
     ShoppingCart,
     TrendingDown,
     Truck,
-    X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import ProductStockController from '@/actions/App/Http/Controllers/ProductStockController';
 import ReorderReportController from '@/actions/App/Http/Controllers/ReorderReportController';
-import PageHeader from '@/components/page-header';
-import Pagination from '@/components/pagination';
-import Panel, { TableHeading, TableScroll } from '@/components/panel';
-import StatusCard from '@/components/status-card';
-import type { StatusCardTone } from '@/components/status-card';
+import InputError from '@/components/input-error';
 import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    BOX,
+    Cards,
+    ExportButton,
+    FigureCard,
+    NothingHere,
+    PageTop,
+    SearchBar,
+    SOLID_BUTTON,
+    StatusTag,
+} from '@/components/new-look';
+import type { StatusTone } from '@/components/new-look';
+import Pagination from '@/components/pagination';
+import {
+    CLICKABLE_ROW,
+    Dash,
+    HEAD_ROW,
+    OnePageCount,
+    ReportTable,
+    ReportWindow,
+    ViewButton,
+    WindowList,
+} from '@/components/report-parts';
 import { formatUnits } from '@/lib/units';
 import { cn, isSameSearch } from '@/lib/utils';
 import type {
@@ -38,11 +46,11 @@ import type {
 
 type Filters = { status: ReorderStatusFilter | null; search: string | null };
 
-/** V1's colors: red out of stock, amber waiting to be ordered, blue on its way. */
-const statusClasses: Record<string, string> = {
-    out_of_stock: 'bg-red-100 text-red-700',
-    reorder: 'bg-amber-100 text-amber-800',
-    on_order: 'bg-blue-100 text-blue-700',
+/** V1's colours: red out of stock, amber waiting to be ordered, blue on its way. */
+const statusTones: Record<string, StatusTone> = {
+    out_of_stock: 'red',
+    reorder: 'amber',
+    on_order: 'blue',
 };
 
 /** The status names on this report (27 Nov 2026). */
@@ -53,12 +61,11 @@ const statusLabels: Record<string, string> = {
 };
 
 /**
- * Reports > Reorder Report (25 Nov 2026; redone 27 Nov like the Sales and
- * Inventory Reports): every size or color at or below its Reorder Point, Out
- * of Stock first, with the suggested quantity to order on the eStore. Four
- * cards are the filter; search on the left, Export to Excel on the right.
- * View Details shows how the Reorder Point and the suggested quantity were
- * worked out.
+ * Reports > Reorder Report (the new look, 13 Dec 2026, from the approved
+ * pictures): every size or color at or below its Reorder Point, Out of Stock
+ * first, with the suggested quantity to order on the eStore. Four cards
+ * choose the list; the search is on the left. View shows how the Reorder
+ * Point and the suggested quantity were worked out.
  */
 export default function ReorderProducts({
     rows,
@@ -69,8 +76,10 @@ export default function ReorderProducts({
     counts: Record<'all' | ReorderStatusFilter, number>;
     filters: Filters;
 }) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [search, setSearch] = useState(filters.search ?? '');
     const [viewing, setViewing] = useState<ReorderProductRow | null>(null);
+    const [loading, setLoading] = useState(false);
     const firstRender = useRef(true);
 
     const query = (next: Partial<Filters> = {}): Record<string, string> => {
@@ -93,6 +102,8 @@ export default function ReorderProducts({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
         });
 
     // Search as the Specialist types, after a short pause.
@@ -120,32 +131,32 @@ export default function ReorderProducts({
     const cards: {
         value: ReorderStatusFilter | null;
         label: string;
+        detail: string;
         icon: LucideIcon;
-        tone: StatusCardTone;
     }[] = [
         {
             value: null,
             label: 'Items to Reorder',
+            detail: 'at or below their reorder point',
             icon: ShoppingCart,
-            tone: 'slate',
         },
         {
             value: 'out_of_stock',
             label: 'Out of Stock',
+            detail: 'none left to sell',
             icon: PackageX,
-            tone: 'red',
         },
         {
             value: 'reorder',
             label: 'Below Reorder Point',
+            detail: 'still some left',
             icon: TrendingDown,
-            tone: 'amber',
         },
         {
             value: 'on_order',
             label: 'Awaiting Delivery',
+            detail: 'already ordered on the eStore',
             icon: Truck,
-            tone: 'blue',
         },
     ];
 
@@ -153,137 +164,156 @@ export default function ReorderProducts({
         <>
             <Head title="Reorder Report" />
 
-            <div className="space-y-6">
-                <PageHeader
-                    title="Reorder Report"
-                    description="Items at or below their reorder point, and the suggested quantity to order from the eStore."
-                />
+            <div className="space-y-3.5">
+                <PageTop title="Reorder Report">
+                    <ExportButton
+                        href={
+                            ReorderReportController.export({ query: query() })
+                                .url
+                        }
+                        nothing={
+                            rows.total === 0 ? 'Nothing in this list.' : null
+                        }
+                        testId="export"
+                    />
+                </PageTop>
 
-                <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <Cards>
                     {cards.map((card) => {
                         const count = counts[card.value ?? 'all'];
 
                         return (
-                            <StatusCard
+                            <FigureCard
                                 key={card.label}
                                 label={card.label}
                                 value={`${count.toLocaleString('en-PH')} ${count === 1 ? 'item' : 'items'}`}
+                                detail={card.detail}
                                 icon={card.icon}
-                                tone={card.tone}
                                 active={filters.status === card.value}
+                                testId={`card-${card.value ?? 'all'}`}
                                 onClick={() => show({ status: card.value })}
                             />
                         );
                     })}
-                </section>
+                </Cards>
 
-                <Panel>
-                    <div className="flex flex-col gap-2 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                        <label className="flex h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-slate-400 shadow-sm focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 sm:w-72">
-                            <Search size={18} className="shrink-0" />
-                            <input
-                                type="search"
-                                maxLength={120}
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                                placeholder="Search product or item code"
-                                className="w-full min-w-0 bg-transparent text-sm font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
-                                aria-label="Search product or item code"
-                            />
-                        </label>
-                        <a
-                            href={
-                                ReorderReportController.export({
-                                    query: query(),
-                                }).url
+                <section className={BOX}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4.5 py-3">
+                        <SearchBar
+                            value={search}
+                            onChange={setSearch}
+                            loading={loading}
+                            found={
+                                isSameSearch(search, filters.search)
+                                    ? rows.total
+                                    : null
                             }
-                            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-                        >
-                            <Download size={16} />
-                            Export to Excel
-                        </a>
+                            maxLength={120}
+                            placeholder="Search product or item code"
+                            label="Search product or item code"
+                        />
+                        <p className="text-[13px] text-slate-500">
+                            Out of stock first, then the fewest left.
+                        </p>
+                        <InputError message={errors.search} />
                     </div>
 
-                    {rows.data.length === 0 ? (
-                        <div className="px-6 py-16 text-center">
-                            <PackageCheck
-                                size={44}
-                                className="mx-auto text-slate-300"
-                            />
-                            <p className="mt-4 text-lg font-black text-slate-800">
-                                {filters.search
-                                    ? 'No item to reorder matches the search'
-                                    : filters.status
-                                      ? `No item is ${statusLabels[filters.status]?.toLowerCase()}`
-                                      : 'Nothing needs reordering'}
-                            </p>
-                            {!filters.search && !filters.status && (
-                                <p className="mt-1 text-sm text-slate-500">
-                                    Every size and color has more stock than its
-                                    reorder point.
-                                </p>
-                            )}
-                        </div>
-                    ) : (
-                        <TableScroll
-                            stickyActions
-                            className="max-h-none [&_th]:px-2"
-                        >
-                            <table className="w-full min-w-180">
-                                <thead className="bg-slate-50">
-                                    <tr>
-                                        <TableHeading>Item</TableHeading>
-                                        <TableHeading>Status</TableHeading>
-                                        <TableHeading align="right">
+                    <div
+                        aria-busy={loading}
+                        className={cn(
+                            'overflow-hidden rounded-b-[21px] border-t border-slate-200 transition-opacity',
+                            loading && 'pointer-events-none opacity-50',
+                        )}
+                    >
+                        {rows.data.length === 0 ? (
+                            filters.search ? (
+                                <NothingHere
+                                    icon={SearchX}
+                                    title={`Nothing matches "${filters.search}"`}
+                                    detail="Check the product name or Item Code."
+                                >
+                                    <button
+                                        type="button"
+                                        data-test="clear-search"
+                                        onClick={() => setSearch('')}
+                                        className={cn(
+                                            SOLID_BUTTON,
+                                            'mt-4 h-9 px-3.75 text-sm',
+                                        )}
+                                    >
+                                        Clear search
+                                    </button>
+                                </NothingHere>
+                            ) : (
+                                <NothingHere
+                                    icon={PackageCheck}
+                                    title={
+                                        filters.status
+                                            ? `No item is ${statusLabels[filters.status]?.toLowerCase()}`
+                                            : 'Nothing needs reordering'
+                                    }
+                                    detail={
+                                        filters.status
+                                            ? 'Choose another card to see the other items.'
+                                            : 'Every size and color has more stock than its reorder point.'
+                                    }
+                                />
+                            )
+                        ) : (
+                            <ReportTable>
+                                <thead>
+                                    <tr className={HEAD_ROW}>
+                                        <th>Item</th>
+                                        <th>Status</th>
+                                        <th className="text-right">
                                             Available Stock
-                                        </TableHeading>
-                                        <TableHeading align="right">
+                                        </th>
+                                        <th className="text-right">
                                             Reorder Point
-                                        </TableHeading>
-                                        <TableHeading align="right">
+                                        </th>
+                                        <th className="text-right">
                                             Awaiting Delivery
-                                        </TableHeading>
-                                        <TableHeading align="right">
+                                        </th>
+                                        <th className="text-right">
                                             Suggested Qty
-                                        </TableHeading>
-                                        <TableHeading align="right">
-                                            Actions
-                                        </TableHeading>
+                                        </th>
+                                        <th>
+                                            <span className="sr-only">
+                                                View
+                                            </span>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {rows.data.map((row) => (
                                         <tr
                                             key={row.variant_id}
+                                            data-test="reorder-row"
                                             onClick={() => setViewing(row)}
-                                            className="cursor-pointer border-t border-slate-100 align-top text-sm transition hover:bg-slate-50"
+                                            className={CLICKABLE_ROW}
                                         >
-                                            <td className="min-w-32 px-2.5 py-4">
-                                                <p className="font-black text-slate-900">
+                                            <td>
+                                                <span className="block min-w-36 font-semibold">
                                                     {row.product_name}
-                                                </p>
-                                                {row.variant_label && (
-                                                    <p className="text-xs font-bold text-slate-600">
-                                                        {row.variant_label}
-                                                    </p>
-                                                )}
-                                                {row.item_code && (
-                                                    <p className="mt-0.5 font-mono text-xs font-black whitespace-nowrap text-blue-700">
-                                                        {row.item_code}
-                                                    </p>
-                                                )}
+                                                </span>
+                                                <span className="block text-[13px] text-slate-500">
+                                                    {[
+                                                        row.variant_label,
+                                                        row.item_code,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                </span>
                                             </td>
-                                            <td className="px-2.5 py-4">
-                                                <StatusPill row={row} />
+                                            <td>
+                                                <ReorderTag row={row} />
                                             </td>
                                             <td
                                                 className={cn(
-                                                    'px-2.5 py-4 text-right font-black whitespace-nowrap',
+                                                    'text-right font-semibold whitespace-nowrap',
                                                     row.free_to_sell === 0
-                                                        ? 'text-red-600'
-                                                        : 'text-slate-900',
+                                                        ? 'text-red-700'
+                                                        : 'text-amber-700',
                                                 )}
                                             >
                                                 {formatUnits(
@@ -291,23 +321,25 @@ export default function ReorderProducts({
                                                     'Piece',
                                                 )}
                                             </td>
-                                            <td className="px-2.5 py-4 text-right whitespace-nowrap text-slate-700">
+                                            <td className="text-right whitespace-nowrap">
                                                 {formatUnits(
                                                     row.reorder.reorder_point,
                                                     'Piece',
                                                 )}
                                             </td>
-                                            <td className="px-2.5 py-4 text-right whitespace-nowrap text-slate-700">
-                                                {row.reorder.on_order > 0
-                                                    ? formatUnits(
-                                                          row.reorder.on_order,
-                                                          'Piece',
-                                                      )
-                                                    : '—'}
+                                            <td className="text-right whitespace-nowrap">
+                                                {row.reorder.on_order > 0 ? (
+                                                    formatUnits(
+                                                        row.reorder.on_order,
+                                                        'Piece',
+                                                    )
+                                                ) : (
+                                                    <Dash />
+                                                )}
                                             </td>
-                                            <td className="px-2.5 py-4 text-right">
+                                            <td className="text-right">
                                                 {row.reorder.suggested > 0 ? (
-                                                    <span className="font-black whitespace-nowrap text-slate-900">
+                                                    <span className="font-semibold whitespace-nowrap">
                                                         {formatUnits(
                                                             row.reorder
                                                                 .suggested,
@@ -322,32 +354,28 @@ export default function ReorderProducts({
                                                 {row.sent_by &&
                                                     row.reorder.suggested >
                                                         0 && (
-                                                        <span className="block text-xs text-slate-500">
+                                                        <span className="block text-[13px] text-slate-500">
                                                             by {row.sent_by}
                                                         </span>
                                                     )}
                                             </td>
-                                            <td className="px-2.5 py-4 text-right">
-                                                <button
-                                                    type="button"
-                                                    onClick={(event) => {
-                                                        event.stopPropagation();
-                                                        setViewing(row);
-                                                    }}
-                                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                                >
-                                                    <Eye size={15} />
-                                                    View Details
-                                                </button>
+                                            <td className="text-right">
+                                                <ViewButton
+                                                    label={`${row.product_name}${row.variant_label ? ` ${row.variant_label}` : ''}`}
+                                                    onClick={() =>
+                                                        setViewing(row)
+                                                    }
+                                                />
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
-                        </TableScroll>
-                    )}
-                    <Pagination pagination={rows} itemName="items" />
-                </Panel>
+                            </ReportTable>
+                        )}
+                        <OnePageCount rows={rows} itemName="items" />
+                        <Pagination pagination={rows} itemName="items" />
+                    </div>
+                </section>
             </div>
 
             <ReorderDetailsDialog
@@ -358,19 +386,16 @@ export default function ReorderProducts({
     );
 }
 
-function StatusPill({ row }: { row: ReorderProductRow }) {
+ReorderProducts.layout = { newLook: true };
+
+function ReorderTag({ row }: { row: ReorderProductRow }) {
     return (
-        <span
-            className={cn(
-                'inline-flex rounded-full px-2.5 py-1 text-xs font-black whitespace-nowrap',
-                statusClasses[row.reorder.status] ??
-                    'bg-slate-100 text-slate-700',
-            )}
-        >
+        <StatusTag tone={statusTones[row.reorder.status] ?? 'grey'}>
             {statusLabels[row.reorder.status] ?? row.reorder.status_label}
-        </span>
+        </StatusTag>
     );
 }
+
 /** One item in full: its stock, how its Reorder Point was worked out, and what to order. */
 function ReorderDetailsDialog({
     row,
@@ -380,124 +405,121 @@ function ReorderDetailsDialog({
     onClose: () => void;
 }) {
     return (
-        <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-lg gap-0 rounded-3xl border-slate-200 p-0 [&>button:last-child]:hidden">
-                {row && (
-                    <>
-                        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-                            <div>
-                                <DialogTitle className="text-lg font-black text-slate-900">
-                                    {row.product_name}
-                                    {row.variant_label
-                                        ? ` · ${row.variant_label}`
-                                        : ''}
-                                </DialogTitle>
-                                <DialogDescription className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                                    <StatusPill row={row} />
-                                    {row.item_code && (
-                                        <span className="font-mono">
-                                            {row.item_code}
-                                        </span>
-                                    )}
-                                </DialogDescription>
-                            </div>
-                            <DialogClose className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
-                                <X size={20} />
-                                <span className="sr-only">Close</span>
-                            </DialogClose>
-                        </div>
-
-                        <dl className="divide-y divide-slate-100 px-6 py-2 text-sm">
-                            <Fact label="Stock on Hand">
-                                {formatUnits(row.stock_on_hand, 'Piece')}
-                            </Fact>
-                            <Fact label="Reserved for Paid Orders">
-                                {formatUnits(row.held_pieces, 'Piece')}
-                            </Fact>
-                            <Fact label="Available Stock" strong>
-                                {formatUnits(row.free_to_sell, 'Piece')}
-                            </Fact>
-                            <Fact label="Reorder Point" strong>
-                                {formatUnits(
-                                    row.reorder.reorder_point,
-                                    'Piece',
-                                )}
-                            </Fact>
-                            <Fact label="Formula">
-                                <span className="font-normal text-slate-600">
-                                    {row.reorder.formula}
-                                </span>
-                            </Fact>
-                            <Fact label="Used in the Last 30 Days">
-                                {formatUnits(
+        <ReportWindow
+            open={row !== null}
+            onClose={onClose}
+            icon={ShoppingCart}
+            title={
+                row
+                    ? `${row.product_name}${row.variant_label ? ` · ${row.variant_label}` : ''}`
+                    : 'Item'
+            }
+            tag={row && <ReorderTag row={row} />}
+            description={row?.item_code ?? 'No Item Code'}
+            size="sm:max-w-xl"
+            facts={
+                row
+                    ? [
+                          [
+                              'Available Stock',
+                              <span
+                                  key="available"
+                                  className={
+                                      row.free_to_sell === 0
+                                          ? 'text-red-700'
+                                          : 'text-amber-700'
+                                  }
+                              >
+                                  {formatUnits(row.free_to_sell, 'Piece')}
+                              </span>,
+                          ],
+                          [
+                              'Reorder Point',
+                              formatUnits(row.reorder.reorder_point, 'Piece'),
+                          ],
+                          [
+                              'Suggested Qty',
+                              row.reorder.suggested > 0
+                                  ? formatUnits(row.reorder.suggested, 'Piece')
+                                  : 'None',
+                          ],
+                      ]
+                    : undefined
+            }
+            buttons={
+                row && (
+                    <Link
+                        href={ProductStockController.choose({
+                            query: {
+                                product: row.product_id,
+                                variant: row.variant_id,
+                            },
+                        })}
+                        data-test="open-stock-history"
+                        className={cn(SOLID_BUTTON, 'h-9.5 px-4 text-sm')}
+                    >
+                        <History size={16} />
+                        Open Stock History
+                    </Link>
+                )
+            }
+        >
+            {row && (
+                <>
+                    <WindowList
+                        rows={[
+                            [
+                                'Stock on Hand',
+                                formatUnits(row.stock_on_hand, 'Piece'),
+                            ],
+                            [
+                                'Reserved for Paid Orders',
+                                formatUnits(row.held_pieces, 'Piece'),
+                            ],
+                            [
+                                'Used in the Last 30 Days',
+                                formatUnits(
                                     row.reorder.used_last_30_days,
                                     'Piece',
-                                )}
-                            </Fact>
-                            <Fact label="Safety Stock">
-                                {formatUnits(row.reorder.safety_stock, 'Piece')}
-                            </Fact>
-                            <Fact label="Lead Time (Head Office)">
-                                {row.reorder.lead_days}{' '}
-                                {row.reorder.lead_days === 1 ? 'day' : 'days'}
-                            </Fact>
-                            <Fact label="Awaiting Delivery (eStore)">
-                                {formatUnits(row.reorder.on_order, 'Piece')}
-                            </Fact>
-                            <Fact label="Back Orders">
-                                {formatUnits(row.reorder.back_ordered, 'Piece')}
-                            </Fact>
-                            <Fact label="Suggested Qty" strong>
-                                {row.reorder.suggested > 0
-                                    ? `${formatUnits(row.reorder.suggested, 'Piece')}${row.sent_by ? ` (by ${row.sent_by})` : ''}`
-                                    : 'None: enough is already awaiting delivery from the eStore'}
-                            </Fact>
-                        </dl>
-
-                        <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
-                            <DialogClose className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50">
-                                Close
-                            </DialogClose>
-                            <Link
-                                href={ProductStockController.choose({
-                                    query: {
-                                        product: row.product_id,
-                                        variant: row.variant_id,
-                                    },
-                                })}
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700"
-                            >
-                                Open Stock History
-                                <ArrowRight size={16} />
-                            </Link>
-                        </div>
-                    </>
-                )}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function Fact({
-    label,
-    strong = false,
-    children,
-}: {
-    label: string;
-    strong?: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex items-start justify-between gap-4 py-2.5">
-            <dt className="text-slate-500">{label}</dt>
-            <dd
-                className={cn(
-                    'text-right text-slate-900',
-                    strong ? 'font-black' : 'font-bold',
-                )}
-            >
-                {children}
-            </dd>
-        </div>
+                                ),
+                            ],
+                            [
+                                'Lead Time (Head Office)',
+                                `${row.reorder.lead_days} ${row.reorder.lead_days === 1 ? 'day' : 'days'}`,
+                            ],
+                            [
+                                'Safety Stock',
+                                formatUnits(row.reorder.safety_stock, 'Piece'),
+                            ],
+                            [
+                                'Awaiting Delivery (eStore)',
+                                formatUnits(row.reorder.on_order, 'Piece'),
+                            ],
+                            [
+                                'Back Orders',
+                                formatUnits(row.reorder.back_ordered, 'Piece'),
+                            ],
+                            ...(row.reorder.suggested > 0
+                                ? []
+                                : ([
+                                      [
+                                          'Suggested Qty',
+                                          'None: enough is already awaiting delivery from the eStore',
+                                      ],
+                                  ] as [string, string][])),
+                            ...(row.sent_by && row.reorder.suggested > 0
+                                ? ([['Ordered by', row.sent_by]] as [
+                                      string,
+                                      string,
+                                  ][])
+                                : []),
+                        ]}
+                    />
+                    <p className="mx-6 mb-4 rounded-xl bg-slate-50 px-3.5 py-2.5 text-[13px] leading-5 text-slate-500">
+                        {row.reorder.formula}
+                    </p>
+                </>
+            )}
+        </ReportWindow>
     );
 }

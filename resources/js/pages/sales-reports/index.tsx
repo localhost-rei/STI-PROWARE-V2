@@ -1,15 +1,13 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import type { LucideIcon } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Banknote,
     ClipboardList,
-    Download,
-    Eye,
     Gift,
-    LoaderCircle,
+    History,
+    Package,
     PackageCheck,
     PackageX,
-    Search,
+    SearchX,
     ShoppingCart,
     TrendingDown,
     TrendingUp,
@@ -18,22 +16,49 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import ProductStockController from '@/actions/App/Http/Controllers/ProductStockController';
 import SalesReportController from '@/actions/App/Http/Controllers/SalesReportController';
+import { DeliveryStatusTag, ReceivedBar } from '@/components/delivery-progress';
 import FreeUniformGroupDialog from '@/components/free-uniform-group-dialog';
-import PageHeader from '@/components/page-header';
-import PurchaseOrderDetailsDialog from '@/components/purchase-order-details-dialog';
-import ReportPeriodBar from '@/components/report-period-bar';
-import Pagination from '@/components/pagination';
-import Panel, { TableHeading, TableScroll } from '@/components/panel';
-import { OptionTable, SalesTrendView } from '@/components/sales-breakdown';
-import StatusCard from '@/components/status-card';
+import InputError from '@/components/input-error';
 import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    BOX,
+    Cards,
+    ExportButton,
+    FigureCard,
+    NothingHere,
+    PageTop,
+    SearchBar,
+    SOLID_BUTTON,
+    Tabs,
+} from '@/components/new-look';
+import Pagination from '@/components/pagination';
+import PurchaseOrderDetailsDialog from '@/components/purchase-order-details-dialog';
+import {
+    CLICKABLE_ROW,
+    Dash,
+    FilterLine,
+    HEAD_ROW,
+    ListNote,
+    money,
+    OnePageCount,
+    PeriodPicker,
+    periodText,
+    ProductCell,
+    profitClass,
+    ReportTable,
+    ReportWindow,
+    ViewButton,
+    WINDOW_HEAD,
+    WINDOW_ROW,
+    WindowLabel,
+    WindowTable,
+} from '@/components/report-parts';
+import {
+    OptionTable,
+    SalesTrendControls,
+    SalesTrendView,
+} from '@/components/sales-breakdown';
 import { formatDateOrdered, formatDateTime, formatPeso } from '@/lib/format';
 import { formatUnits } from '@/lib/units';
 import { cn, isSameSearch } from '@/lib/utils';
@@ -65,14 +90,12 @@ const reports: Record<
     ReportSection,
     {
         title: string;
-        description: string;
         url: () => string;
         tabs: { value: SalesTab; label: string }[];
     }
 > = {
     sales: {
         title: 'Sales Report',
-        description: 'What was sold, our prices and the profit.',
         url: () => SalesReportController.index().url,
         tabs: [
             { value: 'sold', label: 'Sales' },
@@ -85,8 +108,6 @@ const reports: Record<
     },
     inventory: {
         title: 'Inventory Report',
-        description:
-            'Purchases from the eStore, stock movement, fast- and slow-moving items, and free uniforms issued.',
         url: () => SalesReportController.inventory().url,
         tabs: [
             { value: 'spent', label: 'Purchase Orders' },
@@ -99,12 +120,38 @@ const reports: Record<
 };
 
 /**
- * The Specialist's Sales Reports, in plain words. For a period: what was
- * spent on eStore orders; what was sold, each product with its Cost (what
- * PROWARE paid on the eStore order), its Price (what the student paid), the
- * Profit and Head Office's price now (View Details: each size or color,
- * and what Head Office charged on each eStore order); the best sellers; what was sold below its
- * Cost; and what free uniforms (promo) were worth. Four tabs list the details.
+ * Loads a pop-up's details with a partial reload, and remembers when that
+ * failed (offline or a server error), so the window can say so and offer
+ * Try again.
+ */
+function useDetailsLoader(only: string) {
+    const [failed, setFailed] = useState(false);
+
+    const load = (data: Record<string, number | string>) => {
+        const fail = () => {
+            setFailed(true);
+
+            return false;
+        };
+
+        setFailed(false);
+        router.reload({
+            data,
+            only: [only],
+            onHttpException: fail,
+            onNetworkError: fail,
+        });
+    };
+
+    return { failed, load };
+}
+
+/**
+ * The Specialist's Sales Report and Inventory Report (the new look, 13 Dec
+ * 2026, from the approved pictures): the title with Export to Excel, four
+ * cards, then one box with the report's tabs, the search (Sales and Stock
+ * Movement), the period, one line on what the list shows, and the list.
+ * View opens the details of a row.
  */
 export default function SalesReportsIndex({
     section,
@@ -132,7 +179,7 @@ export default function SalesReportsIndex({
     best: Paginated<BestSellerRow> | null;
     /** By Size, By Color or By Grade (panel revision D1). */
     options: SalesByOption | null;
-    /** Every sale in the row opened with View Details there; undefined until loaded. */
+    /** Every sale in the row opened with View there; undefined until loaded. */
     option_details?: OptionSales | null;
     /** Fast & Slow Moving. */
     movement: {
@@ -142,23 +189,25 @@ export default function SalesReportsIndex({
     } | null;
     /** Stock Movement per product (27 Nov 2026). */
     stock_movement: Paginated<StockMovementProduct> | null;
-    /** The product opened with View Details on Stock Movement; undefined until loaded. */
+    /** The product opened with View on Stock Movement; undefined until loaded. */
     stock_details?: StockMovementProductDetails | null;
     /** Sales Trend (27 Nov 2026). */
     sales_trend: SalesTrend | null;
     trend_products: { id: number; name: string }[] | null;
     free: Paginated<FreeRow> | null;
-    /** The group opened with View Details on Free Uniforms; undefined until loaded. */
+    /** The group opened with View on Free Uniforms; undefined until loaded. */
     free_group?: FreeUniformGroupDetails | null;
-    /** The product opened with View Details on Sales; undefined until loaded. */
+    /** The product opened with View on Sales; undefined until loaded. */
     sold_details?: SoldDetails | null;
     filters: SalesReportFilters;
 }) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [search, setSearch] = useState(filters.search ?? '');
+    const [loading, setLoading] = useState(false);
     const firstRender = useRef(true);
     const report = reports[section];
     const tabs = report.tabs;
+    const searchable = filters.tab === 'sold' || filters.tab === 'trend';
 
     const show = (next: Partial<SalesReportFilters>) => {
         const merged = { ...filters, ...next };
@@ -202,6 +251,8 @@ export default function SalesReportsIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
         });
     };
 
@@ -236,22 +287,67 @@ export default function SalesReportsIndex({
               }
             : { period: filters.period };
 
+    // Export to Excel downloads what the tab shows; tabs without one have none.
+    const exportUrl: string | null =
+        filters.tab === 'sold'
+            ? SalesReportController.export({ query: exportQuery }).url
+            : filters.tab === 'trend'
+              ? SalesReportController.exportTrend({
+                    query: {
+                        ...exportQuery,
+                        ...(filters.search ? { search: filters.search } : {}),
+                    },
+                }).url
+              : filters.tab === 'fast' || filters.tab === 'slow'
+                ? SalesReportController.exportMovement({
+                      query: { ...exportQuery, tab: filters.tab },
+                  }).url
+                : options
+                  ? SalesReportController.exportOptions({
+                        query: { ...exportQuery, tab: options.group },
+                    }).url
+                  : sales_trend
+                    ? SalesReportController.exportSalesTrend({
+                          query: {
+                              ...exportQuery,
+                              by: sales_trend.by,
+                              ...(filters.product
+                                  ? { product: String(filters.product) }
+                                  : {}),
+                          },
+                      }).url
+                    : null;
+
+    const found =
+        searchable && isSameSearch(search, filters.search)
+            ? (sold?.total ?? stock_movement?.total ?? null)
+            : null;
+
     return (
         <>
             <Head title={report.title} />
 
-            <div className="space-y-6">
-                <PageHeader
-                    title={report.title}
-                    description={report.description}
-                />
+            <div className="space-y-3.5">
+                <PageTop title={report.title}>
+                    {exportUrl && (
+                        <ExportButton
+                            href={exportUrl}
+                            nothing={null}
+                            testId="export"
+                        />
+                    )}
+                </PageTop>
 
                 {section === 'sales' ? (
                     <SalesNumbers
                         summary={summary}
                         showingBelowCost={filters.only === 'below_cost'}
-                        onBelowCost={() =>
-                            show({ tab: 'sold', only: 'below_cost' })
+                        onBelowCost={(on) =>
+                            show(
+                                on
+                                    ? { tab: 'sold', only: 'below_cost' }
+                                    : { only: null },
+                            )
                         }
                     />
                 ) : (
@@ -259,217 +355,188 @@ export default function SalesReportsIndex({
                         summary={summary}
                         showingShort={filters.only === 'short'}
                         onPurchases={() => show({ tab: 'spent', only: null })}
-                        onShort={() => show({ tab: 'spent', only: 'short' })}
+                        onShort={(on) =>
+                            show(
+                                on
+                                    ? { tab: 'spent', only: 'short' }
+                                    : { only: null },
+                            )
+                        }
                         onReceived={() => show({ tab: 'trend', only: null })}
                         onFree={() => show({ tab: 'free', only: null })}
                     />
                 )}
 
-                {/* The period in its own card, between the number cards and the tabs (27 Nov 2026). */}
-                <Panel>
-                    <ReportPeriodBar
-                        filters={filters}
-                        error={errors.date_from ?? errors.date_to}
-                        onChange={show}
-                    />
-                </Panel>
-
-                <Panel>
-                    <ReportTabs
-                        label={report.title}
-                        tabs={tabs}
-                        active={filters.tab}
-                        onChange={(tab) =>
-                            show({
-                                tab,
-                                only: null,
-                                speed: 'all',
-                                by: null,
-                                product: null,
-                                search: null,
-                            })
-                        }
-                        actions={
-                            filters.tab === 'fast' || filters.tab === 'slow' ? (
-                                <a
-                                    href={
-                                        SalesReportController.exportMovement({
-                                            query: {
-                                                ...exportQuery,
-                                                tab: filters.tab,
-                                            },
-                                        }).url
-                                    }
-                                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-sm font-black whitespace-nowrap text-slate-700 shadow-sm transition hover:bg-slate-50"
-                                >
-                                    <Download size={15} />
-                                    Export to Excel
-                                </a>
-                            ) : undefined
-                        }
-                    />
-                    {(filters.tab === 'sold' || filters.tab === 'trend') && (
-                        <div className="border-b border-slate-100 px-6 py-4">
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <label className="flex h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-slate-400 shadow-sm focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 sm:w-72">
-                                    <Search size={18} className="shrink-0" />
-                                    <input
-                                        type="search"
-                                        maxLength={120}
-                                        value={search}
-                                        onChange={(event) =>
-                                            setSearch(event.target.value)
-                                        }
-                                        placeholder="Search item"
-                                        className="w-full min-w-0 bg-transparent text-sm font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
-                                        aria-label="Search item"
-                                    />
-                                </label>
-                                <a
-                                    href={
-                                        filters.tab === 'trend'
-                                            ? SalesReportController.exportTrend(
-                                                  {
-                                                      query: {
-                                                          ...exportQuery,
-                                                          ...(filters.search
-                                                              ? {
-                                                                    search: filters.search,
-                                                                }
-                                                              : {}),
-                                                      },
-                                                  },
-                                              ).url
-                                            : SalesReportController.export({
-                                                  query: exportQuery,
-                                              }).url
-                                    }
-                                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-                                >
-                                    <Download size={16} />
-                                    Export to Excel
-                                </a>
-                            </div>
-                        </div>
-                    )}
-
-                    {spent && filters.only === 'short' && (
-                        <div className="flex flex-col gap-2 border-b border-amber-100 bg-amber-50/70 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-sm font-black text-amber-800">
-                                Showing only the orders not fully received
-                                (closed with items missing)
-                            </p>
-                            <button
-                                type="button"
-                                onClick={() => show({ only: null })}
-                                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-                            >
-                                Show all orders
-                            </button>
-                        </div>
-                    )}
-                    {spent && <SpentTable rows={spent} />}
-                    {sold && (
-                        <>
-                            <div className="border-b border-slate-100 px-6 py-3">
-                                <p className="text-xs text-slate-500">
-                                    Sorted by highest gross profit, then
-                                    quantity sold. eStore Cost is from the
-                                    latest eStore order.
-                                </p>
-                            </div>
-                            {filters.only === 'below_cost' && (
-                                <div className="flex flex-col gap-2 border-b border-red-100 bg-red-50/70 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
-                                    <p className="flex items-center gap-2 text-sm font-black text-red-700">
-                                        <TrendingDown size={16} />
-                                        Showing only products sold below cost
-                                    </p>
-                                    <button
-                                        type="button"
-                                        onClick={() => show({ only: null })}
-                                        className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-                                    >
-                                        Show all products
-                                    </button>
-                                </div>
-                            )}
-                            <SoldTable
-                                rows={sold}
-                                details={sold_details}
-                                onlyBelowCost={filters.only === 'below_cost'}
-                                search={filters.search}
+                <section className={BOX}>
+                    <div className="space-y-3 px-4.5 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <Tabs
+                                label={report.title}
+                                options={tabs}
+                                value={filters.tab}
+                                testId="tab"
+                                onChange={(tab) => {
+                                    setSearch('');
+                                    show({
+                                        tab,
+                                        only: null,
+                                        speed: 'all',
+                                        by: null,
+                                        product: null,
+                                        search: null,
+                                    });
+                                }}
                             />
-                        </>
-                    )}
-                    {best && (
-                        <BestSellersTable rows={best} details={sold_details} />
-                    )}
-                    {options && (
-                        <OptionTable
-                            data={options}
-                            details={option_details}
-                            exportUrl={
-                                SalesReportController.exportOptions({
-                                    query: {
-                                        ...exportQuery,
-                                        tab: options.group,
-                                    },
-                                }).url
+                            <span
+                                data-test="period-text"
+                                className="text-sm text-slate-500"
+                            >
+                                {periodText(filters)}
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            {searchable ? (
+                                <div className="max-w-95 min-w-60 flex-1">
+                                    <SearchBar
+                                        value={search}
+                                        onChange={setSearch}
+                                        loading={loading}
+                                        found={found}
+                                        maxLength={120}
+                                        placeholder="Search product or item code"
+                                        label="Search product or item code"
+                                    />
+                                </div>
+                            ) : sales_trend ? (
+                                <SalesTrendControls
+                                    trend={sales_trend}
+                                    products={trend_products ?? []}
+                                    product={filters.product}
+                                    onProduct={(product) => show({ product })}
+                                    onBy={(by) => show({ by })}
+                                />
+                            ) : (
+                                <span />
+                            )}
+                            <PeriodPicker filters={filters} onChange={show} />
+                        </div>
+                        <InputError
+                            message={
+                                errors.search ??
+                                errors.date_from ??
+                                errors.date_to
                             }
                         />
-                    )}
-                    {movement &&
-                        (filters.tab === 'fast' || filters.tab === 'slow') && (
-                            <MovementTable
-                                movement={movement}
-                                speed={filters.tab}
+                    </div>
+
+                    <div
+                        aria-busy={loading}
+                        className={cn(
+                            'overflow-hidden rounded-b-[21px] border-t border-slate-200 transition-opacity',
+                            loading && 'pointer-events-none opacity-50',
+                        )}
+                    >
+                        {spent && (
+                            <>
+                                {filters.only === 'short' && (
+                                    <FilterLine
+                                        icon={PackageX}
+                                        tone="amber"
+                                        text="Only the orders closed with some items not received"
+                                        button="Show all orders"
+                                        onClick={() => show({ only: null })}
+                                    />
+                                )}
+                                <SpentTable rows={spent} />
+                            </>
+                        )}
+                        {sold && (
+                            <>
+                                <ListNote>
+                                    Highest gross profit first. eStore Cost is
+                                    from the latest eStore order.
+                                </ListNote>
+                                {filters.only === 'below_cost' && (
+                                    <FilterLine
+                                        icon={TrendingDown}
+                                        tone="red"
+                                        text="Only the products sold below their eStore cost"
+                                        button="Show all products"
+                                        onClick={() => show({ only: null })}
+                                    />
+                                )}
+                                <SoldTable
+                                    rows={sold}
+                                    details={sold_details}
+                                    onlyBelowCost={
+                                        filters.only === 'below_cost'
+                                    }
+                                    search={filters.search}
+                                    onClearSearch={() => setSearch('')}
+                                />
+                            </>
+                        )}
+                        {best && (
+                            <BestSellersTable
+                                rows={best}
                                 details={sold_details}
                             />
                         )}
-                    {sales_trend && (
-                        <SalesTrendView
-                            trend={sales_trend}
-                            products={trend_products ?? []}
-                            product={filters.product}
-                            onProduct={(product) => show({ product })}
-                            onBy={(by) => show({ by })}
-                            exportUrl={
-                                SalesReportController.exportSalesTrend({
-                                    query: {
-                                        ...exportQuery,
-                                        by: sales_trend.by,
-                                        ...(filters.product
-                                            ? {
-                                                  product: String(
-                                                      filters.product,
-                                                  ),
-                                              }
-                                            : {}),
-                                    },
-                                }).url
-                            }
-                        />
-                    )}
-                    {stock_movement && (
-                        <StockMovementTable
-                            rows={stock_movement}
-                            details={stock_details}
-                            search={filters.search}
-                        />
-                    )}
-                    {free && (
-                        <FreeTable rows={free} groupDetails={free_group} />
-                    )}
-                </Panel>
+                        {options && (
+                            <>
+                                <ListNote>
+                                    {options.group === 'grade'
+                                        ? "Grade 11 and 12 come from a product's Program option; College and Senior High from its category. "
+                                        : ''}
+                                    Adds up to the Sales tab&apos;s total. Most
+                                    pieces first.
+                                </ListNote>
+                                <OptionTable
+                                    data={options}
+                                    details={option_details}
+                                />
+                            </>
+                        )}
+                        {movement &&
+                            (filters.tab === 'fast' ||
+                                filters.tab === 'slow') && (
+                                <MovementTable
+                                    movement={movement}
+                                    speed={filters.tab}
+                                    details={sold_details}
+                                />
+                            )}
+                        {sales_trend && <SalesTrendView trend={sales_trend} />}
+                        {stock_movement && (
+                            <>
+                                <ListNote>
+                                    In pieces. Opening + Received − Sold −
+                                    Issued Free ± Adjustments = Closing.
+                                </ListNote>
+                                <StockMovementTable
+                                    rows={stock_movement}
+                                    details={stock_details}
+                                    search={filters.search}
+                                    onClearSearch={() => setSearch('')}
+                                />
+                            </>
+                        )}
+                        {free && (
+                            <FreeTable rows={free} groupDetails={free_group} />
+                        )}
+                    </div>
+                </section>
             </div>
         </>
     );
 }
 
+SalesReportsIndex.layout = { newLook: true };
+
 /**
- * The Sales Report's numbers in one slim row (27 Nov 2026): Total Sales,
- * Total Cost, Gross Profit and the loss on sales below cost (which shows
- * only those products when clicked).
+ * The Sales Report's cards: Total Sales, Total Cost, Gross Profit and the
+ * loss on sales below cost (which shows only those products when chosen,
+ * and all of them again when chosen again).
  */
 function SalesNumbers({
     summary,
@@ -478,65 +545,84 @@ function SalesNumbers({
 }: {
     summary: SalesSummary;
     showingBelowCost: boolean;
-    onBelowCost: () => void;
+    onBelowCost: (on: boolean) => void;
 }) {
     const lossLines = summary.below_cost_lines;
+    const share =
+        summary.price_centavos > 0
+            ? Math.round(
+                  (summary.profit_centavos / summary.price_centavos) * 1000,
+              ) / 10
+            : null;
 
     return (
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatusCard
+        <Cards>
+            <FigureCard
                 label="Total Sales"
                 value={formatPeso(summary.price_centavos)}
+                detail={`${summary.orders.toLocaleString('en-PH')} ${summary.orders === 1 ? 'order' : 'orders'} · ${formatUnits(summary.pieces, 'Piece')} sold`}
                 icon={Banknote}
-                tone="blue"
+                testId="card-sales"
             />
-            <StatusCard
+            <FigureCard
                 label="Total Cost"
                 value={formatPeso(summary.cost_centavos)}
+                detail="eStore cost of the pieces sold"
                 icon={Wallet}
-                tone="slate"
+                testId="card-cost"
             />
-            <StatusCard
+            <FigureCard
                 label="Gross Profit"
                 value={
                     <span
                         className={cn(
-                            summary.profit_centavos < 0 && 'text-red-600',
+                            summary.profit_centavos < 0 && 'text-red-700',
                         )}
                     >
                         {formatPeso(summary.profit_centavos)}
                     </span>
                 }
+                detail={
+                    share === null
+                        ? 'Nothing sold in this period'
+                        : `${share.toLocaleString('en-PH')}% of total sales`
+                }
                 icon={summary.profit_centavos < 0 ? TrendingDown : TrendingUp}
-                tone={summary.profit_centavos < 0 ? 'red' : 'emerald'}
+                testId="card-profit"
             />
-            <StatusCard
+            <FigureCard
                 label="Below-Cost Loss"
                 value={formatPeso(summary.below_cost_loss_centavos)}
-                note={
-                    lossLines > 0
-                        ? `${lossLines} ${lossLines === 1 ? 'sale' : 'sales'}`
-                        : undefined
+                detail={
+                    lossLines === 0
+                        ? 'No sales below the eStore cost'
+                        : showingBelowCost
+                          ? 'Select again to see all products'
+                          : `${lossLines} ${lossLines === 1 ? 'sale' : 'sales'} below the eStore cost`
                 }
                 icon={TrendingDown}
-                tone="red"
                 active={showingBelowCost}
                 title={
-                    lossLines > 0
+                    lossLines > 0 && !showingBelowCost
                         ? 'Show only the products sold below cost'
                         : undefined
                 }
-                onClick={lossLines > 0 ? onBelowCost : undefined}
+                testId="card-below-cost"
+                onClick={
+                    lossLines > 0 || showingBelowCost
+                        ? () => onBelowCost(!showingBelowCost)
+                        : undefined
+                }
             />
-        </section>
+        </Cards>
     );
 }
 
 /**
- * The Inventory Report's numbers as four small cards, like the Sales
- * Report's (27 Nov 2026): what the eStore orders cost, what was not
- * received (a click shows only those orders), the pieces that arrived from
- * Head Office, and the free uniforms given (what they cost PROWARE).
+ * The Inventory Report's cards: what the eStore orders cost, what was not
+ * received (chosen: only those orders), the pieces that arrived from Head
+ * Office, and the free uniforms given (what they cost PROWARE). Each opens
+ * its tab.
  */
 function InventoryNumbers({
     summary,
@@ -549,187 +635,199 @@ function InventoryNumbers({
     summary: SalesSummary;
     showingShort: boolean;
     onPurchases: () => void;
-    onShort: () => void;
+    onShort: (on: boolean) => void;
     onReceived: () => void;
     onFree: () => void;
 }) {
     return (
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatusCard
+        <Cards>
+            <FigureCard
                 label="Total Purchases"
                 value={formatPeso(summary.spent_centavos)}
-                note={`${summary.purchase_orders} ${summary.purchase_orders === 1 ? 'order' : 'orders'}`}
+                detail={`${summary.purchase_orders.toLocaleString('en-PH')} ${summary.purchase_orders === 1 ? 'order' : 'orders'} from the eStore`}
                 icon={ClipboardList}
-                tone="blue"
+                testId="card-purchases"
                 onClick={onPurchases}
             />
-            <StatusCard
+            <FigureCard
                 label="Not Received"
                 value={formatPeso(summary.not_arrived_centavos)}
-                note={`${summary.short_orders} ${summary.short_orders === 1 ? 'order' : 'orders'}`}
+                detail={
+                    showingShort
+                        ? 'Select again to see all orders'
+                        : `${summary.short_orders.toLocaleString('en-PH')} ${summary.short_orders === 1 ? 'order' : 'orders'} closed with some missing`
+                }
                 icon={PackageX}
-                tone="amber"
                 active={showingShort}
-                onClick={onShort}
+                testId="card-not-received"
+                onClick={() => onShort(!showingShort)}
             />
-            <StatusCard
+            <FigureCard
                 label="Pieces Received"
                 value={formatUnits(summary.received_pieces, 'Piece')}
-                note="from Head Office"
+                detail="from Head Office"
                 icon={PackageCheck}
-                tone="emerald"
+                testId="card-received"
                 onClick={onReceived}
             />
-            <StatusCard
+            <FigureCard
                 label="Free Uniforms Given"
                 value={formatPeso(summary.free_cost_centavos)}
-                note={formatUnits(summary.free_pieces, 'Piece')}
+                detail={`${formatUnits(summary.free_pieces, 'Piece')} at eStore cost`}
                 title={`Cost to PROWARE. Worth ${formatPeso(summary.free_price_centavos)} at selling price.`}
                 icon={Gift}
-                tone="orange"
+                testId="card-free"
                 onClick={onFree}
             />
-        </section>
+        </Cards>
     );
 }
+
+/** A number in a movement table: "+12", "−4" or a dash. */
+function Moved({
+    value,
+    sign,
+    tone,
+}: {
+    value: number;
+    /** '+' for what came in, '−' for what went out, 'both' for adjustments. */
+    sign: '+' | '−' | 'both' | '';
+    tone?: string;
+}) {
+    if (value === 0) {
+        return <Dash />;
+    }
+
+    const text =
+        sign === 'both'
+            ? `${value > 0 ? '+' : '−'}${Math.abs(value).toLocaleString('en-PH')}`
+            : `${sign}${value.toLocaleString('en-PH')}`;
+
+    return <span className={tone}>{text}</span>;
+}
+
 /**
- * Stock Movement (Inventory Report, 27 Nov 2026): one row per product, like
- * the Sales table: the stock at the start of the period, what came in, was
- * sold, issued free or adjusted, and the stock at the end. View Details has
- * each size or color and every stock entry of the period.
+ * Stock Movement (Inventory Report, 27 Nov 2026): one row per product: the
+ * stock at the start of the period, what came in, was sold, issued free or
+ * adjusted, and the stock at the end. View has each size or color and every
+ * stock entry of the period.
  */
 function StockMovementTable({
     rows,
     details,
     search,
+    onClearSearch,
 }: {
     rows: Paginated<StockMovementProduct>;
     details: StockMovementProductDetails | null | undefined;
     search: string | null;
+    onClearSearch: () => void;
 }) {
-    const [viewingId, setViewingId] = useState<number | null>(null);
+    const [viewing, setViewing] = useState<StockMovementProduct | null>(null);
+    const { failed, load } = useDetailsLoader('stock_details');
 
-    const view = (productId: number) => {
-        setViewingId(productId);
-        router.reload({ data: { stock: productId }, only: ['stock_details'] });
+    const view = (row: StockMovementProduct) => {
+        setViewing(row);
+        load({ stock: row.product_id });
     };
 
     if (rows.data.length === 0) {
-        return (
-            <Empty
-                icon={search ? Search : TrendingUp}
-                text={
-                    search
-                        ? `No item matches "${search}"`
-                        : 'No stock moved in this period'
-                }
+        return search ? (
+            <NoMatch search={search} onClear={onClearSearch} />
+        ) : (
+            <NothingHere
+                icon={TrendingUp}
+                title="No stock moved in this period"
+                detail="Choose another period, or All Time."
             />
         );
     }
 
-    const number = (value: number, tone = 'text-slate-700', signed = false) => (
-        <td
-            className={cn(
-                'px-2.5 py-4 text-right whitespace-nowrap',
-                value === 0 ? 'text-slate-300' : tone,
-            )}
-        >
-            {value === 0
-                ? '—'
-                : `${signed && value > 0 ? '+' : ''}${value.toLocaleString('en-PH')}`}
-        </td>
-    );
+    const shown =
+        details === null || details?.product_id === viewing?.product_id
+            ? details
+            : undefined;
 
     return (
         <>
             <StockMovementDialog
-                open={viewingId !== null}
-                details={
-                    details === null || details?.product_id === viewingId
-                        ? details
-                        : undefined
-                }
-                onClose={() => setViewingId(null)}
+                row={viewing}
+                details={shown}
+                failed={failed && shown === undefined}
+                onRetry={() => viewing && view(viewing)}
+                onClose={() => setViewing(null)}
             />
-            <TableScroll stickyActions className="max-h-none [&_th]:px-2">
-                <table className="w-full min-w-180">
-                    <thead className="bg-slate-50">
-                        <tr>
-                            <TableHeading>Product</TableHeading>
-                            <TableHeading align="right">
-                                Opening Stock
-                            </TableHeading>
-                            <TableHeading align="right">Received</TableHeading>
-                            <TableHeading align="right">Sold</TableHeading>
-                            <TableHeading align="right">
-                                Issued Free
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Adjustments
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Closing Stock
-                            </TableHeading>
-                            <TableHeading align="right">Actions</TableHeading>
+            <ReportTable>
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>Product</th>
+                        <th className="text-right">Opening</th>
+                        <th className="text-right">Received</th>
+                        <th className="text-right">Sold</th>
+                        <th className="text-right">Issued Free</th>
+                        <th className="text-right">Adjustments</th>
+                        <th className="text-right">Closing</th>
+                        <th>
+                            <span className="sr-only">View</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.data.map((row) => (
+                        <tr
+                            key={row.product_id}
+                            data-test="movement-row"
+                            onClick={() => view(row)}
+                            className={CLICKABLE_ROW}
+                        >
+                            <td>
+                                <ProductCell
+                                    name={row.product_name}
+                                    variants={row.variants_count}
+                                    code={row.item_code}
+                                />
+                            </td>
+                            <td className="text-right">
+                                {row.opening.toLocaleString('en-PH')}
+                            </td>
+                            <td className="text-right">
+                                <Moved
+                                    value={row.received}
+                                    sign="+"
+                                    tone="text-green-700"
+                                />
+                            </td>
+                            <td className="text-right">
+                                <Moved value={row.sold} sign="−" />
+                            </td>
+                            <td className="text-right">
+                                <Moved value={row.free} sign="−" />
+                            </td>
+                            <td className="text-right">
+                                <Moved
+                                    value={row.adjustments}
+                                    sign="both"
+                                    tone={
+                                        row.adjustments < 0
+                                            ? 'text-red-700'
+                                            : undefined
+                                    }
+                                />
+                            </td>
+                            <td className="text-right font-semibold whitespace-nowrap">
+                                {formatUnits(row.closing, 'Piece')}
+                            </td>
+                            <td className="text-right">
+                                <ViewButton
+                                    label={row.product_name}
+                                    onClick={() => view(row)}
+                                />
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {rows.data.map((row) => (
-                            <tr
-                                key={row.product_id}
-                                onClick={() => view(row.product_id)}
-                                className="cursor-pointer border-t border-slate-100 align-top text-sm transition hover:bg-slate-50"
-                            >
-                                <td className="min-w-36 px-2.5 py-4">
-                                    <p className="font-black text-slate-900">
-                                        {row.product_name}
-                                    </p>
-                                    <p className="text-xs text-slate-500">
-                                        <span className="whitespace-nowrap">
-                                            {row.variants_count === 1
-                                                ? '1 variant'
-                                                : `${row.variants_count} variants`}
-                                        </span>
-                                        {row.item_code && (
-                                            <span className="font-mono font-black whitespace-nowrap text-blue-700">
-                                                {' '}
-                                                · {row.item_code}
-                                            </span>
-                                        )}
-                                    </p>
-                                </td>
-                                {number(row.opening)}
-                                {number(row.received, 'text-emerald-700')}
-                                {number(row.sold, 'text-blue-700')}
-                                {number(row.free, 'text-amber-700')}
-                                {number(
-                                    row.adjustments,
-                                    row.adjustments < 0
-                                        ? 'text-red-600'
-                                        : 'text-slate-700',
-                                    true,
-                                )}
-                                <td className="px-2.5 py-4 text-right font-black whitespace-nowrap text-slate-900">
-                                    {formatUnits(row.closing, 'Piece')}
-                                </td>
-                                <td className="px-2.5 py-4 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            view(row.product_id);
-                                        }}
-                                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                    >
-                                        <Eye size={15} />
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </TableScroll>
+                    ))}
+                </tbody>
+            </ReportTable>
+            <OnePageCount rows={rows} itemName="products" />
             <Pagination pagination={rows} itemName="products" />
         </>
     );
@@ -737,303 +835,232 @@ function StockMovementTable({
 
 /** A product's stock movement: each size or color, then every entry. */
 function StockMovementDialog({
-    open,
+    row,
     details,
+    failed,
+    onRetry,
     onClose,
 }: {
-    open: boolean;
+    row: StockMovementProduct | null;
     /** Undefined while it loads. */
     details: StockMovementProductDetails | null | undefined;
+    failed: boolean;
+    onRetry: () => void;
     onClose: () => void;
 }) {
-    const sectionTitle =
-        'text-sm font-black tracking-wide text-slate-700 uppercase';
-    const cell = 'px-4 py-2.5 text-right whitespace-nowrap';
-
     return (
-        <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-            <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-5xl">
-                {!details ? (
-                    <div className="flex flex-col items-center gap-3 px-6 py-16 text-sm font-bold text-slate-500">
-                        <DialogTitle className="sr-only">
-                            Stock movement
-                        </DialogTitle>
-                        <DialogDescription className="sr-only">
-                            Loading
-                        </DialogDescription>
-                        {details === null ? (
-                            'This product was not found.'
-                        ) : (
-                            <>
-                                <LoaderCircle
-                                    size={28}
-                                    className="animate-spin text-blue-600"
-                                />
-                                Loading…
-                            </>
-                        )}
-                    </div>
-                ) : (
+        <ReportWindow
+            open={row !== null}
+            onClose={onClose}
+            icon={TrendingUp}
+            title={row?.product_name ?? 'Stock movement'}
+            description={`${row?.item_code ?? 'No Item Code'} · stock movement in this period`}
+            size="sm:max-w-5xl"
+            state={
+                failed ? 'failed' : details === undefined ? 'loading' : 'ready'
+            }
+            onRetry={onRetry}
+            facts={
+                row
+                    ? [
+                          ['Opening', formatUnits(row.opening, 'Piece')],
+                          ['Received', formatUnits(row.received, 'Piece')],
+                          [
+                              'Sold and Issued Free',
+                              formatUnits(row.sold + row.free, 'Piece'),
+                          ],
+                          ['Closing', formatUnits(row.closing, 'Piece')],
+                      ]
+                    : undefined
+            }
+            buttons={row && <StockHistoryLink productId={row.product_id} />}
+        >
+            {details === null ? (
+                <p className="px-6 py-12 text-center text-sm text-slate-500">
+                    This product was not found.
+                </p>
+            ) : (
+                details && (
                     <>
-                        <div className="border-b border-slate-100 px-6 py-5">
-                            <DialogTitle className="text-lg font-black text-slate-900">
-                                {details.product_name}
-                            </DialogTitle>
-                            <DialogDescription className="text-sm text-slate-500">
-                                {details.item_code ?? 'No Item Code'} · stock
-                                movement in this period
-                            </DialogDescription>
-                        </div>
-                        <div className="space-y-6 overflow-y-auto px-6 py-5">
-                            <section className="space-y-2">
-                                <h3 className={sectionTitle}>
-                                    By Size or Color
-                                </h3>
-                                <TableScroll className="max-h-none">
-                                    <table className="w-full min-w-160 text-sm">
-                                        <thead className="bg-slate-50">
-                                            <tr>
-                                                <TableHeading>
-                                                    Variant
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Opening
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Received
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Sold
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Issued Free
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Adjustments
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Closing
-                                                </TableHeading>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {details.variants.map((variant) => (
-                                                <tr
-                                                    key={variant.variant_id}
-                                                    className="border-t border-slate-100"
-                                                >
-                                                    <td className="px-4 py-2.5 font-bold text-slate-900">
-                                                        {variant.label}
-                                                    </td>
-                                                    <td className={cell}>
-                                                        {variant.opening}
-                                                    </td>
-                                                    <td className={cell}>
-                                                        {variant.received ||
-                                                            '—'}
-                                                    </td>
-                                                    <td className={cell}>
-                                                        {variant.sold || '—'}
-                                                    </td>
-                                                    <td className={cell}>
-                                                        {variant.free || '—'}
-                                                    </td>
-                                                    <td className={cell}>
-                                                        {variant.adjustments ===
-                                                        0
-                                                            ? '—'
-                                                            : `${variant.adjustments > 0 ? '+' : ''}${variant.adjustments}`}
-                                                    </td>
-                                                    <td
-                                                        className={`${cell} font-black text-slate-900`}
-                                                    >
-                                                        {variant.closing}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </TableScroll>
-                            </section>
-                            <section className="space-y-2">
-                                <h3 className={sectionTitle}>Stock Entries</h3>
-                                {details.entries.length === 0 ? (
-                                    <p className="text-sm text-slate-500">
-                                        No stock moved in this period.
-                                    </p>
-                                ) : (
-                                    <TableScroll className="max-h-none">
-                                        <table className="w-full min-w-160 text-sm">
-                                            <thead className="bg-slate-50">
-                                                <tr>
-                                                    <TableHeading>
-                                                        Date
-                                                    </TableHeading>
-                                                    <TableHeading>
-                                                        Variant
-                                                    </TableHeading>
-                                                    <TableHeading>
-                                                        Entry
-                                                    </TableHeading>
-                                                    <TableHeading align="right">
-                                                        Pieces
-                                                    </TableHeading>
-                                                    <TableHeading align="right">
-                                                        Balance
-                                                    </TableHeading>
-                                                    <TableHeading>
-                                                        By
-                                                    </TableHeading>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {details.entries.map(
-                                                    (entry, index) => (
-                                                        <tr
-                                                            key={`${entry.at}-${index}`}
-                                                            className="border-t border-slate-100"
-                                                        >
-                                                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-700">
-                                                                {formatDateTime(
-                                                                    entry.at,
-                                                                )}
-                                                            </td>
-                                                            <td className="px-4 py-2.5 text-slate-700">
-                                                                {entry.variant}
-                                                            </td>
-                                                            <td className="px-4 py-2.5 text-slate-900">
-                                                                <span className="font-bold">
-                                                                    {entry.type}
-                                                                </span>
-                                                                {entry.note && (
-                                                                    <span className="block text-xs text-slate-500">
-                                                                        {
-                                                                            entry.note
-                                                                        }
-                                                                    </span>
-                                                                )}
-                                                            </td>
-                                                            <td
-                                                                className={cn(
-                                                                    cell,
-                                                                    'font-black',
-                                                                    entry.pieces <
-                                                                        0
-                                                                        ? 'text-red-600'
-                                                                        : 'text-emerald-700',
-                                                                )}
-                                                            >
-                                                                {entry.pieces >
-                                                                0
-                                                                    ? '+'
-                                                                    : ''}
-                                                                {entry.pieces}
-                                                            </td>
-                                                            <td
-                                                                className={cell}
-                                                            >
-                                                                {
-                                                                    entry.balance_after
-                                                                }
-                                                            </td>
-                                                            <td className="px-4 py-2.5 text-slate-700">
-                                                                {entry.by ??
-                                                                    '—'}
-                                                            </td>
-                                                        </tr>
-                                                    ),
+                        <WindowLabel>By size or color</WindowLabel>
+                        <WindowTable>
+                            <thead>
+                                <tr className={WINDOW_HEAD}>
+                                    <th>Variant</th>
+                                    <th className="text-right">Opening</th>
+                                    <th className="text-right">Received</th>
+                                    <th className="text-right">Sold</th>
+                                    <th className="text-right">Issued Free</th>
+                                    <th className="text-right">Adjustments</th>
+                                    <th className="text-right">Closing</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {details.variants.map((variant) => (
+                                    <tr
+                                        key={variant.variant_id}
+                                        className={WINDOW_ROW}
+                                    >
+                                        <td className="font-semibold">
+                                            {variant.label}
+                                        </td>
+                                        <td className="text-right">
+                                            {variant.opening}
+                                        </td>
+                                        <td className="text-right">
+                                            <Moved
+                                                value={variant.received}
+                                                sign="+"
+                                                tone="text-green-700"
+                                            />
+                                        </td>
+                                        <td className="text-right">
+                                            <Moved
+                                                value={variant.sold}
+                                                sign="−"
+                                            />
+                                        </td>
+                                        <td className="text-right">
+                                            <Moved
+                                                value={variant.free}
+                                                sign="−"
+                                            />
+                                        </td>
+                                        <td className="text-right">
+                                            <Moved
+                                                value={variant.adjustments}
+                                                sign="both"
+                                                tone={
+                                                    variant.adjustments < 0
+                                                        ? 'text-red-700'
+                                                        : undefined
+                                                }
+                                            />
+                                        </td>
+                                        <td className="text-right font-semibold">
+                                            {variant.closing}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </WindowTable>
+                        <WindowLabel>Stock entries</WindowLabel>
+                        {details.entries.length === 0 ? (
+                            <p className="px-6 pb-5 text-sm text-slate-500">
+                                No stock moved in this period.
+                            </p>
+                        ) : (
+                            <WindowTable>
+                                <thead>
+                                    <tr className={WINDOW_HEAD}>
+                                        <th>Date</th>
+                                        <th>Variant</th>
+                                        <th>Entry</th>
+                                        <th className="text-right">Pieces</th>
+                                        <th className="text-right">Balance</th>
+                                        <th>By</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {details.entries.map((entry, index) => (
+                                        <tr
+                                            key={`${entry.at}-${index}`}
+                                            className={WINDOW_ROW}
+                                        >
+                                            <td className="whitespace-nowrap">
+                                                {formatDateTime(entry.at)}
+                                            </td>
+                                            <td>{entry.variant}</td>
+                                            <td>
+                                                <span className="block font-semibold">
+                                                    {entry.type}
+                                                </span>
+                                                {entry.note && (
+                                                    <span className="block text-[13px] text-slate-500">
+                                                        {entry.note}
+                                                    </span>
                                                 )}
-                                            </tbody>
-                                        </table>
-                                    </TableScroll>
-                                )}
-                            </section>
-                        </div>
-                        <footer className="flex justify-end border-t border-slate-200 bg-slate-50/60 px-6 py-3">
-                            <DialogClose className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50">
-                                Close
-                            </DialogClose>
-                        </footer>
-                    </>
-                )}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-/** A report's tabs as plain underlined tabs, on the left above the table. */
-function ReportTabs({
-    label,
-    tabs,
-    active,
-    onChange,
-    actions,
-}: {
-    label: string;
-    tabs: { value: SalesTab; label: string }[];
-    active: SalesTab;
-    onChange: (tab: SalesTab) => void;
-    /** A tab's own button (e.g. Export to Excel), on the right of the tabs. */
-    actions?: ReactNode;
-}) {
-    return (
-        <div className="flex items-center gap-3 border-b border-slate-200 pr-4">
-            <nav
-                aria-label={label}
-                className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-3"
-            >
-                {tabs.map((tab) => (
-                    <button
-                        key={tab.value}
-                        type="button"
-                        onClick={() => onChange(tab.value)}
-                        aria-current={active === tab.value ? 'page' : undefined}
-                        className={cn(
-                            '-mb-px border-b-2 px-2.5 py-3.5 text-sm font-black whitespace-nowrap transition',
-                            active === tab.value
-                                ? 'border-[#0D6EFD] text-[#0D6EFD]'
-                                : 'border-transparent text-slate-500 hover:text-slate-800',
+                                            </td>
+                                            <td
+                                                className={cn(
+                                                    'text-right font-semibold',
+                                                    entry.pieces < 0
+                                                        ? 'text-red-700'
+                                                        : 'text-green-700',
+                                                )}
+                                            >
+                                                {entry.pieces > 0
+                                                    ? `+${entry.pieces}`
+                                                    : `−${Math.abs(entry.pieces)}`}
+                                            </td>
+                                            <td className="text-right">
+                                                {entry.balance_after}
+                                            </td>
+                                            <td>{entry.by ?? <Dash />}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </WindowTable>
                         )}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </nav>
-            {actions}
-        </div>
+                    </>
+                )
+            )}
+        </ReportWindow>
     );
 }
 
-function Empty({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
+/** Stock History of one product, as a dark button. */
+function StockHistoryLink({ productId }: { productId: number }) {
     return (
-        <div className="px-6 py-16 text-center">
-            <Icon size={44} className="mx-auto text-slate-300" />
-            <p className="mt-4 text-lg font-black text-slate-800">{text}</p>
-        </div>
+        <Link
+            href={ProductStockController.choose({
+                query: { product: productId },
+            })}
+            data-test="open-stock-history"
+            className={cn(SOLID_BUTTON, 'h-9.5 px-4 text-sm')}
+        >
+            <History size={16} />
+            Open Stock History
+        </Link>
     );
 }
 
-/** The V1 colors: amber waiting, blue in progress, green done, red short. */
-const spentStatusClasses: Record<SpentRow['delivery_status'], string> = {
-    awaiting: 'bg-amber-100 text-amber-800',
-    partially_received: 'bg-blue-100 text-blue-700',
-    completed: 'bg-emerald-100 text-emerald-700',
-    completed_short: 'bg-red-100 text-red-700',
-};
+/** A search that found nothing, with Clear search. */
+function NoMatch({ search, onClear }: { search: string; onClear: () => void }) {
+    return (
+        <NothingHere
+            icon={SearchX}
+            title={`Nothing matches "${search}"`}
+            detail="Check the product name or Item Code, or choose another period."
+        >
+            <button
+                type="button"
+                data-test="clear-search"
+                onClick={onClear}
+                className={cn(SOLID_BUTTON, 'mt-4 h-9 px-3.75 text-sm')}
+            >
+                Clear search
+            </button>
+        </NothingHere>
+    );
+}
 
 /**
- * 1. Purchases: the uploaded eStore orders of the period: what was bought,
- * whether it arrived, how much was for buyers' preorders and what it cost
- * (closed short: only what arrived, with what did not arrive). A click
- * opens the order with its items (to read only: Stock In is on Purchase
- * Orders).
+ * Purchase Orders: the uploaded eStore orders of the period: what was
+ * bought, how much arrived, how much was for buyers' preorders and what it
+ * cost (closed short: only what arrived, with what did not arrive). View
+ * opens the order to read only (Stock In is on Purchase Orders).
  */
 function SpentTable({ rows }: { rows: Paginated<SpentRow> }) {
     const [viewingId, setViewingId] = useState<number | null>(null);
 
     if (rows.data.length === 0) {
         return (
-            <Empty icon={ShoppingCart} text="No eStore orders in this period" />
+            <NothingHere
+                icon={ShoppingCart}
+                title="No eStore orders in this period"
+                detail="Choose another period, or All Time."
+            />
         );
     }
 
@@ -1044,165 +1071,180 @@ function SpentTable({ rows }: { rows: Paginated<SpentRow> }) {
                 onClose={() => setViewingId(null)}
                 readOnly
             />
-            <TableScroll stickyActions className="max-h-none [&_th]:px-2">
-                <table className="w-full min-w-180">
-                    <thead className="bg-slate-50">
-                        <tr>
-                            <TableHeading>Order #</TableHeading>
-                            <TableHeading>Date Ordered</TableHeading>
-                            <TableHeading>Items</TableHeading>
-                            <TableHeading>Status</TableHeading>
-                            <TableHeading align="right">Received</TableHeading>
-                            <TableHeading align="right">Preorders</TableHeading>
-                            <TableHeading align="right">Amount</TableHeading>
-                            <TableHeading>Uploaded By</TableHeading>
-                            <TableHeading align="right">
-                                <span className="sr-only">Actions</span>
-                            </TableHeading>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.data.map((row) => (
-                            <tr
-                                key={row.id}
-                                onClick={() => setViewingId(row.id)}
-                                className="cursor-pointer border-t border-slate-100 text-sm transition hover:bg-slate-50"
-                            >
-                                <td className="px-2.5 py-4 font-mono font-black text-blue-700">
-                                    {row.order_number
-                                        ? `#${row.order_number}`
-                                        : 'No order #'}
-                                </td>
-                                <td className="px-2.5 py-4 whitespace-nowrap text-slate-700">
-                                    {formatDateOrdered(row.date_ordered)}
-                                </td>
-                                <td className="max-w-36 px-2.5 py-4 font-semibold text-slate-800">
-                                    {row.items_label}
-                                </td>
-                                <td className="px-2.5 py-4">
-                                    <span
-                                        className={cn(
-                                            'inline-flex rounded-full px-2.5 py-1 text-xs font-black',
-                                            spentStatusClasses[
-                                                row.delivery_status
-                                            ],
-                                        )}
-                                    >
-                                        {row.delivery_status_label}
-                                    </span>
-                                </td>
-                                {/* How much of the order arrived: green all, amber some, red closed short. */}
-                                <td className="px-2.5 py-4 text-right whitespace-nowrap">
-                                    <span
-                                        className={cn(
-                                            'font-black',
-                                            row.delivery_status ===
-                                                'completed_short'
-                                                ? 'text-red-600'
-                                                : row.quantity_received >=
-                                                    row.quantity_ordered
-                                                  ? 'text-emerald-700'
-                                                  : 'text-amber-700',
-                                        )}
-                                    >
-                                        {row.quantity_received.toLocaleString(
-                                            'en-PH',
-                                        )}
-                                    </span>
-                                    <span className="font-semibold text-slate-500">
-                                        {' '}
-                                        of{' '}
-                                        {row.quantity_ordered.toLocaleString(
-                                            'en-PH',
-                                        )}
-                                    </span>
-                                </td>
-                                {/* How many of the ordered items were for buyers' preorders. */}
-                                <td className="px-2.5 py-4 text-right whitespace-nowrap">
-                                    {row.preorder_quantity === null ? (
-                                        <span
-                                            className="font-black text-slate-300"
-                                            title="Ordered before preorders were counted"
-                                        >
-                                            —
-                                        </span>
-                                    ) : row.preorder_quantity > 0 ? (
-                                        <span className="font-black text-blue-700">
-                                            {row.preorder_quantity.toLocaleString(
-                                                'en-PH',
-                                            )}
-                                        </span>
-                                    ) : (
-                                        <span className="font-semibold text-slate-400">
-                                            None
-                                        </span>
-                                    )}
-                                </td>
-                                <td className="px-2.5 py-4 text-right">
-                                    <p className="font-black whitespace-nowrap text-slate-900">
-                                        {formatPeso(row.total_centavos)}
-                                    </p>
-                                    {/* Closed short: only what arrived counts. */}
-                                    {row.not_arrived_centavos > 0 && (
-                                        <>
-                                            <p className="text-xs font-semibold text-slate-500">
-                                                of{' '}
-                                                {formatPeso(
-                                                    row.ordered_centavos,
-                                                )}{' '}
-                                                ordered
-                                            </p>
-                                            <p className="text-xs font-bold text-red-600">
-                                                {formatPeso(
-                                                    row.not_arrived_centavos,
-                                                )}{' '}
-                                                not received
-                                            </p>
-                                        </>
-                                    )}
-                                </td>
-                                <td className="px-2.5 py-4 text-slate-700">
-                                    {row.uploaded_by}
-                                </td>
-                                <td className="px-2.5 py-4 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            setViewingId(row.id);
+            <ReportTable minWidth="min-w-230">
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>Order #</th>
+                        <th>Date Ordered</th>
+                        <th>Items</th>
+                        <th>Delivery</th>
+                        <th className="text-right">Preorders</th>
+                        <th className="text-right">Amount</th>
+                        <th>Uploaded By</th>
+                        <th>
+                            <span className="sr-only">View</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.data.map((row) => (
+                        <tr
+                            key={row.id}
+                            data-test="spent-row"
+                            onClick={() => setViewingId(row.id)}
+                            className={CLICKABLE_ROW}
+                        >
+                            <td className="font-semibold whitespace-nowrap">
+                                {row.order_number
+                                    ? `#${row.order_number}`
+                                    : 'No order #'}
+                            </td>
+                            <td className="whitespace-nowrap">
+                                {formatDateOrdered(row.date_ordered)}
+                            </td>
+                            <td className="max-w-60 font-medium">
+                                {row.items_label}
+                            </td>
+                            <td>
+                                <DeliveryStatusTag
+                                    status={row.delivery_status}
+                                    label={row.delivery_status_label}
+                                />
+                                <div className="mt-1.25 flex items-center gap-2.25 text-[13px] leading-4.25 whitespace-nowrap text-slate-500">
+                                    <ReceivedBar
+                                        progress={{
+                                            delivery_status:
+                                                row.delivery_status,
+                                            percent_received:
+                                                row.quantity_ordered > 0
+                                                    ? Math.round(
+                                                          (row.quantity_received /
+                                                              row.quantity_ordered) *
+                                                              100,
+                                                      )
+                                                    : 0,
                                         }}
-                                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
+                                        className="w-20"
+                                    />
+                                    {`${row.quantity_received.toLocaleString('en-PH')} of ${row.quantity_ordered.toLocaleString('en-PH')} received`}
+                                </div>
+                            </td>
+                            {/* How many of the ordered items were for buyers' preorders. */}
+                            <td className="text-right whitespace-nowrap">
+                                {row.preorder_quantity === null ? (
+                                    <span
+                                        className="text-slate-300"
+                                        title="Ordered before preorders were counted"
                                     >
-                                        <Eye size={15} />
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </TableScroll>
+                                        —
+                                    </span>
+                                ) : row.preorder_quantity > 0 ? (
+                                    row.preorder_quantity.toLocaleString(
+                                        'en-PH',
+                                    )
+                                ) : (
+                                    <span className="text-slate-400">None</span>
+                                )}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                <span className="block font-semibold">
+                                    {formatPeso(row.total_centavos)}
+                                </span>
+                                {/* Closed short: only what arrived counts. */}
+                                {row.not_arrived_centavos > 0 && (
+                                    <>
+                                        <span className="block text-[13px] text-slate-500">
+                                            of{' '}
+                                            {formatPeso(row.ordered_centavos)}{' '}
+                                            ordered
+                                        </span>
+                                        <span className="block text-[13px] text-red-700">
+                                            {formatPeso(
+                                                row.not_arrived_centavos,
+                                            )}{' '}
+                                            not received
+                                        </span>
+                                    </>
+                                )}
+                            </td>
+                            <td>{row.uploaded_by}</td>
+                            <td className="text-right">
+                                <ViewButton
+                                    label={
+                                        row.order_number
+                                            ? `Order #${row.order_number}`
+                                            : 'this order'
+                                    }
+                                    onClick={() => setViewingId(row.id)}
+                                />
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </ReportTable>
             {rows.data.some((row) => row.not_arrived_centavos > 0) && (
-                <p className="border-t border-slate-100 px-6 py-3 text-xs text-slate-500">
+                <p className="border-t border-slate-200 px-4.5 py-2.5 text-[13px] text-slate-500">
                     An order closed short (the rest will not arrive) includes
                     only what was received. What was not received is shown in
                     red and is not included.
                 </p>
             )}
             {rows.data.some((row) => row.preorder_quantity === null) && (
-                <p className="border-t border-slate-100 px-6 py-3 text-xs text-slate-500">
-                    Preorders "—": ordered before preorders were counted.
+                <p className="border-t border-slate-200 px-4.5 py-2.5 text-[13px] text-slate-500">
+                    Preorders &ldquo;—&rdquo;: ordered before preorders were
+                    counted.
                 </p>
             )}
+            <OnePageCount rows={rows} itemName="orders" />
             <Pagination pagination={rows} itemName="orders" />
         </>
     );
 }
 
+/** What a product's View window needs before its details arrive. */
+type OpenedProduct = {
+    product_id: number;
+    product_name: string;
+    item_code: string | null;
+    variants_count?: number;
+    /** Slow-Moving: shown when nothing of it was sold. */
+    price?: string;
+    stock?: number;
+};
+
+/** A product's View on Sales, Top Sellers, Fast- and Slow-Moving Items. */
+function useSoldViewer(details: SoldDetails | null | undefined) {
+    const [viewing, setViewing] = useState<OpenedProduct | null>(null);
+    const { failed, load } = useDetailsLoader('sold_details');
+
+    const view = (product: OpenedProduct) => {
+        setViewing(product);
+        load({ details: product.product_id });
+    };
+
+    // Another product's details (from before) count as loading.
+    const shown =
+        details === null || details?.product_id === viewing?.product_id
+            ? details
+            : undefined;
+
+    const dialog = (
+        <SoldDetailsDialog
+            product={viewing}
+            details={shown}
+            failed={failed && shown === undefined}
+            onRetry={() => viewing && view(viewing)}
+            onClose={() => setViewing(null)}
+        />
+    );
+
+    return { view, dialog };
+}
+
 /**
  * Top Sellers: products ranked by pieces sold in the period (all sizes,
  * colors and prices together; the same pieces share a rank), with their
- * sales, profit and top variant. View Details is the same as on Sales.
+ * sales, profit and top variant. View is the same as on Sales.
  */
 function BestSellersTable({
     rows,
@@ -1211,119 +1253,99 @@ function BestSellersTable({
     rows: Paginated<BestSellerRow>;
     details: SoldDetails | null | undefined;
 }) {
-    const [viewingId, setViewingId] = useState<number | null>(null);
+    const { view, dialog } = useSoldViewer(details);
 
     if (rows.data.length === 0) {
-        return <Empty icon={Trophy} text="Nothing sold in this period" />;
+        return (
+            <NothingHere
+                icon={Trophy}
+                title="Nothing sold in this period"
+                detail="Choose another period, or All Time."
+            />
+        );
     }
 
-    const view = (productId: number) => {
-        setViewingId(productId);
-        router.reload({ data: { details: productId }, only: ['sold_details'] });
-    };
+    const open = (row: BestSellerRow) =>
+        view({
+            product_id: row.product_id,
+            product_name: row.product_name,
+            item_code: null,
+        });
 
     return (
         <>
-            <SoldDetailsDialog
-                open={viewingId !== null}
-                // Another product's details (from before) count as loading.
-                details={
-                    details === null || details?.product_id === viewingId
-                        ? details
-                        : undefined
-                }
-                onClose={() => setViewingId(null)}
-            />
-            <div className="border-b border-slate-100 px-6 py-3">
-                <p className="text-xs text-slate-500">
-                    Ranked by quantity sold, then total sales. Products with the
-                    same quantity share a rank.
-                </p>
-            </div>
-            <TableScroll stickyActions className="max-h-none [&_th]:px-3">
-                <table className="w-full min-w-180">
-                    <thead className="bg-slate-50">
-                        <tr>
-                            <TableHeading>Rank</TableHeading>
-                            <TableHeading>Product</TableHeading>
-                            <TableHeading align="right">Qty Sold</TableHeading>
-                            <TableHeading>Top Variant</TableHeading>
-                            <TableHeading align="right">
-                                Total Sales
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Gross Profit
-                            </TableHeading>
-                            <TableHeading align="right">
-                                <span className="sr-only">Actions</span>
-                            </TableHeading>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.data.map((row) => (
-                            <tr
-                                key={row.product_id}
-                                onClick={() => view(row.product_id)}
-                                className="cursor-pointer border-t border-slate-100 text-sm transition hover:bg-slate-50"
-                            >
-                                <td className="px-3 py-4">
-                                    <span
-                                        className={cn(
-                                            'inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm font-black',
-                                            row.rank <= 3
-                                                ? 'bg-amber-100 text-amber-800'
-                                                : 'bg-slate-100 text-slate-600',
-                                        )}
-                                    >
-                                        #{row.rank}
-                                    </span>
-                                </td>
-                                <td className="px-3 py-4 font-black text-slate-900">
-                                    {row.product_name}
-                                </td>
-                                <td className="px-3 py-4 text-right text-base font-black whitespace-nowrap text-slate-900">
-                                    {formatUnits(row.pieces, 'Piece')}
-                                </td>
-                                <td className="px-3 py-4 whitespace-nowrap text-slate-700">
-                                    {row.top_variant_label === null
-                                        ? 'One size'
-                                        : `${row.top_variant_label} · ${formatUnits(row.top_variant_pieces, 'Piece')}`}
-                                </td>
-                                <td className="px-3 py-4 text-right font-black whitespace-nowrap text-slate-900">
-                                    {formatPeso(row.price_total_centavos)}
-                                </td>
-                                <td
+            {dialog}
+            <ListNote>
+                Ranked by quantity sold, then total sales. Products with the
+                same quantity share a rank.
+            </ListNote>
+            <ReportTable minWidth="min-w-180">
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>Rank</th>
+                        <th>Product</th>
+                        <th className="text-right">Qty Sold</th>
+                        <th>Top Variant</th>
+                        <th className="text-right">Total Sales</th>
+                        <th className="text-right">Gross Profit</th>
+                        <th>
+                            <span className="sr-only">View</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.data.map((row) => (
+                        <tr
+                            key={row.product_id}
+                            data-test="best-row"
+                            onClick={() => open(row)}
+                            className={CLICKABLE_ROW}
+                        >
+                            <td>
+                                <span
                                     className={cn(
-                                        'px-3 py-4 text-right font-black whitespace-nowrap',
-                                        row.profit_centavos === null
-                                            ? 'text-slate-400'
-                                            : row.profit_centavos < 0
-                                              ? 'text-red-600'
-                                              : 'text-emerald-700',
+                                        'inline-flex h-7 min-w-9 items-center justify-center rounded-full px-2 text-[13px] font-semibold',
+                                        row.rank <= 3
+                                            ? 'bg-[#FFD400] text-[#0b1f4d]'
+                                            : 'bg-slate-100 text-slate-600',
                                     )}
                                 >
-                                    {row.profit_centavos === null
-                                        ? '—'
-                                        : formatPeso(row.profit_centavos)}
-                                </td>
-                                <td className="px-3 py-4 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            view(row.product_id);
-                                        }}
-                                        className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                    >
-                                        <Eye size={15} />
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </TableScroll>
+                                    #{row.rank}
+                                </span>
+                            </td>
+                            <td className="font-semibold">
+                                {row.product_name}
+                            </td>
+                            <td className="text-right font-semibold whitespace-nowrap">
+                                {formatUnits(row.pieces, 'Piece')}
+                            </td>
+                            <td className="whitespace-nowrap">
+                                {row.top_variant_label === null
+                                    ? 'One size'
+                                    : `${row.top_variant_label} · ${formatUnits(row.top_variant_pieces, 'Piece')}`}
+                            </td>
+                            <td className="text-right font-semibold whitespace-nowrap">
+                                {formatPeso(row.price_total_centavos)}
+                            </td>
+                            <td
+                                className={cn(
+                                    'text-right font-semibold whitespace-nowrap',
+                                    profitClass(row.profit_centavos),
+                                )}
+                            >
+                                {money(row.profit_centavos)}
+                            </td>
+                            <td className="text-right">
+                                <ViewButton
+                                    label={row.product_name}
+                                    onClick={() => open(row)}
+                                />
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </ReportTable>
+            <OnePageCount rows={rows} itemName="products" />
             <Pagination pagination={rows} itemName="products" />
         </>
     );
@@ -1332,9 +1354,8 @@ function BestSellersTable({
 /**
  * Fast-Moving Items and Slow-Moving Items (Inventory Report, each its own
  * tab since 27 Nov 2026): every product sold in the period or for sale with
- * stock, with its pieces sold and the stock on hand; the slow-moving show the
- * slowest first. View Details is the same as on Sales: each size or color and
- * every eStore order.
+ * stock, with its pieces sold and the stock on hand; the slow-moving show
+ * the slowest first. View is the same as on Sales.
  */
 function MovementTable({
     movement,
@@ -1349,231 +1370,192 @@ function MovementTable({
     speed: 'fast' | 'slow';
     details: SoldDetails | null | undefined;
 }) {
-    const [viewingId, setViewingId] = useState<number | null>(null);
+    const { view, dialog } = useSoldViewer(details);
     const { rows } = movement;
 
-    const view = (productId: number) => {
-        setViewingId(productId);
-        router.reload({ data: { details: productId }, only: ['sold_details'] });
-    };
+    const open = (row: MovementRow) =>
+        view({
+            product_id: row.product_id,
+            product_name: row.product_name,
+            item_code: row.item_code,
+            variants_count: row.variants_count,
+            price: `${priceRange(row.price_from_centavos, row.price_to_centavos)} / pc`,
+            stock: row.stock,
+        });
 
     return (
         <>
-            <SoldDetailsDialog
-                open={viewingId !== null}
-                details={
-                    details === null || details?.product_id === viewingId
-                        ? details
-                        : undefined
-                }
-                onClose={() => setViewingId(null)}
-            />
+            {dialog}
+            <ListNote>
+                {speed === 'fast'
+                    ? 'Most pieces sold first.'
+                    : 'Fewest pieces sold first. Products that sold slowly in this period while there was stock to sell.'}
+            </ListNote>
             {rows.data.length === 0 ? (
-                <Empty
+                <NothingHere
                     icon={TrendingUp}
-                    text={
+                    title={
                         speed === 'fast'
                             ? 'No item is fast-moving in this period'
                             : 'No item is slow-moving in this period'
                     }
+                    detail="Choose another period, or All Time."
                 />
             ) : (
-                <TableScroll stickyActions className="max-h-none [&_th]:px-3">
-                    <table className="w-full min-w-180">
-                        <thead className="bg-slate-50">
-                            <tr>
-                                <TableHeading>Product</TableHeading>
-                                <TableHeading align="right">
-                                    Selling Price
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Qty Sold
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Stock on Hand
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Total Sales
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Gross Profit
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Actions
-                                </TableHeading>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rows.data.map((row) => (
-                                <tr
-                                    key={row.product_id}
-                                    onClick={() => view(row.product_id)}
-                                    className="cursor-pointer border-t border-slate-100 text-sm transition hover:bg-slate-50"
+                <ReportTable minWidth="min-w-180">
+                    <thead>
+                        <tr className={HEAD_ROW}>
+                            <th>Product</th>
+                            <th className="text-right">Selling Price</th>
+                            <th className="text-right">Qty Sold</th>
+                            <th className="text-right">Stock on Hand</th>
+                            <th className="text-right">Total Sales</th>
+                            <th className="text-right">Gross Profit</th>
+                            <th>
+                                <span className="sr-only">View</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.data.map((row) => (
+                            <tr
+                                key={row.product_id}
+                                data-test="speed-row"
+                                onClick={() => open(row)}
+                                className={CLICKABLE_ROW}
+                            >
+                                <td>
+                                    <ProductCell
+                                        name={row.product_name}
+                                        variants={row.variants_count}
+                                        code={row.item_code}
+                                    />
+                                </td>
+                                <td className="text-right whitespace-nowrap">
+                                    {priceRange(
+                                        row.price_from_centavos,
+                                        row.price_to_centavos,
+                                    )}{' '}
+                                    / pc
+                                </td>
+                                <td className="text-right font-semibold whitespace-nowrap">
+                                    {formatUnits(row.pieces, 'Piece')}
+                                </td>
+                                <td className="text-right whitespace-nowrap">
+                                    {formatUnits(row.stock, 'Piece')}
+                                </td>
+                                <td
+                                    className={cn(
+                                        'text-right whitespace-nowrap',
+                                        row.price_total_centavos === 0
+                                            ? 'text-slate-500'
+                                            : 'font-semibold',
+                                    )}
                                 >
-                                    <td className="px-3 py-4">
-                                        <p className="min-w-36 font-black text-slate-900">
-                                            {row.product_name}
-                                        </p>
-                                        <p className="mt-0.5 text-xs text-slate-500">
-                                            <span className="whitespace-nowrap">
-                                                {row.variants_count}{' '}
-                                                {row.variants_count === 1
-                                                    ? 'variant'
-                                                    : 'variants'}
-                                            </span>
-                                            {row.item_code && (
-                                                <span className="font-mono font-black whitespace-nowrap text-blue-700">
-                                                    {' '}
-                                                    · {row.item_code}
-                                                </span>
-                                            )}
-                                        </p>
-                                    </td>
-                                    <td className="px-3 py-4 text-right font-bold whitespace-nowrap text-slate-900">
-                                        {priceRange(
-                                            row.price_from_centavos,
-                                            row.price_to_centavos,
-                                        )}{' '}
-                                        / pc
-                                    </td>
-                                    <td className="px-3 py-4 text-right text-base font-black whitespace-nowrap text-slate-900">
-                                        {formatUnits(row.pieces, 'Piece')}
-                                    </td>
-                                    <td className="px-3 py-4 text-right whitespace-nowrap text-slate-700">
-                                        {formatUnits(row.stock, 'Piece')}
-                                    </td>
-                                    <td className="px-3 py-4 text-right font-black whitespace-nowrap text-slate-900">
-                                        {formatPeso(row.price_total_centavos)}
-                                    </td>
-                                    <td
-                                        className={cn(
-                                            'px-3 py-4 text-right font-black whitespace-nowrap',
-                                            row.profit_centavos === null
-                                                ? 'text-slate-400'
-                                                : row.profit_centavos < 0
-                                                  ? 'text-red-600'
-                                                  : 'text-emerald-700',
-                                        )}
-                                    >
-                                        {row.profit_centavos === null
-                                            ? '—'
-                                            : formatPeso(row.profit_centavos)}
-                                    </td>
-
-                                    <td className="px-3 py-4 text-right">
-                                        <button
-                                            type="button"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                view(row.product_id);
-                                            }}
-                                            className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                        >
-                                            <Eye size={15} />
-                                            View Details
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </TableScroll>
+                                    {formatPeso(row.price_total_centavos)}
+                                </td>
+                                <td
+                                    className={cn(
+                                        'text-right font-semibold whitespace-nowrap',
+                                        profitClass(row.profit_centavos),
+                                    )}
+                                >
+                                    {row.profit_centavos === null ? (
+                                        <Dash />
+                                    ) : (
+                                        formatPeso(row.profit_centavos)
+                                    )}
+                                </td>
+                                <td className="text-right">
+                                    <ViewButton
+                                        label={row.product_name}
+                                        onClick={() => open(row)}
+                                    />
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </ReportTable>
             )}
+            <OnePageCount rows={rows} itemName="products" />
             <Pagination pagination={rows} itemName="products" />
         </>
     );
 }
 
-/** 2 and 3. Each item sold at each price: Cost, Price, Profit. */
 /**
- * 2. Sales: one row per product, all its sizes, colors and prices
- * together, with its eStore price now. View Details shows each size or
- * color, and what Head Office charged on each eStore order of it.
+ * Sales: one row per product, all its sizes, colors and prices together,
+ * with its eStore price now. View shows each size or color, and what Head
+ * Office charged on each eStore order of it.
  */
 function SoldTable({
     rows,
     details,
     onlyBelowCost,
     search,
+    onClearSearch,
 }: {
     rows: Paginated<SoldProduct>;
     details: SoldDetails | null | undefined;
     onlyBelowCost: boolean;
     /** The search typed, for the empty message. */
     search: string | null;
+    onClearSearch: () => void;
 }) {
-    const [viewingId, setViewingId] = useState<number | null>(null);
+    const { view, dialog } = useSoldViewer(details);
 
     if (rows.data.length === 0) {
-        return (
-            <Empty
-                icon={TrendingUp}
-                text={
-                    search
-                        ? `No sold product matches "${search}"`
-                        : onlyBelowCost
-                          ? 'No sales below cost in this period'
-                          : 'Nothing sold in this period'
+        return search ? (
+            <NoMatch search={search} onClear={onClearSearch} />
+        ) : (
+            <NothingHere
+                icon={onlyBelowCost ? TrendingDown : TrendingUp}
+                title={
+                    onlyBelowCost
+                        ? 'No sales below cost in this period'
+                        : 'Nothing sold in this period'
                 }
+                detail="Choose another period, or All Time."
             />
         );
     }
 
-    const view = (productId: number) => {
-        setViewingId(productId);
-        router.reload({ data: { details: productId }, only: ['sold_details'] });
-    };
-
     return (
         <>
-            <SoldDetailsDialog
-                open={viewingId !== null}
-                // Another product's details (from before) count as loading.
-                details={
-                    details === null || details?.product_id === viewingId
-                        ? details
-                        : undefined
-                }
-                onClose={() => setViewingId(null)}
-            />
-            {/* Fits a laptop screen; View Details stays pinned on the right. */}
-            <TableScroll stickyActions className="max-h-none [&_th]:px-2">
-                <table className="w-full min-w-180">
-                    <thead className="bg-slate-50">
-                        <tr>
-                            <TableHeading>Product</TableHeading>
-                            <TableHeading align="right">
-                                eStore Cost
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Selling Price
-                            </TableHeading>
-                            <TableHeading align="right">Qty Sold</TableHeading>
-                            <TableHeading align="right">
-                                Total Sales
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Total Cost
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Gross Profit
-                            </TableHeading>
-                            <TableHeading align="right">
-                                <span className="sr-only">Actions</span>
-                            </TableHeading>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.data.map((row) => (
-                            <SoldProductRow
-                                key={row.product_id}
-                                row={row}
-                                onView={() => view(row.product_id)}
-                            />
-                        ))}
-                    </tbody>
-                </table>
-            </TableScroll>
+            {dialog}
+            <ReportTable>
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>Product</th>
+                        <th className="text-right">eStore Cost</th>
+                        <th className="text-right">Selling Price</th>
+                        <th className="text-right">Qty Sold</th>
+                        <th className="text-right">Total Sales</th>
+                        <th className="text-right">Total Cost</th>
+                        <th className="text-right">Gross Profit</th>
+                        <th>
+                            <span className="sr-only">View</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.data.map((row) => (
+                        <SoldProductRow
+                            key={row.product_id}
+                            row={row}
+                            onView={() =>
+                                view({
+                                    product_id: row.product_id,
+                                    product_name: row.product_name,
+                                    item_code: row.item_code,
+                                    variants_count: row.variants_count,
+                                })
+                            }
+                        />
+                    ))}
+                </tbody>
+            </ReportTable>
+            <OnePageCount rows={rows} itemName="products" />
             <Pagination pagination={rows} itemName="products" />
         </>
     );
@@ -1588,76 +1570,60 @@ function SoldProductRow({
 }) {
     return (
         <tr
+            data-test="sold-row"
             onClick={onView}
             className={cn(
-                'cursor-pointer border-t border-slate-100 align-top text-sm transition hover:bg-slate-50',
+                CLICKABLE_ROW,
                 row.below_cost && 'bg-red-50/60 hover:bg-red-50',
             )}
         >
-            <td className="min-w-36 px-2.5 py-4">
-                <p className="font-black text-slate-900">{row.product_name}</p>
-                <p className="text-xs text-slate-500">
-                    <span className="whitespace-nowrap">
-                        {row.variants_count === 1
-                            ? '1 variant'
-                            : `${row.variants_count} variants`}
-                    </span>
-                    {row.item_code && (
-                        <span className="font-mono font-black whitespace-nowrap text-blue-700">
-                            {' '}
-                            · {row.item_code}
-                        </span>
-                    )}
-                </p>
+            <td>
+                <ProductCell
+                    name={row.product_name}
+                    variants={row.variants_count}
+                    code={row.item_code}
+                />
                 {row.below_cost && (
-                    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-700">
-                        <TrendingDown size={12} />
+                    <span className="mt-1 inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-red-700">
+                        <TrendingDown size={13} />
                         Below cost · loss {formatPeso(row.loss_centavos)}
-                    </p>
+                    </span>
                 )}
             </td>
-            <td className="px-2.5 py-4 text-right">
+            <td className="text-right">
                 {row.estore_unit_price_centavos === null ? (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-[13px] text-slate-400">
                         Not on an eStore order yet
                     </span>
                 ) : (
                     <>
-                        <p className="font-black whitespace-nowrap text-slate-900">
+                        <span className="block font-semibold whitespace-nowrap">
                             {formatPeso(row.estore_unit_price_centavos)}
-                            <span className="block text-xs font-semibold text-slate-500">
-                                {perUnit(
-                                    row.estore_unit_name,
-                                    row.estore_pieces_per_unit,
-                                )}
-                            </span>
-                        </p>
-                        {row.estore_pieces_per_unit > 1 &&
-                            row.estore_cost_per_piece_centavos !== null && (
-                                <p className="text-xs font-bold whitespace-nowrap text-slate-700">
-                                    ={' '}
-                                    {formatPeso(
-                                        row.estore_cost_per_piece_centavos,
-                                    )}{' '}
-                                    per piece
-                                </p>
+                        </span>
+                        <span className="block max-w-44 text-[13px] text-slate-500">
+                            {perUnit(
+                                row.estore_unit_name,
+                                row.estore_pieces_per_unit,
                             )}
-                        <p>
+                            {row.estore_pieces_per_unit > 1 &&
+                                row.estore_cost_per_piece_centavos !== null &&
+                                ` = ${formatPeso(row.estore_cost_per_piece_centavos)} each`}
+                            {' · '}
                             <PriceChange
                                 current={row.estore_unit_price_centavos}
                                 change={row.estore_change_centavos}
                             />
-                        </p>
+                        </span>
                     </>
                 )}
             </td>
-            <td className="px-2.5 py-4 text-right">
-                <span className="font-black text-slate-900">
-                    {priceRange(row.price_from_centavos, row.price_to_centavos)}
+            <td className="text-right">
+                <span className="font-semibold whitespace-nowrap">
+                    {priceRange(row.price_from_centavos, row.price_to_centavos)}{' '}
+                    / pc
                 </span>
-                <span className="text-slate-500"> / pc</span>
                 {row.lower_price_labels.length > 0 && (
-                    <span className="block text-[11px] font-black text-red-600">
+                    <span className="block text-[13px] text-amber-700">
                         Includes{' '}
                         {row.lower_price_labels
                             .map((label) =>
@@ -1669,98 +1635,68 @@ function SoldProductRow({
                     </span>
                 )}
             </td>
-            <td className="px-2.5 py-4 text-right font-bold whitespace-nowrap text-slate-700">
+            <td className="text-right whitespace-nowrap">
                 {formatUnits(row.pieces, 'Piece')}
             </td>
-            <td className="px-2.5 py-4 text-right font-black whitespace-nowrap text-slate-900">
+            <td className="text-right font-semibold whitespace-nowrap">
                 {formatPeso(row.price_total_centavos)}
             </td>
-            <td className="px-2.5 py-4 text-right whitespace-nowrap text-slate-700">
-                {row.cost_total_centavos === null
-                    ? '—'
-                    : formatPeso(row.cost_total_centavos)}
+            <td className="text-right whitespace-nowrap">
+                {money(row.cost_total_centavos)}
             </td>
             <td
                 className={cn(
-                    'px-2.5 py-4 text-right font-black whitespace-nowrap',
-                    row.profit_centavos === null
-                        ? 'text-slate-300'
-                        : row.profit_centavos < 0
-                          ? 'text-red-600'
-                          : 'text-emerald-700',
+                    'text-right font-semibold whitespace-nowrap',
+                    profitClass(row.profit_centavos),
                 )}
             >
-                {row.profit_centavos === null
-                    ? '—'
-                    : formatPeso(row.profit_centavos)}
+                {money(row.profit_centavos)}
             </td>
-            <td className="px-2.5 py-4 text-right">
-                <button
-                    type="button"
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        onView();
-                    }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                >
-                    <Eye size={15} />
-                    View Details
-                </button>
+            <td className="text-right">
+                <ViewButton label={row.product_name} onClick={onView} />
             </td>
         </tr>
     );
 }
-/** One size or color at one price, in a product's View Details. */
+
+/** One size or color at one price, in a product's View window. */
 function SoldTableRow({ row }: { row: SoldRow }) {
     const unit = row.pieces_per_unit > 1 ? row.unit_name.toLowerCase() : 'pc';
 
     return (
-        <tr
-            className={cn(
-                'border-t border-slate-100 align-top text-sm',
-                row.below_cost && 'bg-red-50/60',
-            )}
-        >
-            <td className="px-5 py-4">
-                <p className="font-black text-slate-900">
+        <tr className={cn(WINDOW_ROW, row.below_cost && 'bg-red-50/60')}>
+            <td>
+                <span className="block font-semibold">
                     {row.variant_label ?? 'One size'}
-                </p>
-                <p className="text-xs text-slate-500">
+                </span>
+                <span className="block text-[13px] text-slate-500">
                     {row.pieces_per_unit > 1
                         ? `${row.unit_name} of ${row.pieces_per_unit}`
                         : 'By the piece'}
-                </p>
+                </span>
                 {row.below_cost && (
-                    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-700">
-                        <TrendingDown size={12} />
+                    <span className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-red-700">
+                        <TrendingDown size={13} />
                         Below cost · loss {formatPeso(row.loss_centavos)}
-                    </p>
+                    </span>
                 )}
             </td>
-            <td className="px-5 py-4 text-right whitespace-nowrap">
+            <td className="text-right whitespace-nowrap">
                 {row.cost_each_centavos === null ? (
-                    <span className="text-slate-300">—</span>
+                    <Dash />
                 ) : (
                     <Each value={row.cost_each_centavos} unit={unit} />
                 )}
             </td>
-            <td className="px-5 py-4 text-right whitespace-nowrap">
+            <td className="text-right whitespace-nowrap">
                 {row.normal_each_centavos !== null && (
-                    <span className="mr-1.5 text-xs text-red-600 line-through">
+                    <span className="mr-1.5 text-[13px] text-slate-400 line-through">
                         {formatPeso(row.normal_each_centavos)}
                     </span>
                 )}
-                <Each
-                    value={row.price_each_centavos}
-                    unit={unit}
-                    className={
-                        row.normal_each_centavos !== null
-                            ? 'text-slate-900'
-                            : undefined
-                    }
-                />
+                <Each value={row.price_each_centavos} unit={unit} strong />
                 {row.normal_each_centavos !== null && (
-                    <span className="block text-[11px] font-black text-red-600">
+                    <span className="block text-[13px] text-amber-700">
                         {row.lower_price_label ?? 'On sale'} ·{' '}
                         {formatPeso(
                             row.normal_each_centavos - row.price_each_centavos,
@@ -1769,30 +1705,22 @@ function SoldTableRow({ row }: { row: SoldRow }) {
                     </span>
                 )}
             </td>
-            <td className="px-5 py-4 text-right font-bold whitespace-nowrap text-slate-700">
+            <td className="text-right whitespace-nowrap">
                 {formatUnits(row.quantity, row.unit_name)}
             </td>
-            <td className="px-5 py-4 text-right font-black whitespace-nowrap text-slate-900">
+            <td className="text-right font-semibold whitespace-nowrap">
                 {formatPeso(row.price_total_centavos)}
             </td>
-            <td className="px-5 py-4 text-right whitespace-nowrap text-slate-700">
-                {row.cost_total_centavos === null
-                    ? '—'
-                    : formatPeso(row.cost_total_centavos)}
+            <td className="text-right whitespace-nowrap">
+                {money(row.cost_total_centavos)}
             </td>
             <td
                 className={cn(
-                    'px-5 py-4 text-right text-base font-black whitespace-nowrap',
-                    row.profit_centavos === null
-                        ? 'text-slate-300'
-                        : row.profit_centavos < 0
-                          ? 'text-red-600'
-                          : 'text-emerald-700',
+                    'text-right font-semibold whitespace-nowrap',
+                    profitClass(row.profit_centavos),
                 )}
             >
-                {row.profit_centavos === null
-                    ? '—'
-                    : formatPeso(row.profit_centavos)}
+                {money(row.profit_centavos)}
             </td>
         </tr>
     );
@@ -1801,14 +1729,14 @@ function SoldTableRow({ row }: { row: SoldRow }) {
 function Each({
     value,
     unit,
-    className,
+    strong = false,
 }: {
     value: number;
     unit: string;
-    className?: string;
+    strong?: boolean;
 }): ReactNode {
     return (
-        <span className={cn('font-black text-slate-900', className)}>
+        <span className={cn(strong && 'font-semibold')}>
             {formatPeso(value)}
             <span className="font-normal text-slate-500"> / {unit}</span>
         </span>
@@ -1816,10 +1744,10 @@ function Each({
 }
 
 /**
- * 4. Free uniforms given (promo), one row per Free Uniforms group: its
- * students, sets, pieces and what they were worth. View Details shows each
- * student with their sizes. Pieces given one by one before there were
- * groups are one row per day.
+ * Free Uniform Issuance: one row per Free Uniforms group: its students,
+ * sets, pieces and what they were worth. View shows each student with their
+ * sizes. Pieces given one by one before there were groups are one row per
+ * day.
  */
 function FreeTable({
     rows,
@@ -1833,16 +1761,11 @@ function FreeTable({
 
     if (rows.data.length === 0) {
         return (
-            <div className="px-6 py-16 text-center">
-                <Gift size={44} className="mx-auto text-slate-300" />
-                <p className="mt-4 text-lg font-black text-slate-800">
-                    No free uniforms given in this period
-                </p>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                    Free uniforms are recorded by group on the Free Uniforms
-                    page.
-                </p>
-            </div>
+            <NothingHere
+                icon={Gift}
+                title="No free uniforms given in this period"
+                detail="Free uniforms are recorded by group on the Free Uniforms page."
+            />
         );
     }
 
@@ -1878,109 +1801,95 @@ function FreeTable({
                 row={viewingDay}
                 onClose={() => setViewingDay(null)}
             />
-            <div className="border-b border-slate-100 px-6 py-3">
-                <p className="text-xs text-slate-500">
-                    Newest first. Value at Cost is what the pieces cost on their
-                    eStore orders; Value at Selling Price uses today&apos;s
-                    selling price.
-                </p>
-            </div>
-            <TableScroll stickyActions className="max-h-none [&_th]:px-2.5">
-                <table className="w-full min-w-180">
-                    <thead className="bg-slate-50">
-                        <tr>
-                            <TableHeading>Group</TableHeading>
-                            <TableHeading>Recipients</TableHeading>
-                            <TableHeading align="right">Qty Given</TableHeading>
-                            <TableHeading align="right">
-                                Value at Cost
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Value at Selling Price
-                            </TableHeading>
-                            <TableHeading align="right">
-                                <span className="sr-only">Actions</span>
-                            </TableHeading>
+            <ListNote>
+                Newest first. Value at Cost is what the pieces cost on their
+                eStore orders; Value at Selling Price uses today&apos;s selling
+                price.
+            </ListNote>
+            <ReportTable minWidth="min-w-180">
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>Group</th>
+                        <th>Recipients</th>
+                        <th className="text-right">Qty Given</th>
+                        <th className="text-right">Value at Cost</th>
+                        <th className="text-right">Value at Selling Price</th>
+                        <th>
+                            <span className="sr-only">View</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.data.map((row) => (
+                        <tr
+                            key={row.key}
+                            data-test="free-row"
+                            onClick={() => view(row)}
+                            className={CLICKABLE_ROW}
+                        >
+                            <td className="whitespace-nowrap">
+                                <span className="block font-semibold">
+                                    {row.group_id === null
+                                        ? 'Not in a group'
+                                        : `Group #${row.group_id}`}
+                                </span>
+                                <span className="block text-[13px] text-slate-500">
+                                    {formatDateTime(row.given_at)}
+                                    {row.given_by && ` · by ${row.given_by}`}
+                                </span>
+                            </td>
+                            <td>
+                                <span className="block font-semibold">
+                                    {row.students_count}{' '}
+                                    {row.students_count === 1
+                                        ? 'student'
+                                        : 'students'}
+                                </span>
+                                {/* The sets under the count; the students' names are in View. */}
+                                {row.sets && (
+                                    <span className="block text-[13px] text-slate-500">
+                                        {row.sets}
+                                    </span>
+                                )}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                <span className="block font-semibold">
+                                    {formatUnits(row.pieces, 'Piece')}
+                                </span>
+                                {row.still_to_give > 0 && (
+                                    <span className="block text-[13px] text-amber-700">
+                                        {row.still_to_give} pending
+                                    </span>
+                                )}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                <span className="block font-semibold">
+                                    {formatPeso(row.cost_centavos)}
+                                </span>
+                                {row.missing_cost_pieces > 0 && (
+                                    <span className="block text-[13px] text-amber-700">
+                                        {row.missing_cost_pieces} without a Cost
+                                    </span>
+                                )}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                {formatPeso(row.price_centavos)}
+                            </td>
+                            <td className="text-right">
+                                <ViewButton
+                                    label={
+                                        row.group_id === null
+                                            ? 'these pieces'
+                                            : `Group #${row.group_id}`
+                                    }
+                                    onClick={() => view(row)}
+                                />
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {rows.data.map((row) => (
-                            <tr
-                                key={row.key}
-                                onClick={() => view(row)}
-                                className="cursor-pointer border-t border-slate-100 align-top text-sm transition hover:bg-slate-50"
-                            >
-                                <td className="px-2.5 py-4 whitespace-nowrap">
-                                    <p className="font-black text-slate-900">
-                                        {row.group_id === null
-                                            ? 'Not in a group'
-                                            : `Group #${row.group_id}`}
-                                    </p>
-                                    <p className="text-xs text-slate-500">
-                                        {formatDateTime(row.given_at)}
-                                    </p>
-                                    {row.given_by && (
-                                        <p className="text-xs text-slate-500">
-                                            by {row.given_by}
-                                        </p>
-                                    )}
-                                </td>
-                                <td className="px-2.5 py-4">
-                                    <p className="font-bold text-slate-800">
-                                        {row.students_count}{' '}
-                                        {row.students_count === 1
-                                            ? 'student'
-                                            : 'students'}
-                                    </p>
-                                    {/* The sets under the count; the students' names are in View Details. */}
-                                    {row.sets && (
-                                        <p className="text-xs font-semibold text-slate-500">
-                                            {row.sets}
-                                        </p>
-                                    )}
-                                </td>
-                                <td className="px-2.5 py-4 text-right whitespace-nowrap">
-                                    <p className="font-black text-slate-800">
-                                        {formatUnits(row.pieces, 'Piece')}
-                                    </p>
-                                    {row.still_to_give > 0 && (
-                                        <p className="text-xs font-bold text-amber-700">
-                                            {row.still_to_give} pending
-                                        </p>
-                                    )}
-                                </td>
-                                <td className="px-2.5 py-4 text-right whitespace-nowrap">
-                                    <p className="font-black text-slate-900">
-                                        {formatPeso(row.cost_centavos)}
-                                    </p>
-                                    {row.missing_cost_pieces > 0 && (
-                                        <p className="text-xs font-bold text-amber-700">
-                                            {row.missing_cost_pieces} without a
-                                            Cost
-                                        </p>
-                                    )}
-                                </td>
-                                <td className="px-2.5 py-4 text-right whitespace-nowrap text-slate-700">
-                                    {formatPeso(row.price_centavos)}
-                                </td>
-                                <td className="px-2.5 py-4 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            view(row);
-                                        }}
-                                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                    >
-                                        <Eye size={15} />
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </TableScroll>
+                    ))}
+                </tbody>
+            </ReportTable>
+            <OnePageCount rows={rows} itemName="groups" />
             <Pagination pagination={rows} itemName="groups" />
         </>
     );
@@ -1998,91 +1907,77 @@ function FreePiecesDialog({
     onClose: () => void;
 }) {
     return (
-        <Dialog
+        <ReportWindow
             open={row !== null}
-            onOpenChange={(isOpen) => !isOpen && onClose()}
+            onClose={onClose}
+            icon={Gift}
+            title="Free Uniforms · not in a group"
+            description={`${row ? formatDateOrdered(row.given_at.slice(0, 10)) : ''} · given one by one, before there were groups`}
+            facts={
+                row
+                    ? [
+                          ['Qty Given', formatUnits(row.pieces, 'Piece')],
+                          ['Value at Cost', formatPeso(row.cost_centavos)],
+                          [
+                              'Value at Selling Price',
+                              formatPeso(row.price_centavos),
+                          ],
+                      ]
+                    : undefined
+            }
         >
-            <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-4xl">
-                <div className="border-b border-slate-100 px-6 py-5">
-                    <DialogTitle className="text-lg font-black text-slate-900">
-                        Free Uniforms · not in a group
-                    </DialogTitle>
-                    <DialogDescription className="text-sm text-slate-500">
-                        {row && formatDateOrdered(row.given_at.slice(0, 10))} ·
-                        given one by one, before there were groups
-                    </DialogDescription>
-                </div>
-                <div className="overflow-y-auto px-6 py-4">
-                    <TableScroll className="max-h-none">
-                        <table className="w-full min-w-180 text-sm">
-                            <thead className="bg-slate-50">
-                                <tr>
-                                    <TableHeading>Recipient</TableHeading>
-                                    <TableHeading>Product</TableHeading>
-                                    <TableHeading align="right">
-                                        Qty Given
-                                    </TableHeading>
-                                    <TableHeading align="right">
-                                        Value at Cost
-                                    </TableHeading>
-                                    <TableHeading align="right">
-                                        Value at Selling Price
-                                    </TableHeading>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {row?.items.map((item) => (
-                                    <tr
-                                        key={item.id}
-                                        className="border-t border-slate-100 align-top"
-                                    >
-                                        <td className="px-5 py-3">
-                                            <p className="font-bold text-slate-800">
-                                                {item.recipient_name}
-                                            </p>
-                                            <p className="text-xs text-slate-500">
-                                                Enrollment form #
-                                                {item.enrollment_form_number}
-                                            </p>
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <p className="font-black text-slate-900">
-                                                {item.product_name}
-                                            </p>
-                                            {item.variant_label && (
-                                                <p className="text-xs text-slate-500">
-                                                    {item.variant_label}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="px-5 py-3 text-right font-bold text-slate-700">
-                                            {formatUnits(item.pieces, 'Piece')}
-                                        </td>
-                                        <td className="px-5 py-3 text-right font-black whitespace-nowrap text-slate-900">
-                                            {item.cost_centavos === null ? (
-                                                <span className="text-xs font-bold text-amber-700">
-                                                    Cost not set
-                                                </span>
-                                            ) : (
-                                                formatPeso(item.cost_centavos)
-                                            )}
-                                        </td>
-                                        <td className="px-5 py-3 text-right whitespace-nowrap text-slate-700">
-                                            {formatPeso(item.price_centavos)}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </TableScroll>
-                </div>
-                <footer className="flex justify-end border-t border-slate-200 bg-slate-50/60 px-6 py-3">
-                    <DialogClose className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50">
-                        Close
-                    </DialogClose>
-                </footer>
-            </DialogContent>
-        </Dialog>
+            <WindowTable minWidth="min-w-180">
+                <thead>
+                    <tr className={WINDOW_HEAD}>
+                        <th>Recipient</th>
+                        <th>Product</th>
+                        <th className="text-right">Qty Given</th>
+                        <th className="text-right">Value at Cost</th>
+                        <th className="text-right">Value at Selling Price</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {row?.items.map((item) => (
+                        <tr key={item.id} className={WINDOW_ROW}>
+                            <td>
+                                <span className="block font-semibold">
+                                    {item.recipient_name}
+                                </span>
+                                <span className="block text-[13px] text-slate-500">
+                                    Enrollment form #
+                                    {item.enrollment_form_number}
+                                </span>
+                            </td>
+                            <td>
+                                <span className="block font-semibold">
+                                    {item.product_name}
+                                </span>
+                                {item.variant_label && (
+                                    <span className="block text-[13px] text-slate-500">
+                                        {item.variant_label}
+                                    </span>
+                                )}
+                            </td>
+                            <td className="text-right">
+                                {formatUnits(item.pieces, 'Piece')}
+                            </td>
+                            <td className="text-right font-semibold whitespace-nowrap">
+                                {item.cost_centavos === null ? (
+                                    <span className="text-[13px] font-medium text-amber-700">
+                                        Cost not set
+                                    </span>
+                                ) : (
+                                    formatPeso(item.cost_centavos)
+                                )}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                {formatPeso(item.price_centavos)}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </WindowTable>
+        </ReportWindow>
     );
 }
 
@@ -2118,163 +2013,186 @@ function PriceChange({
 }) {
     if (change === null) {
         return (
-            <span className="text-xs text-slate-400">First eStore order</span>
+            <span className="text-[13px] text-slate-400">
+                First eStore order
+            </span>
         );
     }
 
     if (change === 0) {
-        return (
-            <span className="text-xs font-semibold text-slate-500">
-                No change
-            </span>
-        );
+        return <span className="text-[13px] text-slate-500">No change</span>;
     }
 
     return (
         <span
             className={cn(
-                'text-xs font-black whitespace-nowrap',
-                change > 0 ? 'text-red-700' : 'text-emerald-700',
+                'text-[13px] font-medium whitespace-nowrap',
+                change > 0 ? 'text-red-700' : 'text-green-700',
             )}
         >
             {formatPeso(current - change)} → {formatPeso(current)}
         </span>
     );
 }
+
 /**
- * A product's View Details on Sales: each size or color at each
- * price it sold for (with Set cost when a Cost is missing), and what Head
- * Office charged on each eStore order of it (its Unit Price, up or down).
+ * A product's View window on Sales, Top Sellers and Fast- and Slow-Moving
+ * Items: its totals, each size or color at each price it sold for, and what
+ * Head Office charged on each eStore order of it. When nothing of it was
+ * sold in the period (Slow-Moving), it says so, with its stock and a way to
+ * its Stock History.
  */
 function SoldDetailsDialog({
-    open,
+    product,
     details,
+    failed,
+    onRetry,
     onClose,
 }: {
-    open: boolean;
+    product: OpenedProduct | null;
     /** Undefined while it loads. */
     details: SoldDetails | null | undefined;
+    failed: boolean;
+    onRetry: () => void;
     onClose: () => void;
 }) {
-    const sectionTitle =
-        'text-sm font-black tracking-wide text-slate-700 uppercase';
+    const variants = product?.variants_count;
+    const pieces =
+        details?.variants.reduce(
+            (sum, variant) => sum + variant.quantity * variant.pieces_per_unit,
+            0,
+        ) ?? 0;
+    const sum = (pick: (row: SoldRow) => number | null): number | null =>
+        details?.variants.some((row) => pick(row) === null)
+            ? null
+            : (details?.variants.reduce(
+                  (total, row) => total + (pick(row) ?? 0),
+                  0,
+              ) ?? 0);
+    const code = details?.estore?.item_code ?? product?.item_code ?? null;
+
+    const facts: [string, ReactNode][] | undefined =
+        details === null && product
+            ? [
+                  ...(product.price
+                      ? ([['Selling Price', product.price]] as [
+                            string,
+                            ReactNode,
+                        ][])
+                      : []),
+                  ['Sold in this Period', '0 pcs'],
+                  ...(product.stock !== undefined
+                      ? ([
+                            [
+                                'Stock on Hand',
+                                formatUnits(product.stock, 'Piece'),
+                            ],
+                        ] as [string, ReactNode][])
+                      : []),
+              ]
+            : details
+              ? [
+                    ['Qty Sold', formatUnits(pieces, 'Piece')],
+                    [
+                        'Total Sales',
+                        formatPeso(sum((row) => row.price_total_centavos) ?? 0),
+                    ],
+                    [
+                        'Total Cost',
+                        money(sum((row) => row.cost_total_centavos)),
+                    ],
+                    [
+                        'Gross Profit',
+                        <span
+                            key="profit"
+                            className={profitClass(
+                                sum((row) => row.profit_centavos),
+                            )}
+                        >
+                            {money(sum((row) => row.profit_centavos))}
+                        </span>,
+                    ],
+                ]
+              : undefined;
 
     return (
-        <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-            <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-5xl">
-                {!details ? (
-                    <div className="flex flex-col items-center gap-3 px-6 py-16 text-sm font-bold text-slate-500">
-                        <DialogTitle className="sr-only">
-                            Product details
-                        </DialogTitle>
-                        <DialogDescription className="sr-only">
-                            Loading
-                        </DialogDescription>
-                        {details === null ? (
-                            'Nothing of this product was sold in this period.'
-                        ) : (
-                            <>
-                                <LoaderCircle
-                                    size={28}
-                                    className="animate-spin text-blue-600"
-                                />
-                                Loading…
-                            </>
-                        )}
-                    </div>
-                ) : (
+        <ReportWindow
+            open={product !== null}
+            onClose={onClose}
+            icon={details === null ? Package : Banknote}
+            title={product?.product_name ?? 'Product details'}
+            description={[
+                code ?? 'No Item Code',
+                variants === undefined
+                    ? null
+                    : `${variants} ${variants === 1 ? 'variant' : 'variants'}`,
+            ]
+                .filter(Boolean)
+                .join(' · ')}
+            size={details === null ? 'sm:max-w-2xl' : 'sm:max-w-5xl'}
+            state={
+                failed ? 'failed' : details === undefined ? 'loading' : 'ready'
+            }
+            onRetry={onRetry}
+            facts={facts}
+            buttons={
+                details === null &&
+                product && <StockHistoryLink productId={product.product_id} />
+            }
+        >
+            {details === null ? (
+                <div data-test="nothing-sold" className="px-6 py-9 text-center">
+                    <Package size={30} className="mx-auto text-slate-400" />
+                    <p className="mt-2 text-base font-semibold">
+                        Nothing of this product was sold in this period
+                    </p>
+                    <p className="mt-0.5 text-sm text-slate-500">
+                        {product?.stock !== undefined
+                            ? `${formatUnits(product.stock, 'Piece')} on hand. `
+                            : ''}
+                        Choose another period, or open its stock history.
+                    </p>
+                </div>
+            ) : (
+                details && (
                     <>
-                        <div className="border-b border-slate-100 px-6 py-5">
-                            <DialogTitle className="text-lg font-black text-slate-900">
-                                {details.product_name}
-                            </DialogTitle>
-                            <DialogDescription className="text-sm text-slate-500">
-                                {details.estore?.item_code ?? 'No Item Code'} ·{' '}
-                                {formatUnits(
-                                    details.variants.reduce(
-                                        (sum, variant) =>
-                                            sum +
-                                            variant.quantity *
-                                                variant.pieces_per_unit,
-                                        0,
-                                    ),
-                                    'Piece',
-                                )}{' '}
-                                sold ·{' '}
-                                {formatPeso(
-                                    details.variants.reduce(
-                                        (sum, variant) =>
-                                            sum + variant.price_total_centavos,
-                                        0,
-                                    ),
-                                )}
-                            </DialogDescription>
-                        </div>
-                        <div className="space-y-6 overflow-y-auto px-6 py-5">
-                            <section className="space-y-2">
-                                <h3 className={sectionTitle}>Variants Sold</h3>
-                                <TableScroll className="max-h-none">
-                                    <table className="w-full min-w-240">
-                                        <thead className="bg-slate-50">
-                                            <tr>
-                                                <TableHeading>
-                                                    Variant
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Unit Cost
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Selling Price
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Qty Sold
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Total Sales
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Total Cost
-                                                </TableHeading>
-                                                <TableHeading align="right">
-                                                    Gross Profit
-                                                </TableHeading>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {details.variants.map((row) => (
-                                                <SoldTableRow
-                                                    key={row.key}
-                                                    row={row}
-                                                />
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </TableScroll>
-                            </section>
+                        <WindowLabel>Variants sold</WindowLabel>
+                        <WindowTable minWidth="min-w-220">
+                            <thead>
+                                <tr className={WINDOW_HEAD}>
+                                    <th>Variant</th>
+                                    <th className="text-right">Unit Cost</th>
+                                    <th className="text-right">
+                                        Selling Price
+                                    </th>
+                                    <th className="text-right">Qty Sold</th>
+                                    <th className="text-right">Total Sales</th>
+                                    <th className="text-right">Total Cost</th>
+                                    <th className="text-right">Gross Profit</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {details.variants.map((row) => (
+                                    <SoldTableRow key={row.key} row={row} />
+                                ))}
+                            </tbody>
+                        </WindowTable>
 
-                            <section className="space-y-2">
-                                <h3 className={sectionTitle}>
-                                    eStore Cost History (newest first)
-                                </h3>
-                                {!details.estore ||
-                                details.estore.orders.length === 0 ? (
-                                    <p className="rounded-2xl bg-slate-50 py-8 text-center text-sm font-bold text-slate-500">
-                                        Not on an eStore order yet.
-                                    </p>
-                                ) : (
-                                    <EstoreOrders history={details.estore} />
-                                )}
-                            </section>
-                        </div>
-                        <footer className="flex justify-end border-t border-slate-200 bg-slate-50/60 px-6 py-3">
-                            <DialogClose className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50">
-                                Close
-                            </DialogClose>
-                        </footer>
+                        <WindowLabel>
+                            eStore cost history (newest first)
+                        </WindowLabel>
+                        {!details.estore ||
+                        details.estore.orders.length === 0 ? (
+                            <p className="px-6 pb-5 text-sm text-slate-500">
+                                Not on an eStore order yet.
+                            </p>
+                        ) : (
+                            <EstoreOrders history={details.estore} />
+                        )}
                     </>
-                )}
-            </DialogContent>
-        </Dialog>
+                )
+            )}
+        </ReportWindow>
     );
 }
 
@@ -2284,55 +2202,48 @@ function SoldDetailsDialog({
  */
 function EstoreOrders({ history }: { history: PriceHistory }) {
     return (
-        <TableScroll className="max-h-none">
-            <table className="w-full min-w-180 text-sm">
-                <thead className="bg-slate-50">
-                    <tr>
-                        <TableHeading>PO</TableHeading>
-                        <TableHeading align="right">Qty ordered</TableHeading>
-                        <TableHeading align="right">Unit Price</TableHeading>
-                        <TableHeading align="right">
-                            Cost per piece
-                        </TableHeading>
-                        <TableHeading align="right">Change</TableHeading>
+        <WindowTable>
+            <thead>
+                <tr className={WINDOW_HEAD}>
+                    <th>PO</th>
+                    <th className="text-right">Qty Ordered</th>
+                    <th className="text-right">Unit Price</th>
+                    <th className="text-right">Cost per Piece</th>
+                    <th className="text-right">Change</th>
+                </tr>
+            </thead>
+            <tbody>
+                {history.orders.map((order) => (
+                    <tr key={order.purchase_order_id} className={WINDOW_ROW}>
+                        <td>
+                            <span className="block font-semibold">
+                                #{order.order_number ?? '—'}
+                            </span>
+                            <span className="block text-[13px] text-slate-500">
+                                {formatDateOrdered(order.date_ordered)}
+                            </span>
+                        </td>
+                        <td className="text-right">
+                            {formatUnits(
+                                order.quantity_ordered,
+                                history.unit_name,
+                            )}
+                        </td>
+                        <td className="text-right font-semibold">
+                            {formatPeso(order.unit_price_centavos)}
+                        </td>
+                        <td className="text-right">
+                            {formatPeso(order.cost_per_piece_centavos)}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                            <PriceChange
+                                current={order.unit_price_centavos}
+                                change={order.change_centavos}
+                            />
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {history.orders.map((order) => (
-                        <tr
-                            key={order.purchase_order_id}
-                            className="border-t border-slate-100"
-                        >
-                            <td className="px-5 py-3">
-                                <p className="font-mono font-black text-blue-700">
-                                    #{order.order_number ?? '—'}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                    {formatDateOrdered(order.date_ordered)}
-                                </p>
-                            </td>
-                            <td className="px-5 py-3 text-right text-slate-700">
-                                {formatUnits(
-                                    order.quantity_ordered,
-                                    history.unit_name,
-                                )}
-                            </td>
-                            <td className="px-5 py-3 text-right font-black text-slate-900">
-                                {formatPeso(order.unit_price_centavos)}
-                            </td>
-                            <td className="px-5 py-3 text-right text-slate-700">
-                                {formatPeso(order.cost_per_piece_centavos)}
-                            </td>
-                            <td className="px-5 py-3 text-right whitespace-nowrap">
-                                <PriceChange
-                                    current={order.unit_price_centavos}
-                                    change={order.change_centavos}
-                                />
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </TableScroll>
+                ))}
+            </tbody>
+        </WindowTable>
     );
 }
