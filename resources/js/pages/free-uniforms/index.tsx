@@ -1,24 +1,38 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     Download,
-    Eye,
     Gift,
     Hourglass,
     Plus,
-    Search,
     SearchX,
     Shirt,
     Users,
-    X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import FreeUniformController from '@/actions/App/Http/Controllers/FreeUniformController';
 import FreeUniformGroupDialog from '@/components/free-uniform-group-dialog';
-import PageHeader from '@/components/page-header';
+import InputError from '@/components/input-error';
+import {
+    BOX,
+    Cards,
+    FigureCard,
+    LINE_BUTTON,
+    NothingHere,
+    PageTop,
+    SearchBar,
+    SOLID_BUTTON,
+    StatusTag,
+} from '@/components/new-look';
 import Pagination from '@/components/pagination';
-import Panel, { TableHeading, TableScroll } from '@/components/panel';
 import RecordFreeUniformGroupDialog from '@/components/record-free-uniform-group-dialog';
+import {
+    CLICKABLE_ROW,
+    HEAD_ROW,
+    OnePageCount,
+    ReportTable,
+    ViewButton,
+} from '@/components/report-parts';
 import UniformSetsDialog from '@/components/uniform-sets-dialog';
 import { formatDateOrdered, formatDateTime } from '@/lib/format';
 import { cn, isSameSearch } from '@/lib/utils';
@@ -32,28 +46,15 @@ import type {
     UniformSetOption,
 } from '@/types';
 
-const primaryButtonClasses =
-    'inline-flex items-center justify-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-700';
-
-const secondaryButtonClasses =
-    'inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-black text-blue-700 transition hover:bg-blue-100';
-
 function count(value: number, one: string, many: string): string {
     return `${value.toLocaleString('en-PH')} ${value === 1 ? one : many}`;
 }
 
-/**
- * The cards, which choose the list, as on Orders (6 Dec 2026): each in its
- * colour with its own icon; the chosen one is tinted in its colour, and
- * clicked again shows All Groups.
- */
+/** The cards, which choose the list; the chosen one clicked again shows All Groups. */
 const cards: {
     value: FreeUniformsShow;
     label: string;
     icon: LucideIcon;
-    tone: string;
-    iconBox: string;
-    chosen: string;
     number: (summary: FreeUniformsSummary) => string;
     detail: (summary: FreeUniformsSummary) => string;
 }[] = [
@@ -61,9 +62,6 @@ const cards: {
         value: 'all',
         label: 'All Groups',
         icon: Users,
-        tone: 'text-blue-700',
-        iconBox: 'bg-blue-100',
-        chosen: 'border-blue-500 bg-blue-50 ring-2 ring-blue-100 hover:bg-blue-50',
         number: (summary) => count(summary.groups, 'group', 'groups'),
         detail: (summary) => count(summary.students, 'student', 'students'),
     },
@@ -71,9 +69,6 @@ const cards: {
         value: 'still_to_give',
         label: 'Pending',
         icon: Hourglass,
-        tone: 'text-amber-700',
-        iconBox: 'bg-amber-100',
-        chosen: 'border-amber-500 bg-amber-50 ring-2 ring-amber-100 hover:bg-amber-50',
         number: (summary) =>
             count(summary.still_to_give, 'student', 'students'),
         detail: (summary) =>
@@ -83,9 +78,6 @@ const cards: {
         value: 'given',
         label: 'All Given',
         icon: Gift,
-        tone: 'text-emerald-700',
-        iconBox: 'bg-emerald-100',
-        chosen: 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-100 hover:bg-emerald-50',
         number: (summary) => count(summary.groups_given, 'group', 'groups'),
         detail: () => 'every student got the set',
     },
@@ -93,21 +85,21 @@ const cards: {
 
 /** One line above the table on what it shows. */
 const notes: Record<FreeUniformsShow, string> = {
-    all: 'Every group, newest enrollment date first. View Details shows each student, their set and sizes.',
+    all: 'Every group, newest enrollment date first.',
     still_to_give:
-        'A piece was out of stock when the group was recorded. Open View Details to give it once it is in stock.',
+        'A piece was out of stock when the group was recorded. Open View to give it once it is in stock.',
     given: 'Groups whose every student got the set, newest enrollment date first.',
 };
 
 /**
- * Free Uniforms (the enrollment promo), as a back office (new look 6 Dec
- * 2026, from the approved picture, laid out as Orders): students who enroll
- * together in a group of at least N each get one uniform set (a polo and
- * pants, or a blouse and ladies' pants or a skirt) for free. Record a group
- * and Uniform sets on top; the search with Export to Excel on its right;
- * three cards that choose the list (All Groups, Pending, All Given); one
- * line on what the list shows; the groups with View Details. Free pieces
- * leave stock as "Free (promo)", never as a sale.
+ * Free Uniforms (the enrollment promo; the new look, 13 Dec 2026, from the
+ * approved pictures): students who enroll together in a group of at least N
+ * each get one uniform set (a polo and pants, or a blouse and ladies' pants
+ * or a skirt) for free. Uniform Sets, Export to Excel and Record a Group on
+ * top; three cards that choose the list (All Groups, Pending, All Given);
+ * then one box with the search, one line on what the list shows and the
+ * groups with View. Free pieces leave stock as "Free (promo)", never as a
+ * sale.
  */
 export default function FreeUniformsIndex({
     groups,
@@ -126,10 +118,13 @@ export default function FreeUniformsIndex({
     filters: FreeUniformFilters;
     today: string;
 }) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [search, setSearch] = useState(filters.search ?? '');
     const [recording, setRecording] = useState(false);
     const [managingSets, setManagingSets] = useState(false);
     const [viewingId, setViewingId] = useState<number | null>(null);
+    const [detailsFailed, setDetailsFailed] = useState(false);
+    const [loading, setLoading] = useState(false);
     const firstRender = useRef(true);
 
     const showList = (next: Partial<FreeUniformFilters>) => {
@@ -148,6 +143,8 @@ export default function FreeUniformsIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
         });
     };
 
@@ -176,95 +173,118 @@ export default function FreeUniformsIndex({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
+    // The window opens at once and fills in when its details arrive;
+    // offline or a server error says so, with Try again.
     const openDetails = (groupId: number) => {
+        const fail = () => {
+            setDetailsFailed(true);
+
+            return false;
+        };
+
         setViewingId(groupId);
-        router.reload({ data: { details: groupId }, only: ['details'] });
+        setDetailsFailed(false);
+        router.reload({
+            data: { details: groupId },
+            only: ['details'],
+            onHttpException: fail,
+            onNetworkError: fail,
+        });
     };
+
+    const shownDetails =
+        details === null || details?.id === viewingId ? details : undefined;
 
     return (
         <>
             <Head title="Free Uniforms" />
 
-            <div className="space-y-4">
-                <PageHeader
-                    title="Free Uniforms (Promo)"
-                    description={`Students who enroll together (${summary.group_size} or more) each get one free set: a polo and pants, or a blouse and ladies' pants or a skirt.`}
-                    actions={
-                        <div className="flex flex-wrap gap-2 lg:flex-nowrap">
+            <div className="space-y-3.5">
+                <div>
+                    <PageTop title="Free Uniforms (Promo)">
+                        <div className="flex flex-wrap gap-2">
                             <button
                                 type="button"
+                                data-test="uniform-sets"
+                                onClick={() => setManagingSets(true)}
+                                className={cn(
+                                    LINE_BUTTON,
+                                    'h-9 px-3.75 text-sm',
+                                )}
+                            >
+                                <Shirt size={16} />
+                                Uniform Sets
+                            </button>
+                            <a
+                                href={
+                                    FreeUniformController.export({
+                                        query: filters.search
+                                            ? { search: filters.search }
+                                            : {},
+                                    }).url
+                                }
+                                data-test="export-free-uniforms"
+                                className={cn(
+                                    LINE_BUTTON,
+                                    'h-9 px-3.75 text-sm',
+                                )}
+                            >
+                                <Download size={16} />
+                                Export to Excel
+                            </a>
+                            <button
+                                type="button"
+                                data-test="record-group"
+                                // No set yet: the sets come first.
                                 onClick={() =>
                                     sets.length === 0
                                         ? setManagingSets(true)
                                         : setRecording(true)
                                 }
-                                className={`${primaryButtonClasses} whitespace-nowrap`}
+                                className={cn(
+                                    SOLID_BUTTON,
+                                    'h-9 px-3.75 text-sm',
+                                )}
                             >
-                                <Plus size={18} />
-                                Record a group
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setManagingSets(true)}
-                                className={`${secondaryButtonClasses} whitespace-nowrap`}
-                            >
-                                <Shirt size={17} />
-                                Uniform sets
+                                <Plus size={16} />
+                                Record a Group
                             </button>
                         </div>
-                    }
-                />
+                    </PageTop>
+                    <p className="mt-1 text-sm text-slate-500">
+                        Students who enroll together ({summary.group_size} or
+                        more) each get one free set: a polo and pants, or a
+                        blouse and ladies&apos; pants or a skirt.
+                    </p>
+                </div>
 
                 {sets.length === 0 && (
-                    <p className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900">
-                        <span className="font-black">
+                    <p
+                        data-test="sets-first"
+                        className="rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900"
+                    >
+                        <span className="font-semibold">
                             Set up the uniform sets first.
                         </span>{' '}
-                        Open Uniform sets and add each course, e.g. BSIT = BSIT
+                        Open Uniform Sets and add each course, e.g. BSIT = BSIT
                         Blouse or BSIT Polo + BSIT Pants. Then you can record
                         groups.
                     </p>
                 )}
 
-                <section className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:flex-row">
-                    <label className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-slate-400 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
-                        <Search size={18} className="shrink-0" />
-                        <input
-                            type="search"
-                            maxLength={120}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search by student name or Enrollment Form #"
-                            className="w-full min-w-0 bg-transparent text-sm font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
-                            aria-label="Search by student name or Enrollment Form #"
-                        />
-                    </label>
-                    <a
-                        href={
-                            FreeUniformController.export({
-                                query: filters.search
-                                    ? { search: filters.search }
-                                    : {},
-                            }).url
-                        }
-                        data-test="export-free-uniforms"
-                        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black whitespace-nowrap text-slate-700 shadow-sm transition hover:bg-slate-50"
-                    >
-                        <Download size={16} />
-                        Export to Excel
-                    </a>
-                </section>
-
-                <section className="grid gap-3 sm:grid-cols-3">
+                <Cards three>
                     {cards.map((card) => {
                         const active = filters.show === card.value;
-                        const Icon = card.icon;
 
                         return (
-                            <button
+                            <FigureCard
                                 key={card.value}
-                                type="button"
-                                data-test={`card-${card.value}`}
+                                label={card.label}
+                                value={card.number(summary)}
+                                detail={card.detail(summary)}
+                                icon={card.icon}
+                                active={active}
+                                testId={`card-${card.value}`}
                                 // The chosen card clicked again shows every group.
                                 onClick={() =>
                                     showList({
@@ -274,70 +294,53 @@ export default function FreeUniformsIndex({
                                                 : card.value,
                                     })
                                 }
-                                aria-pressed={active}
-                                className={cn(
-                                    'flex items-center justify-between gap-3 rounded-2xl border bg-white px-5 py-3 text-left shadow-sm transition hover:bg-slate-50',
-                                    active ? card.chosen : 'border-slate-200',
-                                )}
-                            >
-                                <span className="flex flex-col">
-                                    <span
-                                        className={cn(
-                                            'text-xs font-black tracking-wide uppercase',
-                                            card.tone,
-                                        )}
-                                    >
-                                        {card.label}
-                                    </span>
-                                    <span className="mt-0.5 text-xl font-black tracking-tight text-slate-900">
-                                        {card.number(summary)}
-                                    </span>
-                                    <span className="text-xs font-bold text-slate-500">
-                                        {card.detail(summary)}
-                                    </span>
-                                </span>
-                                <span
-                                    className={cn(
-                                        'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                                        card.iconBox,
-                                        card.tone,
-                                    )}
-                                >
-                                    <Icon size={20} />
-                                </span>
-                            </button>
+                            />
                         );
                     })}
-                </section>
+                </Cards>
 
-                <Panel>
-                    <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
-                        <p className="text-sm text-slate-500">
-                            {notes[filters.show]}
-                        </p>
-                        {filters.search && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setSearch('');
-                                    showList({ search: null });
-                                }}
-                                className="ml-auto inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-                            >
-                                <X size={15} />
-                                Clear search
-                            </button>
-                        )}
+                <section className={BOX}>
+                    <div className="px-4.5 py-3">
+                        <SearchBar
+                            value={search}
+                            onChange={setSearch}
+                            loading={loading}
+                            found={
+                                isSameSearch(search, filters.search)
+                                    ? groups.total
+                                    : null
+                            }
+                            maxLength={120}
+                            placeholder="Search by student name or Enrollment Form #"
+                            label="Search by student name or Enrollment Form #"
+                        />
+                        <InputError message={errors.search} className="mt-2" />
                     </div>
 
-                    <GroupsTable
-                        groups={groups}
-                        isFiltered={Boolean(
-                            filters.search || filters.show !== 'all',
+                    <div
+                        aria-busy={loading}
+                        className={cn(
+                            'overflow-hidden rounded-b-[21px] border-t border-slate-200 transition-opacity',
+                            loading && 'pointer-events-none opacity-50',
                         )}
-                        onView={openDetails}
-                    />
-                </Panel>
+                    >
+                        <p
+                            data-test="list-note"
+                            className="border-b border-slate-200 px-4.5 py-2.5 text-[13px] text-slate-500"
+                        >
+                            {notes[filters.show]}
+                        </p>
+                        <GroupsTable
+                            groups={groups}
+                            search={filters.search}
+                            show={filters.show}
+                            hasSets={sets.length > 0}
+                            onClearSearch={() => setSearch('')}
+                            onShowAll={() => showList({ show: 'all' })}
+                            onView={openDetails}
+                        />
+                    </div>
+                </section>
             </div>
 
             <RecordFreeUniformGroupDialog
@@ -358,127 +361,170 @@ export default function FreeUniformsIndex({
             <FreeUniformGroupDialog
                 open={viewingId !== null}
                 // Another group's details (from before) count as loading.
-                details={
-                    details === null || details?.id === viewingId
-                        ? details
-                        : undefined
-                }
+                details={shownDetails}
+                failed={detailsFailed}
+                onRetry={() => viewingId !== null && openDetails(viewingId)}
                 onClose={() => setViewingId(null)}
             />
         </>
     );
 }
 
+FreeUniformsIndex.layout = { newLook: true };
+
 /** The groups recorded: when, who, which sets, what is still to give. */
 function GroupsTable({
     groups,
-    isFiltered,
+    search,
+    show,
+    hasSets,
+    onClearSearch,
+    onShowAll,
     onView,
 }: {
     groups: Paginated<FreeUniformGroupRow>;
-    isFiltered: boolean;
+    search: string | null;
+    show: FreeUniformsShow;
+    hasSets: boolean;
+    onClearSearch: () => void;
+    onShowAll: () => void;
     onView: (groupId: number) => void;
 }) {
     if (groups.data.length === 0) {
+        if (search) {
+            return (
+                <NothingHere
+                    icon={SearchX}
+                    title={`No group matches "${search}"`}
+                    detail="Check the student's name or Enrollment Form #."
+                >
+                    <button
+                        type="button"
+                        data-test="clear-search"
+                        // Emptying the box searches again by itself.
+                        onClick={onClearSearch}
+                        className={cn(SOLID_BUTTON, 'mt-4 h-9 px-3.75 text-sm')}
+                    >
+                        Clear search
+                    </button>
+                </NothingHere>
+            );
+        }
+
+        if (show !== 'all') {
+            return (
+                <NothingHere
+                    icon={show === 'still_to_give' ? Hourglass : Gift}
+                    title={
+                        show === 'still_to_give'
+                            ? 'Nothing pending'
+                            : 'No group has every piece given yet'
+                    }
+                    detail={
+                        show === 'still_to_give'
+                            ? 'Every student got the whole set.'
+                            : 'A group shows here once every student got the set.'
+                    }
+                >
+                    <button
+                        type="button"
+                        data-test="show-all"
+                        onClick={onShowAll}
+                        className={cn(LINE_BUTTON, 'mt-4 h-9 px-3.75 text-sm')}
+                    >
+                        Show all groups
+                    </button>
+                </NothingHere>
+            );
+        }
+
         return (
-            <div className="px-6 py-16 text-center">
-                {isFiltered ? (
-                    <SearchX size={44} className="mx-auto text-slate-300" />
-                ) : (
-                    <Gift size={44} className="mx-auto text-slate-300" />
-                )}
-                <h3 className="mt-4 text-lg font-black text-slate-800">
-                    {isFiltered
-                        ? 'No group matches'
-                        : 'No free uniforms recorded yet'}
-                </h3>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                    {isFiltered
-                        ? 'Check the name or Enrollment Form #, or show all groups.'
-                        : 'When students enroll together, use Record a group to give each of them a free set.'}
-                </p>
-            </div>
+            <NothingHere
+                icon={Gift}
+                title="No free uniforms recorded yet"
+                detail={
+                    hasSets
+                        ? 'When students enroll together, use Record a Group to give each of them a free set.'
+                        : 'Set up the uniform sets first, then record a group.'
+                }
+            />
         );
     }
 
     return (
         <>
-            <TableScroll stickyActions>
-                <table className="w-full min-w-225">
-                    <thead className="bg-slate-50">
-                        <tr>
-                            <TableHeading>Group</TableHeading>
-                            <TableHeading>Recipients</TableHeading>
-                            <TableHeading>Status</TableHeading>
-                            <TableHeading>Recorded By</TableHeading>
-                            <TableHeading align="right">Actions</TableHeading>
+            <ReportTable minWidth="min-w-200">
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>Group</th>
+                        <th>Recipients</th>
+                        <th>Status</th>
+                        <th>Recorded By</th>
+                        <th>
+                            <span className="sr-only">View</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {groups.data.map((group) => (
+                        <tr
+                            key={group.id}
+                            data-test="group-row"
+                            onClick={() => onView(group.id)}
+                            className={CLICKABLE_ROW}
+                        >
+                            <td className="whitespace-nowrap">
+                                <span className="block font-semibold">
+                                    Group #{group.id}
+                                </span>
+                                <span className="block text-[13px] text-slate-500">
+                                    Enrolled{' '}
+                                    {formatDateOrdered(group.enrolled_on)}
+                                </span>
+                            </td>
+                            {/* The count, the sets under it; the names are in View. */}
+                            <td>
+                                <span className="block font-semibold">
+                                    {count(
+                                        group.students_count,
+                                        'student',
+                                        'students',
+                                    )}
+                                </span>
+                                <span className="block text-[13px] text-slate-500">
+                                    {group.sets}
+                                </span>
+                            </td>
+                            <td>
+                                {group.still_to_give > 0 ? (
+                                    <StatusTag tone="amber">
+                                        {group.still_to_give} Pending
+                                    </StatusTag>
+                                ) : (
+                                    <StatusTag tone="green">
+                                        All Given
+                                    </StatusTag>
+                                )}
+                            </td>
+                            <td className="whitespace-nowrap">
+                                <span className="block">
+                                    {group.recorded_by}
+                                </span>
+                                <span className="block text-[13px] text-slate-500">
+                                    {formatDateTime(group.recorded_at)}
+                                </span>
+                            </td>
+                            <td className="text-right">
+                                <ViewButton
+                                    label={`Group #${group.id}`}
+                                    onClick={() => onView(group.id)}
+                                />
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {groups.data.map((group) => (
-                            <tr
-                                key={group.id}
-                                className="border-t border-slate-100 align-top text-sm transition hover:bg-slate-50/70"
-                            >
-                                <td className="px-5 py-4">
-                                    <p className="font-mono font-black text-blue-700">
-                                        Group #{group.id}
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-slate-500">
-                                        Enrolled{' '}
-                                        {formatDateOrdered(group.enrolled_on)}
-                                    </p>
-                                </td>
-                                {/* As on Sales Reports: the count, the sets under it; names in View Details. */}
-                                <td className="px-5 py-4">
-                                    <p className="font-black text-slate-900">
-                                        {group.students_count}{' '}
-                                        {group.students_count === 1
-                                            ? 'student'
-                                            : 'students'}
-                                    </p>
-                                    <p className="mt-0.5 text-xs font-semibold text-slate-500">
-                                        {group.sets}
-                                    </p>
-                                </td>
-                                <td className="px-5 py-4">
-                                    <span
-                                        className={cn(
-                                            'inline-flex rounded-full px-3 py-1 text-xs font-black whitespace-nowrap',
-                                            group.still_to_give > 0
-                                                ? 'bg-amber-100 text-amber-800'
-                                                : 'bg-emerald-100 text-emerald-800',
-                                        )}
-                                    >
-                                        {group.still_to_give > 0
-                                            ? `${group.still_to_give} pending`
-                                            : 'All given'}
-                                    </span>
-                                </td>
-                                <td className="px-5 py-4">
-                                    <p className="font-semibold text-slate-700">
-                                        {group.recorded_by}
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-slate-400">
-                                        {formatDateTime(group.recorded_at)}
-                                    </p>
-                                </td>
-                                <td className="px-5 py-4 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={() => onView(group.id)}
-                                        className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                    >
-                                        <Eye size={15} />
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </TableScroll>
-
+                    ))}
+                </tbody>
+            </ReportTable>
+            <OnePageCount rows={groups} itemName="groups" />
             <Pagination pagination={groups} itemName="groups" />
         </>
     );
