@@ -113,10 +113,10 @@ function StorefrontTopBar() {
     const isStudent = isBuyer(auth.user);
     const onWishlist = usePage().component === 'storefront/wishlist';
     const iconButton =
-        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700';
+        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60';
 
     return (
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+        <header className="sticky top-0 z-20 bg-[#0b1f4d] shadow-sm">
             <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 md:gap-5 md:px-8">
                 <Link
                     href={home()}
@@ -127,7 +127,7 @@ function StorefrontTopBar() {
                         alt="STI College"
                         className="h-11 w-11 rounded-xl object-cover shadow-sm"
                     />
-                    <span className="hidden text-xl font-black tracking-tight text-[#0D6EFD] md:block">
+                    <span className="hidden text-xl font-black tracking-tight text-white md:block">
                         PROWARE
                     </span>
                 </Link>
@@ -151,7 +151,7 @@ function StorefrontTopBar() {
                             fill={onWishlist ? 'currentColor' : 'none'}
                         />
                         {wishlistCount !== null && wishlistCount > 0 && (
-                            <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink-500 px-1 text-[11px] font-black text-white ring-2 ring-white">
+                            <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink-500 px-1 text-[11px] font-black text-white ring-2 ring-[#0b1f4d]">
                                 {wishlistCount > 99 ? '99+' : wishlistCount}
                             </span>
                         )}
@@ -179,7 +179,7 @@ function StorefrontTopBar() {
                     >
                         <ShoppingCart size={19} />
                         {cartCount !== null && cartCount > 0 && (
-                            <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-black text-white ring-2 ring-white">
+                            <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-black text-white ring-2 ring-[#0b1f4d]">
                                 {cartCount > 99 ? '99+' : cartCount}
                             </span>
                         )}
@@ -199,14 +199,14 @@ function StorefrontTopBar() {
                     )
                 )}
 
-                {isStudent && <NotificationBell />}
+                {isStudent && <NotificationBell onStoreBar />}
 
                 {isStudent ? (
                     <BuyerMenu />
                 ) : auth.user ? (
                     <Link
                         href={dashboard()}
-                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#0D6EFD] px-4 text-sm font-black text-white transition hover:bg-blue-700"
+                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#FFD400] px-4 text-sm font-black text-[#0b1f4d] transition hover:bg-yellow-300"
                     >
                         <LayoutDashboard size={17} />
                         <span className="hidden sm:inline">My Dashboard</span>
@@ -234,7 +234,7 @@ const menu: {
     /** The icon's color when the section is not the one open. */
     tone: string;
 }[] = [
-    { label: 'Home', view: null, icon: House, tone: 'text-[#0D6EFD]' },
+    { label: 'Home', view: null, icon: House, tone: 'text-[#16397f]' },
     { label: 'On Sale', view: 'on_sale', icon: Flame, tone: 'text-red-600' },
     {
         label: 'Preorder',
@@ -276,7 +276,7 @@ function daysLeftText(closesOn: string): string {
 /**
  * The store's sections, under the top bar of every buyer page (10 Dec
  * 2026, the user's chosen design A): each with a colored icon, the open one
- * filled blue, and live tags while there is a sale ("20% OFF") or open
+ * filled yellow (the new look, 13 Dec 2026), and live tags while there is a sale ("20% OFF") or open
  * preorders ("11 days" until the first one closes).
  */
 function StoreMenu() {
@@ -342,7 +342,7 @@ function StoreMenu() {
     }, [current, page.component]);
 
     return (
-        <nav aria-label="Store" className="border-t border-slate-100">
+        <nav aria-label="Store" className="border-b border-slate-200 bg-white">
             <div
                 ref={row}
                 className="mx-auto flex h-[54px] max-w-7xl [scrollbar-width:none] items-center gap-1.5 overflow-x-auto px-4 md:px-8"
@@ -362,14 +362,14 @@ function StoreMenu() {
                             className={cn(
                                 'flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[0.94rem] font-extrabold whitespace-nowrap transition active:scale-95',
                                 open
-                                    ? 'bg-[#0D6EFD] text-white shadow-[0_6px_14px_rgba(13,110,253,.28)]'
+                                    ? 'bg-[#FFD400] text-[#0b1f4d]'
                                     : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
                             )}
                         >
                             <Icon
                                 size={17}
                                 strokeWidth={2.3}
-                                className={open ? 'text-white' : item.tone}
+                                className={open ? 'text-[#0b1f4d]' : item.tone}
                             />
                             {item.label}
                             {tag && (
@@ -395,8 +395,8 @@ function StoreMenu() {
                         className={cn(
                             'flex h-10 shrink-0 items-center rounded-xl px-3.5 text-[0.94rem] font-extrabold whitespace-nowrap transition active:scale-95',
                             index === 0 ? 'ml-auto' : 'ml-1',
-                            // Dark navy like Place Order (user's choice, 11 Dec 2026); the open one is ringed.
-                            'bg-linear-to-b from-[#16397f] to-[#0f2a63] text-white shadow-[0_4px_12px_rgba(15,42,99,.28)] hover:from-[#1d4aa3] hover:to-[#16397f]',
+                            // Dark (user's choice 11 Dec 2026, the new look 13 Dec 2026); the open one is ringed.
+                            'bg-[#0f172a] text-white hover:bg-slate-700',
                             item.open && 'ring-2 ring-[#FFD400] ring-offset-2',
                         )}
                     >
@@ -426,16 +426,16 @@ function BuyerMenu() {
             <DropdownMenuTrigger asChild>
                 <button
                     type="button"
-                    className="flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pr-2 pl-1 transition outline-none hover:border-blue-200 hover:bg-blue-50/50 focus-visible:ring-2 focus-visible:ring-blue-300"
+                    className="flex shrink-0 items-center gap-2 rounded-full border border-white/20 bg-white/10 py-1 pr-2 pl-1 transition outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60"
                     aria-label="Your account"
                 >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0D6EFD] text-xs font-black text-white">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFD400] text-xs font-black text-[#0b1f4d]">
                         {getInitials(auth.user.name)}
                     </span>
-                    <span className="hidden max-w-28 truncate text-sm font-bold text-slate-800 lg:block">
+                    <span className="hidden max-w-28 truncate text-sm font-bold text-white lg:block">
                         {auth.user.name.split(' ')[0]}
                     </span>
-                    <ChevronDown size={15} className="text-slate-400" />
+                    <ChevronDown size={15} className="text-white/70" />
                 </button>
             </DropdownMenuTrigger>
 
@@ -594,7 +594,7 @@ function StorefrontSearch() {
                 event.preventDefault();
                 search(term, { scroll: true });
             }}
-            className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 text-slate-400 transition focus-within:border-blue-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100"
+            className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-white px-4 text-slate-400 transition focus-within:ring-4 focus-within:ring-white/30"
         >
             <Search size={18} className="shrink-0" />
             <input

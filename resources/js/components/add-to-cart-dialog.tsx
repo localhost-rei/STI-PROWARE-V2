@@ -236,7 +236,7 @@ export function PickerTop({
                 'relative flex gap-4 border-b bg-linear-to-b to-white p-[18px] pr-14',
                 preorder
                     ? 'border-[#f3e8c8] from-[#fff7e0]'
-                    : 'border-[#e8eef7] from-[#eef5ff]',
+                    : 'border-[#e8eef7] from-[#f8fafc]',
             )}
         >
             <span className="relative size-[108px] shrink-0">
@@ -1149,7 +1149,7 @@ function PickerForm({
                         className={cn(
                             'inline-flex h-12 w-[210px] items-center justify-center gap-2 rounded-[13px] text-[15px] font-black transition active:scale-95 disabled:cursor-wait disabled:opacity-70',
                             whyNotAdd === null
-                                ? 'bg-linear-to-b from-[#2a7dff] to-[#0D6EFD] text-white shadow-[0_8px_18px_rgba(13,110,253,.32),inset_0_1px_0_rgba(255,255,255,.2)] hover:brightness-110'
+                                ? 'bg-[#0f172a] text-white hover:bg-slate-700'
                                 : 'bg-slate-200 text-slate-500',
                         )}
                     >
@@ -1190,8 +1190,8 @@ function UnitChip({
             className={cn(
                 'rounded-[11px] border-[1.5px] px-3 py-1.5 text-left text-sm font-bold transition active:scale-95',
                 chosen
-                    ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
-                    : 'border-slate-300 bg-white text-slate-800 hover:border-[#0D6EFD] hover:bg-[#F5F9FF] hover:text-blue-700',
+                    ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50',
                 disabled &&
                     'cursor-not-allowed border-dashed bg-slate-50 text-slate-400 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-400',
             )}
@@ -1201,7 +1201,7 @@ function UnitChip({
                 <span
                     className={cn(
                         'block text-xs font-normal',
-                        chosen ? 'text-blue-100' : 'text-slate-500',
+                        chosen ? 'text-white/75' : 'text-slate-500',
                     )}
                 >
                     {formatPeso(price)}
