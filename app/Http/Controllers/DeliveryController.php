@@ -6,9 +6,7 @@ use App\Actions\Deliveries\RecordDelivery;
 use App\Http\Requests\FilterReceiveStockRequest;
 use App\Http\Requests\RecordDeliveryRequest;
 use App\Services\Deliveries\DeliveryScreens;
-use App\Services\Deliveries\FollowUp;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -45,23 +43,6 @@ class DeliveryController extends Controller
                 'date_to' => $to->toDateString(),
                 'search' => $request->search(),
             ],
-        ]);
-    }
-
-    /**
-     * Record Delivery starts with "Which order arrived?": the purchase
-     * orders still waiting, the oldest first, searchable by Order #. Each
-     * opens the Record Delivery popup with only that order's items.
-     */
-    public function create(Request $request): Response
-    {
-        $search = $request->validate(['search' => ['nullable', 'string', 'max:40']])['search'] ?? null;
-        $search = is_string($search) && trim($search) !== '' ? trim($search) : null;
-
-        return Inertia::render('deliveries/create', [
-            'orders' => DeliveryScreens::waitingOrders($search),
-            'search' => $search,
-            'followUpDays' => FollowUp::days(),
         ]);
     }
 

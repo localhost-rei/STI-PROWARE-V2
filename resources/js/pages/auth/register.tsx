@@ -112,7 +112,7 @@ export default function Register() {
             <Head title="Registration" />
             {unsaved.prompt}
 
-            <p className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-xs leading-5 text-blue-900">
+            <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3.25 py-2.5 text-[13.5px] leading-5 text-slate-600">
                 For now, students and STI staff register here with their STI
                 email. Signing in with Microsoft 365 will replace this soon.
             </p>
@@ -120,7 +120,7 @@ export default function Register() {
             <div
                 role="radiogroup"
                 aria-label="I am a"
-                className="mb-4 grid grid-cols-2 gap-2 rounded-full bg-slate-100 p-1"
+                className="mb-4 grid grid-cols-2 gap-1 rounded-[10px] bg-slate-100 p-0.75"
             >
                 {(
                     [
@@ -135,10 +135,10 @@ export default function Register() {
                         aria-checked={data.account_type === type}
                         onClick={() => chooseType(type)}
                         className={cn(
-                            'flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition',
+                            'flex h-8.5 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition',
                             data.account_type === type
-                                ? 'bg-white text-[#0D6EFD] shadow-sm'
-                                : 'text-slate-500 hover:text-slate-700',
+                                ? 'bg-white text-slate-950 shadow-[0_1px_2px_rgba(15,23,42,0.14)]'
+                                : 'text-slate-500 hover:text-slate-950',
                         )}
                     >
                         <Icon size={16} />
@@ -301,7 +301,7 @@ export default function Register() {
                         onChange={(event) =>
                             form.setData('terms', event.target.checked)
                         }
-                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-slate-900"
                     />
                     {isEmployee
                         ? 'This information is mine, and I work at STI College.'
@@ -421,6 +421,10 @@ function StudentFields({
 }
 
 Register.layout = {
-    title: 'Registration',
-    description: 'Create your STI PROWARE account with your STI email.',
+    title: 'Create your account',
+    description:
+        'Use your STI email. You sign in with this account from now on.',
+    asideTitle: 'Join STI PROWARE.',
+    asideLine:
+        'Order STI merchandise online and claim it at the PROWARE office.',
 };

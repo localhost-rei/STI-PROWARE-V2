@@ -52,7 +52,7 @@ export default function ErrorPage({ status }: { status: number }) {
                         alt="STI PROWARE"
                         className="mx-auto h-12 w-12 rounded-xl"
                     />
-                    <div className="mx-auto mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                    <div className="mx-auto mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-[#0b1f4d]">
                         <Icon size={26} />
                     </div>
                     <p className="mt-4 text-xs font-black tracking-wide text-slate-400">
@@ -66,7 +66,7 @@ export default function ErrorPage({ status }: { status: number }) {
                     </p>
                     <Link
                         href={isStaff ? dashboard() : home()}
-                        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white transition hover:bg-blue-700"
+                        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-3 text-sm font-black text-white transition hover:bg-slate-700"
                     >
                         <ArrowLeft size={16} />
                         {isStaff ? 'Back to my Dashboard' : 'Back to the store'}

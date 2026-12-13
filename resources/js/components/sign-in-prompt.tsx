@@ -81,7 +81,7 @@ function SignInPromptDialog({
                 </div>
 
                 <div className="px-8 pb-8 text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-[#0b1f4d]">
                         <ShoppingCart size={26} />
                     </div>
 
@@ -109,9 +109,7 @@ function SignInPromptDialog({
                             role="status"
                             className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm leading-6 text-amber-900"
                         >
-                            <p className="font-black">
-                                Placeholder: not connected yet
-                            </p>
+                            <p className="font-black">Not connected yet</p>
                             <p className="mt-1">
                                 When Microsoft 365 is connected, this button
                                 will open Microsoft's sign-in page for your STI
@@ -124,7 +122,7 @@ function SignInPromptDialog({
                         Staff, or a student with a PROWARE account?{' '}
                         <Link
                             href={login()}
-                            className="font-bold text-blue-700 hover:underline"
+                            className="font-bold text-[#16397f] hover:underline"
                         >
                             Sign in with your email and password
                         </Link>

@@ -40,5 +40,6 @@ export default function VerifyEmail({ status }: { status?: string }) {
 
 VerifyEmail.layout = {
     title: 'Check your email',
-    description: 'Open the link we emailed you to confirm your email address.',
+    description:
+        'Open the link sent to your email to confirm your email address.',
 };

@@ -207,7 +207,7 @@ export default function FlashPopup() {
 
                                     router.visit(action.href);
                                 }}
-                                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-4 py-2.5 text-sm font-black text-white transition hover:bg-blue-700"
+                                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-4 py-2.5 text-sm font-black text-white transition hover:bg-slate-700"
                             >
                                 {message.action.label}
                             </button>

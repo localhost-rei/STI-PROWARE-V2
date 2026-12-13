@@ -189,4 +189,4 @@ export const SLIP_BUTTON =
 
 /** The blue Print button look. */
 export const SLIP_PRINT_BUTTON =
-    'inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0D6EFD] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]';
+    'inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0f172a] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-slate-700 active:scale-[0.98]';

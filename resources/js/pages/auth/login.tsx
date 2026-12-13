@@ -36,10 +36,10 @@ export default function Login({ status, canResetPassword }: Props) {
             <button
                 type="button"
                 onClick={() => setTriedMicrosoft(true)}
-                className="flex w-full items-center justify-center gap-3 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus:ring-4 focus:ring-blue-100 focus:outline-none"
+                className="flex h-11.5 w-full items-center justify-center gap-2.5 rounded-[10px] border border-slate-300 bg-white px-6 text-[15px] font-semibold text-slate-950 transition hover:border-slate-400 hover:bg-slate-50 focus:ring-4 focus:ring-slate-200 focus:outline-none active:scale-[0.99]"
                 data-test="microsoft-sign-in-button"
             >
-                <MicrosoftLogo className="h-5 w-5" />
+                <MicrosoftLogo className="h-4.5 w-4.5" />
                 Sign in with Microsoft 365
             </button>
             <p className="mt-2 text-center text-xs text-slate-500">
@@ -62,7 +62,7 @@ export default function Login({ status, canResetPassword }: Props) {
 
             <div className="my-5 flex items-center gap-3">
                 <span className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-bold tracking-wide text-slate-400 uppercase">
+                <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                     or with your PROWARE email
                 </span>
                 <span className="h-px flex-1 bg-slate-200" />
@@ -115,12 +115,12 @@ export default function Login({ status, canResetPassword }: Props) {
                             }
                         />
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 px-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
                                 <input
                                     type="checkbox"
                                     name="remember"
-                                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    className="h-4 w-4 rounded border-slate-300 accent-slate-900"
                                 />
                                 Remember me
                             </label>
@@ -163,6 +163,6 @@ export default function Login({ status, canResetPassword }: Props) {
 }
 
 Login.layout = {
-    title: 'STI PROWARE',
-    description: 'Merchandise and Inventory Management System',
+    title: 'Sign in',
+    description: 'Welcome to STI PROWARE.',
 };

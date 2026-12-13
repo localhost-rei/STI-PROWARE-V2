@@ -64,5 +64,5 @@ export default function ConfirmPassword() {
 
 ConfirmPassword.layout = {
     title: 'Confirm your password',
-    description: 'For your safety, type your password again to continue.',
+    description: 'For your security, enter your password again to continue.',
 };

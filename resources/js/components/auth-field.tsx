@@ -1,13 +1,36 @@
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { cloneElement, isValidElement, useId } from 'react';
 import type { ReactNode } from 'react';
 
-/** The blue link style on the sign-in pages. */
+/** The navy link style on the sign-in pages. */
 export const authLinkClasses =
-    'font-semibold text-blue-600 transition hover:text-blue-700';
+    'font-semibold text-[#16397f] transition hover:text-[#0b1f4d] hover:underline';
+
+/** "Email address" is shown as "Email"; the others in title case. */
+function labelOf(ariaLabel: string): string {
+    if (ariaLabel === 'Email address') {
+        return 'Email';
+    }
+
+    if (ariaLabel === 'STI school email') {
+        return 'School Email';
+    }
+
+    return ariaLabel
+        .split(' ')
+        .map((word) =>
+            word === 'STI' || word === '/'
+                ? word
+                : word.charAt(0).toUpperCase() + word.slice(1),
+        )
+        .join(' ');
+}
 
 /**
- * A V1 round field on the sign-in pages: its icon, the input, an optional
- * button at the end (e.g. show password), and a hint or its error below.
+ * A box on the sign-in pages in the new look (13 Dec 2026): its name above
+ * (from the input's own label, with a red star when it must be filled in),
+ * the icon, the input, an optional button at the end (e.g. show password),
+ * and a hint or what is wrong below.
  */
 export function AuthField({
     icon,
@@ -15,37 +38,72 @@ export function AuthField({
     error,
     hint,
     trailing,
+    label,
 }: {
     icon: ReactNode;
     input: ReactNode;
     error?: string;
     hint?: string;
     trailing?: ReactNode;
+    /** The name above the box; by default the input's aria-label. */
+    label?: string;
 }) {
+    const id = useId();
+    const props = isValidElement<{
+        'aria-label'?: string;
+        required?: boolean;
+        id?: string;
+    }>(input)
+        ? input.props
+        : {};
+    const name =
+        label ?? (props['aria-label'] ? labelOf(props['aria-label']) : null);
+
     return (
         <div>
+            {name && (
+                <label
+                    htmlFor={props.id ?? id}
+                    className="mb-1.5 block text-sm leading-5 font-medium text-slate-950"
+                >
+                    {props.required && (
+                        <span
+                            aria-hidden="true"
+                            className="mr-0.5 text-red-600"
+                        >
+                            *
+                        </span>
+                    )}
+                    {name}
+                </label>
+            )}
             <div
-                className={`relative flex items-center rounded-full border transition focus-within:ring-4 ${
+                className={`relative flex h-11 items-center rounded-[10px] border bg-white transition focus-within:ring-4 ${
                     error
-                        ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-100'
-                        : 'border-slate-300 focus-within:border-[#0D6EFD] focus-within:ring-blue-100'
-                } [&_input]:w-full [&_input]:rounded-full [&_input]:bg-transparent [&_input]:py-3 [&_input]:pl-12 [&_input]:text-sm [&_input]:font-medium [&_input]:text-slate-900 [&_input]:outline-none [&_input]:placeholder:text-slate-400 [&_input:read-only]:text-slate-500 ${
-                    trailing ? '[&_input]:pr-12' : '[&_input]:pr-5'
+                        ? 'border-red-400 focus-within:border-red-400 focus-within:ring-red-100'
+                        : 'border-slate-300 focus-within:border-[#16397f] focus-within:ring-blue-100 hover:border-slate-400'
+                } [&_input]:h-full [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-transparent [&_input]:pl-10.5 [&_input]:text-[15px] [&_input]:font-medium [&_input]:text-slate-950 [&_input]:outline-none [&_input]:placeholder:font-normal [&_input]:placeholder:text-slate-400 [&_input:read-only]:text-slate-500 ${
+                    trailing ? '[&_input]:pr-11' : '[&_input]:pr-3.5'
                 }`}
             >
-                <span className="pointer-events-none absolute left-4 text-slate-500">
+                <span className="pointer-events-none absolute left-3.5 text-slate-400">
                     {icon}
                 </span>
-                {input}
+                {isValidElement<{ id?: string }>(input) && !props.id
+                    ? cloneElement(input, { id })
+                    : input}
                 {trailing && (
-                    <span className="absolute right-4 flex">{trailing}</span>
+                    <span className="absolute right-3.5 flex">{trailing}</span>
                 )}
             </div>
             {error ? (
-                <p className="mt-1.5 px-4 text-xs text-red-600">{error}</p>
+                <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-4.75 text-red-700">
+                    <CircleAlert size={15} className="mt-0.5 shrink-0" />
+                    {error}
+                </p>
             ) : (
                 hint && (
-                    <p className="mt-1.5 px-4 text-xs text-slate-500">{hint}</p>
+                    <p className="mt-1.5 text-[13px] text-slate-500">{hint}</p>
                 )
             )}
         </div>
@@ -64,7 +122,7 @@ export function ShowPasswordButton({
         <button
             type="button"
             onClick={onToggle}
-            className="text-slate-400 transition hover:text-blue-600"
+            className="text-slate-400 transition hover:text-[#0b1f4d]"
             aria-label={shown ? 'Hide password' : 'Show password'}
         >
             {shown ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -72,7 +130,7 @@ export function ShowPasswordButton({
     );
 }
 
-/** The big blue button that sends a sign-in form. */
+/** The dark button that sends a sign-in form. */
 export function AuthSubmitButton({
     processing,
     label,
@@ -88,7 +146,7 @@ export function AuthSubmitButton({
         <button
             type="submit"
             disabled={processing}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-r from-[#005BFF] via-[#0D6EFD] to-[#0045CC] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/30 transition hover:-translate-y-0.5 hover:from-blue-600 hover:to-blue-800 focus:ring-4 focus:ring-blue-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-11.5 w-full items-center justify-center gap-2 rounded-[10px] bg-[#0f172a] px-6 text-[15px] font-semibold text-white transition outline-none hover:bg-slate-700 focus-visible:ring-4 focus-visible:ring-slate-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             data-test={dataTest}
         >
             {processing && <LoaderCircle size={17} className="animate-spin" />}

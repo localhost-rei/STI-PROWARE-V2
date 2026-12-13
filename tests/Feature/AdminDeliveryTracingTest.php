@@ -544,6 +544,6 @@ test('the school admin sees every delivery, and who recorded it', function () {
         );
 
     // She can record one too (panel revision, 24 Nov 2026).
-    $this->get(route('deliveries.create'))->assertOk();
+    $this->get(route('deliveries.index'))->assertOk();
     expect(PurchaseOrder::sole()->quantity_received_total)->toBe(5);
 });
