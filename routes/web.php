@@ -180,6 +180,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('sales-reports/cancelled', [CancelledReportController::class, 'index'])->name('sales-reports.cancelled');
         Route::get('sales-reports/cancelled/export', [CancelledReportController::class, 'export'])->name('sales-reports.cancelled.export');
         Route::get('maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
+        Route::get('maintenance/user-accounts', [MaintenanceController::class, 'accounts'])->name('maintenance.accounts');
+        Route::get('maintenance/store-notice', [MaintenanceController::class, 'storeNotice'])->name('maintenance.store-notice');
+        Route::put('maintenance/store-notice', [MaintenanceController::class, 'saveStoreNotice'])->name('maintenance.store-notice.save');
+        Route::delete('maintenance/store-notice', [MaintenanceController::class, 'removeStoreNotice'])->name('maintenance.store-notice.remove');
+        Route::get('maintenance/change-history', [MaintenanceController::class, 'history'])->name('maintenance.history');
+        Route::get('maintenance/buyers', [MaintenanceController::class, 'buyers'])->name('maintenance.buyers');
         Route::patch('maintenance/follow-up-days', [MaintenanceController::class, 'updateFollowUpDays'])->name('maintenance.follow-up-days');
         Route::patch('maintenance/promo-group-size', [MaintenanceController::class, 'updatePromoGroupSize'])->name('maintenance.promo-group-size');
         Route::patch('maintenance/reorder-lead-days', [MaintenanceController::class, 'updateReorderLeadDays'])->name('maintenance.reorder-lead-days');

@@ -10,10 +10,15 @@ use App\Services\Auth\ManagedAccounts;
 use App\Services\Auth\SignInLock;
 use App\Services\Deliveries\FollowUp;
 use App\Services\FreeUniforms\PromoRules;
+use App\Services\Maintenance\ChangeLog;
 use App\Services\Shop\BuyerLimit;
+use App\Services\Shop\StoreNotice;
 use App\Services\Stock\LowStockAlerts;
 use App\Services\Stock\ReorderPoints;
 use App\Services\Stock\SlowMoving;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -21,24 +26,31 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The Specialist's Maintenance page, in three tabs (7 Dec 2026):
+ * The Specialist's Maintenance, in the sidebar's sub-menu (13 Dec 2026):
  *
  * - System Settings: values that change how PROWARE works without changing
  *   its code, each with who changed it last: Maximum Quantity per Item,
  *   Delayed Delivery Threshold, Head Office Lead Time, Free Uniform Group
- *   Size, Slow-Moving Threshold and Slow-Moving Review Period.
+ *   Size, Slow-Moving Threshold and Slow-Moving Review Period; under them the
+ *   Purchase Limit Exceptions, the buyers allowed more of one item.
  * - User Accounts: the students and STI staff (ManagedAccounts), to reset a
  *   password or unlock an account.
- * - Purchase Limit Exceptions: the buyers allowed more of one item.
+ * - Store Notice: a short message at the top of the store, between two dates.
+ * - Change History: every change made here, newest first.
  */
 class MaintenanceController extends Controller
 {
-    public function index(FilterAccountsRequest $request): Response
+    /** The most buyers listed while one is searched for in Add Exception. */
+    private const BUYERS_FOUND = 8;
+
+    public function index(Request $request): Response|RedirectResponse
     {
+        // Addresses of the old tabs (e.g. a notice opened later) open their page.
+        if ($request->query('tab') === 'accounts') {
+            return to_route('maintenance.accounts', array_filter($request->only(['show', 'search'])));
+        }
+
         return Inertia::render('maintenance/index', [
-            'tab' => $request->tab(),
-            'accounts' => ManagedAccounts::list($request->user(), $request->show(), $request->search()),
-            'filters' => ['show' => $request->show(), 'search' => $request->search()],
             'slowMovingPieces' => [
                 'value' => SlowMoving::pieces(),
                 'min' => SlowMoving::MIN_PIECES,
@@ -63,13 +75,17 @@ class MaintenanceController extends Controller
                 'default' => BuyerLimit::DEFAULT,
                 ...Setting::lastChange(Setting::MOST_PER_ITEM),
             ],
-            // Buyers locked after 5 wrong passwords: unlocked here once it is surely them asking.
-            'lockedAccounts' => SignInLock::lockedFor($request->user()),
             'buyersAllowedMore' => User::query()
                 ->whereNotNull('most_per_item')
                 ->orderBy('name')
-                ->get(['id', 'name', 'email', 'most_per_item'])
-                ->map(fn (User $buyer): array => ['id' => $buyer->id, 'name' => $buyer->name, 'email' => $buyer->email, 'most_per_item' => (int) $buyer->most_per_item])
+                ->get()
+                ->map(fn (User $buyer): array => [
+                    'id' => $buyer->id,
+                    'name' => $buyer->name,
+                    'email' => $buyer->email,
+                    'id_number' => $buyer->idNumber(),
+                    'most_per_item' => (int) $buyer->most_per_item,
+                ])
                 ->all(),
             'promoGroupSize' => [
                 'value' => PromoRules::groupSize(),
@@ -87,6 +103,116 @@ class MaintenanceController extends Controller
         ]);
     }
 
+    public function accounts(FilterAccountsRequest $request): Response
+    {
+        return Inertia::render('maintenance/user-accounts', [
+            'accounts' => ManagedAccounts::list($request->user(), $request->show(), $request->search()),
+            'filters' => ['show' => $request->show(), 'search' => $request->search()],
+            // Buyers locked after 5 wrong passwords: unlocked here once it is surely them asking.
+            'lockedAccounts' => SignInLock::lockedFor($request->user()),
+        ]);
+    }
+
+    /**
+     * Add Exception: the buyers (students and STI staff) whose name, email
+     * or ID number has what is typed, to pick one from.
+     */
+    public function buyers(Request $request): JsonResponse
+    {
+        $text = trim((string) $request->validate(
+            ['search' => ['required', 'string', 'min:2', 'max:120']],
+            ['search' => 'Type at least 2 letters of the name, email or ID number.'],
+        )['search']);
+
+        $buyers = User::query()
+            ->whereIn('role', [UserRole::Student, UserRole::Employee])
+            ->where(fn (Builder $matching) => $matching
+                ->whereLike('name', "%{$text}%")
+                ->orWhereLike('email', "%{$text}%")
+                ->orWhereLike('student_id', "%{$text}%")
+                ->orWhereLike('employee_id', "%{$text}%"))
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(self::BUYERS_FOUND + 1)
+            ->get();
+
+        return response()->json([
+            'buyers' => $buyers->take(self::BUYERS_FOUND)->map(fn (User $buyer): array => [
+                'id' => $buyer->id,
+                'name' => $buyer->name,
+                'email' => $buyer->email,
+                'id_number' => $buyer->idNumber(),
+                'most_per_item' => $buyer->most_per_item === null ? null : (int) $buyer->most_per_item,
+            ])->values()->all(),
+            'more' => $buyers->count() > self::BUYERS_FOUND,
+        ]);
+    }
+
+    public function storeNotice(): Response
+    {
+        $notice = StoreNotice::current();
+
+        return Inertia::render('maintenance/store-notice', [
+            'notice' => $notice === null ? null : [...$notice, 'status' => StoreNotice::status($notice)],
+            'today' => CarbonImmutable::today()->toDateString(),
+            'maxLength' => StoreNotice::MAX_LENGTH,
+        ]);
+    }
+
+    public function saveStoreNotice(Request $request): RedirectResponse
+    {
+        $today = CarbonImmutable::today()->toDateString();
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:'.StoreNotice::MAX_LENGTH],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'until' => ['required', 'date_format:Y-m-d', 'after_or_equal:from', "after_or_equal:{$today}"],
+        ], [
+            'message.required' => 'Enter the message buyers will see.',
+            'message.max' => 'Shorten the message to '.StoreNotice::MAX_LENGTH.' characters or fewer.',
+            'from.required' => 'Choose the first day to show it.',
+            'from.date_format' => 'Choose the first day to show it.',
+            'until.required' => 'Choose the last day to show it.',
+            'until.date_format' => 'Choose the last day to show it.',
+            'until.after_or_equal' => 'The last day cannot be before the first day, or in the past.',
+        ]);
+
+        $before = StoreNotice::current();
+        $message = preg_replace('/\s+/u', ' ', trim((string) $validated['message']));
+        StoreNotice::put($message, $validated['from'], $validated['until'], $request->user());
+        ChangeLog::record($request->user(), 'Store Notice', StoreNotice::describe($before), (string) StoreNotice::describe(StoreNotice::current()));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'The store notice has been saved.']);
+
+        return back();
+    }
+
+    public function removeStoreNotice(Request $request): RedirectResponse
+    {
+        $before = StoreNotice::current();
+        abort_if($before === null, 404);
+
+        StoreNotice::remove();
+        ChangeLog::record($request->user(), 'Store Notice', StoreNotice::describe($before), 'Removed');
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'The store notice has been removed.']);
+
+        return back();
+    }
+
+    public function history(Request $request): Response
+    {
+        $request->validate(
+            ['search' => ['nullable', 'string', 'max:120']],
+            ['search' => 'Search with 120 characters or fewer.'],
+        );
+        $search = trim((string) $request->input('search', ''));
+
+        return Inertia::render('maintenance/change-history', [
+            'changes' => ChangeLog::list($search === '' ? null : $search),
+            'filters' => ['search' => $search === '' ? null : $search],
+        ]);
+    }
+
     /**
      * The days Head Office takes to deliver an eStore order. Every Reorder
      * Point is worked out again with it; sizes that reach theirs are warned.
@@ -101,7 +227,9 @@ class MaintenanceController extends Controller
             ['lead_days.required' => $message, 'lead_days.integer' => $message, 'lead_days.between' => $message],
         )['lead_days'];
 
+        $before = ReorderPoints::leadDays();
         Setting::put(Setting::REORDER_LEAD_DAYS, $days, $request->user());
+        self::logCount($request, 'Head Office Lead Time', $before, $days, ['day', 'days']);
 
         // The suggestions use the new days; the Reorder Points set on Edit Product stay.
         foreach ($reorderPoints->refreshAll() as $variant) {
@@ -130,7 +258,9 @@ class MaintenanceController extends Controller
             ['follow_up_days.in' => $message, 'follow_up_days.required' => $message, 'follow_up_days.integer' => $message],
         )['follow_up_days'];
 
+        $before = FollowUp::days();
         Setting::put(Setting::DELIVERY_FOLLOW_UP_DAYS, $days, $request->user());
+        self::logCount($request, 'Delayed Delivery Threshold', $before, $days, ['day', 'days']);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -153,7 +283,9 @@ class MaintenanceController extends Controller
             ['group_size.between' => "Choose {$min} to {$max} students.", 'group_size.required' => "Choose {$min} to {$max} students.", 'group_size.integer' => "Choose {$min} to {$max} students."],
         )['group_size'];
 
+        $before = PromoRules::groupSize();
         Setting::put(Setting::PROMO_GROUP_SIZE, $size, $request->user());
+        self::logCount($request, 'Free Uniform Group Size', $before, $size, ['student', 'students']);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -175,7 +307,9 @@ class MaintenanceController extends Controller
             self::mostMessages('most_per_item'),
         )['most_per_item'];
 
+        $before = BuyerLimit::everyone();
         Setting::put(Setting::MOST_PER_ITEM, $most, $request->user());
+        self::logCount($request, 'Maximum Quantity per Item', $before, $most, ['piece', 'pieces']);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -197,7 +331,9 @@ class MaintenanceController extends Controller
             ['slow_moving_pieces' => $message],
         )['slow_moving_pieces'];
 
+        $before = SlowMoving::pieces();
         Setting::put(Setting::SLOW_MOVING_PIECES, $pieces, $request->user());
+        self::logCount($request, 'Slow-Moving Threshold', $before, $pieces, ['piece', 'pieces']);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -219,7 +355,9 @@ class MaintenanceController extends Controller
             ['slow_moving_days' => $message],
         )['slow_moving_days'];
 
+        $before = SlowMoving::days();
         Setting::put(Setting::SLOW_MOVING_DAYS, $days, $request->user());
+        self::logCount($request, 'Slow-Moving Review Period', $before, $days, ['day', 'days']);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -231,7 +369,7 @@ class MaintenanceController extends Controller
 
     /**
      * Let one buyer get more of one item than everyone else (e.g. 500
-     * shirts for an event), found by their email.
+     * shirts for an event), picked from a search and sent by their email.
      */
     public function allowBuyerMore(Request $request): RedirectResponse
     {
@@ -239,7 +377,7 @@ class MaintenanceController extends Controller
             'email' => ['required', 'string', 'email'],
             'most_per_item' => ['required', 'integer', 'between:'.BuyerLimit::MIN.','.BuyerLimit::MAX],
         ], [
-            'email.required' => 'Enter the buyer\'s email.',
+            'email.required' => 'Choose the buyer.',
             'email.email' => 'Enter a valid email, e.g. delacruz.123456@sti.edu.ph.',
             ...self::mostMessages('most_per_item'),
         ]);
@@ -260,7 +398,11 @@ class MaintenanceController extends Controller
             throw ValidationException::withMessages(['most_per_item' => 'Enter a number higher than '.number_format(BuyerLimit::everyone()).', the Maximum Quantity per Item.']);
         }
 
+        $before = $buyer->most_per_item === null
+            ? ChangeLog::counted(BuyerLimit::everyone(), ['piece', 'pieces']).' (everyone\'s limit)'
+            : ChangeLog::counted((int) $buyer->most_per_item, ['piece', 'pieces']);
         $buyer->forceFill(['most_per_item' => $most])->save();
+        ChangeLog::record($request->user(), "Purchase Limit Exception: {$buyer->name}", $before, ChangeLog::counted($most, ['piece', 'pieces']));
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -273,11 +415,13 @@ class MaintenanceController extends Controller
     /**
      * The buyer goes back to the limit for everyone.
      */
-    public function removeBuyerAllowance(User $buyer): RedirectResponse
+    public function removeBuyerAllowance(Request $request, User $buyer): RedirectResponse
     {
         abort_if($buyer->most_per_item === null, 404);
 
+        $before = ChangeLog::counted((int) $buyer->most_per_item, ['piece', 'pieces']);
         $buyer->forceFill(['most_per_item' => null])->save();
+        ChangeLog::record($request->user(), "Purchase Limit Exception: {$buyer->name}", $before, 'Removed: back to '.ChangeLog::counted(BuyerLimit::everyone(), ['piece', 'pieces']));
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -285,6 +429,16 @@ class MaintenanceController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Writes a setting's change in Change History, e.g. "14 days" to "30 days".
+     *
+     * @param  array{0: string, 1: string}  $unit
+     */
+    private static function logCount(Request $request, string $setting, int $before, int $after, array $unit): void
+    {
+        ChangeLog::record($request->user(), $setting, ChangeLog::counted($before, $unit), ChangeLog::counted($after, $unit));
     }
 
     /**

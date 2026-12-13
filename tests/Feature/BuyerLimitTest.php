@@ -117,7 +117,7 @@ test('allowing a buyer more explains what is wrong', function () {
     expect($this->student->refresh()->most_per_item)->toBeNull();
     $this->post(route('maintenance.buyers-allowed-more.store'), ['email' => '', 'most_per_item' => ''])
         ->assertSessionHasErrors([
-            'email' => 'Enter the buyer\'s email.',
+            'email' => 'Choose the buyer.',
             'most_per_item' => 'Enter a whole number from 1 to 10,000.',
         ]);
 

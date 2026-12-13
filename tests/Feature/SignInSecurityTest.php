@@ -63,7 +63,7 @@ test('the Specialist sees locked buyers on Maintenance and unlocks one at once',
     lockOut($this->buyer);
     auth()->logout();
 
-    $this->actingAs($this->specialist)->get(route('maintenance.index'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($this->specialist)->get(route('maintenance.accounts'))->assertInertia(fn (Assert $page) => $page
         ->has('lockedAccounts', 1)
         ->where('lockedAccounts.0.name', 'Juan Dela Cruz')
         ->where('lockedAccounts.0.locks_today', 1));
@@ -204,5 +204,5 @@ test('opening a sign-in notice shows the password page; a lock notice shows wher
     $this->specialist->notify(new AccountLockedForStaff($this->buyer, now()->addMinutes(15), 1));
 
     $this->actingAs($this->buyer)->post(route('notifications.open', $this->buyer->notifications()->sole()->id))->assertRedirect(route('security.edit'));
-    $this->actingAs($this->specialist)->post(route('notifications.open', $this->specialist->notifications()->sole()->id))->assertRedirect(route('maintenance.index', ['tab' => 'accounts', 'show' => 'locked']));
+    $this->actingAs($this->specialist)->post(route('notifications.open', $this->specialist->notifications()->sole()->id))->assertRedirect(route('maintenance.accounts', ['show' => 'locked']));
 });

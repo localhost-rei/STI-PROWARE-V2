@@ -25,6 +25,7 @@ import StudentPreorderController from '@/actions/App/Http/Controllers/StudentPre
 import WishlistController from '@/actions/App/Http/Controllers/WishlistController';
 import { AddToCartProvider } from '@/components/add-to-cart-dialog';
 import NotificationBell from '@/components/notification-bell';
+import StoreNoticeBar from '@/components/store-notice-bar';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -52,7 +53,9 @@ export default function StorefrontLayout({
 }: {
     children: ReactNode;
 }) {
-    const onStorefront = usePage().component === 'storefront/home';
+    const page = usePage();
+    const onStorefront = page.component === 'storefront/home';
+    const storeNotice = page.props.store_notice;
 
     return (
         <SignInPromptProvider>
@@ -66,6 +69,14 @@ export default function StorefrontLayout({
                         )}
                     >
                         <StorefrontTopBar />
+                        {storeNotice && (
+                            <div className="bg-[#0b1f4d]">
+                                <StoreNoticeBar
+                                    message={storeNotice}
+                                    className="mx-auto max-w-7xl px-4 md:px-8"
+                                />
+                            </div>
+                        )}
 
                         <main className="mx-auto max-w-7xl px-4 pt-4 pb-16 md:px-8">
                             {children}

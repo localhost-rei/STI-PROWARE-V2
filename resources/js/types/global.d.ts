@@ -25,6 +25,8 @@ declare module '@inertiajs/core' {
                 preorders_open: boolean;
                 preorders_close_on: string | null;
             } | null;
+            /** The Store Notice from Maintenance while it shows (store pages only). */
+            store_notice: string | null;
             [key: string]: unknown;
         };
     }

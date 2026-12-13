@@ -9,6 +9,7 @@ use App\Models\PurchaseOrderItem;
 use App\Services\Deliveries\FollowUp;
 use App\Services\NotificationRow;
 use App\Services\Shop\CashierRecords;
+use App\Services\Shop\StoreNotice;
 use App\Services\Storefront\StorefrontFeed;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -61,6 +62,10 @@ class HandleInertiaRequests extends Middleware
             // The store menu's live tags, on the buyers' pages (and the store for staff).
             'store_menu' => fn (): ?array => $request->user() === null || $request->user()->isBuyer() || $request->routeIs('home')
                 ? StorefrontFeed::menuTags()
+                : null,
+            // The Store Notice written in Maintenance, on the same pages, between its dates.
+            'store_notice' => fn (): ?string => $request->user() === null || $request->user()->isBuyer() || $request->routeIs('home')
+                ? StoreNotice::showingNow()
                 : null,
         ];
     }

@@ -5,8 +5,10 @@ import {
     LoaderCircle,
     LockOpen,
     Search,
+    SearchX,
     TriangleAlert,
     UserPlus,
+    Users,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -14,15 +16,37 @@ import LockedAccountController from '@/actions/App/Http/Controllers/LockedAccoun
 import UserAccountController from '@/actions/App/Http/Controllers/UserAccountController';
 import ConfirmDialog from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
+import {
+    LINE_BUTTON,
+    NothingHere,
+    SearchBar,
+    SOLID_BUTTON,
+    StatusTag,
+    Tabs,
+} from '@/components/new-look';
+import type { StatusTone } from '@/components/new-look';
 import Pagination from '@/components/pagination';
 import { TableHeading, TableScroll } from '@/components/panel';
+import { Problem } from '@/components/product-form-parts';
+import {
+    BODY_ROW,
+    HEAD_ROW,
+    OnePageCount,
+    ReportTable,
+} from '@/components/report-parts';
 import {
     primaryButtonClassName,
     secondaryButtonClassName,
     StockDialogFooter,
     StockDialogTop,
 } from '@/components/stock-dialog';
-import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { formatDateTime } from '@/lib/format';
 import { cn, isSameSearch } from '@/lib/utils';
 import type { AccountFilters, AccountList, ManagedAccount } from '@/types';
@@ -37,6 +61,16 @@ const rowButtonClassName =
     'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-black whitespace-nowrap transition';
 
 const greenButtonClassName = `${rowButtonClassName} border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`;
+
+/** The status tag of the new look. */
+const statusTones: Record<ManagedAccount['status'], StatusTone> = {
+    active: 'green',
+    locked: 'red',
+    deactivated: 'grey',
+};
+
+/** The small buttons of a row in the new look. */
+const ROW_BUTTON = 'h-8 px-3 text-[13px]';
 
 const statuses: Record<
     ManagedAccount['status'],
@@ -75,6 +109,8 @@ export default function UserAccounts({
     choices,
     searchLabel,
     canDeactivate = false,
+    newLook = false,
+    loading = false,
     onFilter,
 }: {
     accounts: AccountList;
@@ -83,6 +119,10 @@ export default function UserAccounts({
     choices: [string, string][];
     searchLabel: string;
     canDeactivate?: boolean;
+    /** The new look of Maintenance (13 Dec 2026); the School Admin's page keeps the old one for now. */
+    newLook?: boolean;
+    /** Loading: the list fades and the search icon turns (new look). */
+    loading?: boolean;
     onFilter: (filters: AccountFilters) => void;
 }) {
     const [search, setSearch] = useState(filters.search ?? '');
@@ -137,6 +177,149 @@ export default function UserAccounts({
             },
         );
     };
+
+    const dialogs = (
+        <>
+            {resetting && (
+                <ResetPasswordDialog
+                    account={resetting}
+                    newLook={newLook}
+                    onClose={() => setResetting(null)}
+                />
+            )}
+            {confirming && (
+                <ConfirmDialog
+                    open
+                    newLook={newLook}
+                    {...confirmWords(confirming.account.name)[
+                        confirming.action
+                    ]}
+                    {...(newLook && {
+                        tone:
+                            confirming.action === 'deactivate'
+                                ? ('red' as const)
+                                : ('dark' as const),
+                        confirmIcon:
+                            confirming.action === 'unlock'
+                                ? LockOpen
+                                : undefined,
+                    })}
+                    cancelLabel="Cancel"
+                    busy={busy}
+                    onConfirm={() => confirm(confirming)}
+                    onClose={() => setConfirming(null)}
+                />
+            )}
+        </>
+    );
+
+    if (newLook) {
+        return (
+            <>
+                <div className="flex flex-col gap-3 px-4.5 py-3 xl:flex-row xl:items-center xl:justify-between">
+                    <SearchBar
+                        value={search}
+                        onChange={setSearch}
+                        loading={loading}
+                        found={
+                            isSameSearch(search, filters.search)
+                                ? rows.total
+                                : null
+                        }
+                        maxLength={120}
+                        placeholder={searchLabel}
+                        label={searchLabel}
+                    />
+                    <Tabs
+                        label="Show"
+                        testId="show"
+                        value={filters.show}
+                        options={choices.map(([value, label]) => ({
+                            value,
+                            label,
+                            count: accounts.counts[value] ?? 0,
+                        }))}
+                        onChange={(show) => onFilter({ ...filters, show })}
+                    />
+                </div>
+
+                <div
+                    aria-busy={loading}
+                    className={cn(
+                        'overflow-hidden rounded-b-[21px] border-t border-slate-200 transition-opacity',
+                        loading && 'pointer-events-none opacity-50',
+                    )}
+                >
+                    {rows.data.length === 0 ? (
+                        <NothingHere
+                            icon={filters.search ? SearchX : Users}
+                            title={
+                                filters.search
+                                    ? `No account matches "${filters.search}"`
+                                    : filters.show === 'locked'
+                                      ? 'No account is locked'
+                                      : filters.show === 'deactivated'
+                                        ? 'No account is deactivated'
+                                        : 'No accounts yet'
+                            }
+                            detail={
+                                filters.search
+                                    ? 'Check the spelling, or search by name, email or ID number.'
+                                    : filters.show === 'locked'
+                                      ? 'An account locks after 5 wrong passwords in a row.'
+                                      : 'Accounts appear here once they sign in for the first time.'
+                            }
+                        >
+                            {filters.search && (
+                                <button
+                                    type="button"
+                                    data-test="clear-search"
+                                    onClick={() => setSearch('')}
+                                    className={cn(
+                                        LINE_BUTTON,
+                                        'mt-4 h-9 px-3.75 text-sm',
+                                    )}
+                                >
+                                    Clear search
+                                </button>
+                            )}
+                        </NothingHere>
+                    ) : (
+                        <ReportTable minWidth="min-w-200">
+                            <thead>
+                                <tr className={HEAD_ROW}>
+                                    <th>Name</th>
+                                    <th>Role</th>
+                                    <th>Email</th>
+                                    <th>Status</th>
+                                    <th>
+                                        <span className="sr-only">Actions</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.data.map((account) => (
+                                    <NewLookRow
+                                        key={account.id}
+                                        account={account}
+                                        canDeactivate={canDeactivate}
+                                        onReset={() => setResetting(account)}
+                                        onAction={(action) =>
+                                            setConfirming({ account, action })
+                                        }
+                                    />
+                                ))}
+                            </tbody>
+                        </ReportTable>
+                    )}
+                    <OnePageCount rows={rows} itemName="accounts" />
+                    <Pagination pagination={rows} itemName="accounts" />
+                </div>
+
+                {dialogs}
+            </>
+        );
+    }
 
     return (
         <>
@@ -231,25 +414,110 @@ export default function UserAccounts({
             )}
             <Pagination pagination={rows} itemName="accounts" />
 
-            {resetting && (
-                <ResetPasswordDialog
-                    account={resetting}
-                    onClose={() => setResetting(null)}
-                />
-            )}
-            {confirming && (
-                <ConfirmDialog
-                    open
-                    {...confirmWords(confirming.account.name)[
-                        confirming.action
-                    ]}
-                    cancelLabel="Cancel"
-                    busy={busy}
-                    onConfirm={() => confirm(confirming)}
-                    onClose={() => setConfirming(null)}
-                />
-            )}
+            {dialogs}
         </>
+    );
+}
+
+/** One account in the new look: a coloured status tag and dark buttons. */
+function NewLookRow({
+    account,
+    canDeactivate,
+    onReset,
+    onAction,
+}: {
+    account: ManagedAccount;
+    canDeactivate: boolean;
+    onReset: () => void;
+    onAction: (action: Action) => void;
+}) {
+    return (
+        <tr data-test="account-row" className={BODY_ROW}>
+            <td>
+                <span className="block font-semibold">{account.name}</span>
+                {account.id_number && (
+                    <span className="block text-[13px] text-slate-500">
+                        {account.id_number}
+                    </span>
+                )}
+            </td>
+            <td className="whitespace-nowrap">{account.role_label}</td>
+            <td className="break-all text-slate-600">{account.email}</td>
+            <td>
+                <StatusTag tone={statusTones[account.status]}>
+                    {statuses[account.status].label}
+                </StatusTag>
+                {account.locked_until && (
+                    <span className="mt-0.5 block text-[13px] text-slate-500">
+                        until {formatDateTime(account.locked_until)}
+                    </span>
+                )}
+                {account.locks_today >= 3 && (
+                    <span className="mt-0.5 flex items-start gap-1 text-[13px] text-red-700">
+                        <TriangleAlert size={13} className="mt-0.5 shrink-0" />
+                        Locked {account.locks_today} times today: someone may be
+                        guessing the password.
+                    </span>
+                )}
+            </td>
+            <td>
+                <div className="flex justify-end gap-2">
+                    {account.status === 'locked' && (
+                        <button
+                            type="button"
+                            data-test="unlock"
+                            onClick={() => onAction('unlock')}
+                            className={cn(SOLID_BUTTON, ROW_BUTTON)}
+                        >
+                            <LockOpen size={14} />
+                            Unlock
+                        </button>
+                    )}
+                    {account.status !== 'deactivated' && (
+                        <button
+                            type="button"
+                            data-test="reset-password"
+                            onClick={onReset}
+                            className={cn(LINE_BUTTON, ROW_BUTTON)}
+                        >
+                            <KeyRound size={14} />
+                            Reset Password
+                        </button>
+                    )}
+                    {canDeactivate && account.status === 'deactivated' && (
+                        <button
+                            type="button"
+                            onClick={() => onAction('activate')}
+                            className={cn(SOLID_BUTTON, ROW_BUTTON)}
+                        >
+                            Activate
+                        </button>
+                    )}
+                    {canDeactivate && account.status !== 'deactivated' && (
+                        <span
+                            title={
+                                account.is_last_specialist
+                                    ? 'Add another Specialist first.'
+                                    : undefined
+                            }
+                        >
+                            <button
+                                type="button"
+                                onClick={() => onAction('deactivate')}
+                                disabled={account.is_last_specialist}
+                                className={cn(
+                                    LINE_BUTTON,
+                                    ROW_BUTTON,
+                                    'text-red-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:pointer-events-none disabled:opacity-40',
+                                )}
+                            >
+                                Deactivate
+                            </button>
+                        </span>
+                    )}
+                </div>
+            </td>
+        </tr>
     );
 }
 
@@ -389,9 +657,11 @@ function confirmWords(name: string): Record<
 /** Reset Password: check who is asking, then the temporary password once. */
 function ResetPasswordDialog({
     account,
+    newLook = false,
     onClose,
 }: {
     account: ManagedAccount;
+    newLook?: boolean;
     onClose: () => void;
 }) {
     const http = useHttp<Record<string, never>, PasswordAnswer>({});
@@ -403,6 +673,7 @@ function ResetPasswordDialog({
             <TemporaryPasswordDialog
                 label="Password Reset"
                 answer={answer}
+                newLook={newLook}
                 onClose={onClose}
             />
         );
@@ -438,6 +709,69 @@ function ResetPasswordDialog({
             .catch(() => setProblem((shown) => shown ?? FAILED));
     };
 
+    const verify = account.is_buyer
+        ? `Verify the ${isStudent ? "student's" : "staff member's"} school ID before you continue.`
+        : `Verify that the request came from ${account.name} before you continue.`;
+
+    if (newLook) {
+        return (
+            <ConfirmDialog
+                open
+                newLook
+                title={`Reset ${account.name}'s password?`}
+                description={
+                    <>
+                        PROWARE will create a temporary password, shown only
+                        once. {owner} must set a new password at the next
+                        sign-in on the website.
+                        {problem && (
+                            <span className="mt-2 block">
+                                <Problem message={problem} />
+                            </span>
+                        )}
+                    </>
+                }
+                cancelLabel="Cancel"
+                confirmLabel="Reset Password"
+                confirmIcon={KeyRound}
+                tone="dark"
+                busy={http.processing}
+                onConfirm={reset}
+                onClose={onClose}
+            >
+                <dl className="mt-3 overflow-hidden rounded-[14px] border border-slate-200 text-sm">
+                    {(
+                        [
+                            ['Name', account.name],
+                            [
+                                'Role',
+                                `${account.role_label}${account.id_number ? ` · ${account.id_number}` : ''}`,
+                            ],
+                            ['Email', account.email],
+                        ] as const
+                    ).map(([label, value], index) => (
+                        <div
+                            key={label}
+                            className={cn(
+                                'flex justify-between gap-4 px-3.75 py-2.25',
+                                index > 0 && 'border-t border-slate-200',
+                            )}
+                        >
+                            <dt className="text-slate-500">{label}</dt>
+                            <dd className="text-right font-semibold break-all">
+                                {value}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <p className="mt-3 flex items-start gap-2 rounded-[12px] border border-amber-200 bg-amber-50 px-3.25 py-2.5 text-sm text-amber-800">
+                    <TriangleAlert size={16} className="mt-0.5 shrink-0" />
+                    {verify}
+                </p>
+            </ConfirmDialog>
+        );
+    }
+
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent className={dialogClassName}>
@@ -455,11 +789,7 @@ function ResetPasswordDialog({
                     }
                 />
                 <div className="space-y-2 px-6 py-5 text-sm leading-6 text-slate-600">
-                    <p className="font-bold text-slate-900">
-                        {account.is_buyer
-                            ? `Verify the ${isStudent ? "student's" : "staff member's"} school ID before you continue.`
-                            : `Verify that the request came from ${account.name} before you continue.`}
-                    </p>
+                    <p className="font-bold text-slate-900">{verify}</p>
                     <p>
                         PROWARE will create a temporary password, shown only
                         once. {owner} must set a new password at the next
@@ -636,10 +966,12 @@ export function AddAccountDialog({ onClose }: { onClose: () => void }) {
 function TemporaryPasswordDialog({
     label,
     answer,
+    newLook = false,
     onClose,
 }: {
     label: string;
     answer: PasswordAnswer;
+    newLook?: boolean;
     onClose: () => void;
 }) {
     const [copied, setCopied] = useState(false);
@@ -650,6 +982,67 @@ function TemporaryPasswordDialog({
         onClose();
         router.reload({ only: ['accounts'] });
     };
+
+    if (newLook) {
+        return (
+            <Dialog open onOpenChange={(open) => !open && done()}>
+                <DialogContent
+                    className="gap-0 overflow-hidden rounded-[22px] border-slate-200 p-0 sm:max-w-[460px] [&>button:last-child]:hidden"
+                    onInteractOutside={(event) => event.preventDefault()}
+                    onEscapeKeyDown={(event) => event.preventDefault()}
+                >
+                    <div className="px-6 pt-4.5 pb-4">
+                        <DialogTitle className="text-lg leading-6.5 font-semibold">
+                            Temporary Password
+                        </DialogTitle>
+                        <DialogDescription className="text-sm text-slate-500">
+                            {answer.name} · {answer.email}
+                        </DialogDescription>
+                        <div className="mt-3.5 flex items-center justify-between gap-3 rounded-[14px] bg-slate-100 px-4 py-3.5">
+                            <span
+                                data-test="temporary-password"
+                                className="font-mono text-xl font-bold tracking-wide select-all"
+                            >
+                                {answer.temporary_password}
+                            </span>
+                            {clipboard && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        void clipboard
+                                            .writeText(
+                                                answer.temporary_password,
+                                            )
+                                            .then(() => setCopied(true))
+                                            .catch(() => undefined)
+                                    }
+                                    className={cn(LINE_BUTTON, ROW_BUTTON)}
+                                >
+                                    <Copy size={14} />
+                                    {copied ? 'Copied' : 'Copy'}
+                                </button>
+                            )}
+                        </div>
+                        <p className="mt-3 text-sm leading-5.5 text-slate-500">
+                            Give this password to {answer.name} now. It cannot
+                            be shown again. A new password must be set at the
+                            next sign-in on the website.
+                        </p>
+                    </div>
+                    <div className="flex justify-end border-t border-slate-200 px-6 py-3.5">
+                        <button
+                            type="button"
+                            data-test="done"
+                            onClick={done}
+                            className={cn(SOLID_BUTTON, 'h-9.5 px-4 text-sm')}
+                        >
+                            Done
+                        </button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        );
+    }
 
     return (
         <Dialog open onOpenChange={(open) => !open && done()}>
