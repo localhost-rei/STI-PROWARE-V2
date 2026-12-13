@@ -1,16 +1,15 @@
 import { Head, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import UserAccountController from '@/actions/App/Http/Controllers/UserAccountController';
-import PageHeader from '@/components/page-header';
-import Panel from '@/components/panel';
-import { primaryButtonClassName } from '@/components/stock-dialog';
+import { BOX, PageTop, SOLID_BUTTON } from '@/components/new-look';
 import UserAccounts, { AddAccountDialog } from '@/components/user-accounts';
+import { cn } from '@/lib/utils';
 import type { AccountFilters, AccountList } from '@/types';
 
 /**
- * The School Admin's User Accounts page (7 Dec 2026): the PROWARE Specialist
- * and Cashier accounts.
+ * The School Admin's User Accounts page (the new look, 13 Dec 2026, from
+ * the approved pictures): the PROWARE Specialist and Cashier accounts.
  */
 export default function UserAccountsIndex({
     accounts,
@@ -20,29 +19,33 @@ export default function UserAccountsIndex({
     filters: AccountFilters;
 }) {
     const [adding, setAdding] = useState(false);
+    const [loading, setLoading] = useState(false);
 
     return (
         <>
             <Head title="User Accounts" />
 
-            <div className="space-y-5">
-                <PageHeader
-                    title="User Accounts"
-                    description="Manage the PROWARE Specialist and Cashier accounts."
-                    actions={
+            <div className="space-y-4">
+                <div>
+                    <PageTop title="User Accounts">
                         <button
                             type="button"
+                            data-test="add-account"
                             onClick={() => setAdding(true)}
-                            className={primaryButtonClassName}
+                            className={cn(SOLID_BUTTON, 'h-9 px-3.75 text-sm')}
                         >
-                            <Plus size={17} />
+                            <UserPlus size={16} />
                             Add Account
                         </button>
-                    }
-                />
+                    </PageTop>
+                    <p className="mt-0.5 text-sm text-slate-500">
+                        The PROWARE Specialist and Cashier accounts.
+                    </p>
+                </div>
 
-                <Panel>
+                <section className={BOX}>
                     <UserAccounts
+                        loading={loading}
                         accounts={accounts}
                         filters={filters}
                         choices={[
@@ -65,14 +68,18 @@ export default function UserAccountsIndex({
                                     preserveState: true,
                                     preserveScroll: true,
                                     replace: true,
+                                    onStart: () => setLoading(true),
+                                    onFinish: () => setLoading(false),
                                 },
                             )
                         }
                     />
-                </Panel>
+                </section>
             </div>
 
             {adding && <AddAccountDialog onClose={() => setAdding(false)} />}
         </>
     );
 }
+
+UserAccountsIndex.layout = { newLook: true };

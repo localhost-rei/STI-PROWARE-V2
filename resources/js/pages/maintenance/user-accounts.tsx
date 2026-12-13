@@ -32,7 +32,6 @@ export default function MaintenanceUserAccounts({
 
                 <section className={BOX}>
                     <UserAccounts
-                        newLook
                         loading={loading}
                         accounts={accounts}
                         filters={filters}
