@@ -1,15 +1,21 @@
 import { router } from '@inertiajs/react';
-import { Download, Eye, LoaderCircle } from 'lucide-react';
+import { Layers, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { TableHeading, TableScroll } from '@/components/panel';
+import { NothingHere, Tabs } from '@/components/new-look';
 import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    BODY_ROW,
+    CLICKABLE_ROW,
+    Dash,
+    HEAD_ROW,
+    money,
+    profitClass,
+    ReportTable,
+    ReportWindow,
+    ViewButton,
+    WINDOW_HEAD,
+    WINDOW_ROW,
+    WindowTable,
+} from '@/components/report-parts';
 import { formatDateTime, formatPeso } from '@/lib/format';
 import { formatUnits } from '@/lib/units';
 import { cn } from '@/lib/utils';
@@ -29,148 +35,156 @@ const groupTitle: Record<OptionGroup, string> = {
 };
 
 /**
- * Sales Reports, By Size / By Color / By Grade (panel revision D1): one row
- * per size, color or grade level, like the Sales table: the products sold in
- * it, pieces, sales, cost and gross profit, and its share of the pieces.
- * View Details lists every sale in it. Export to Excel downloads the table.
+ * Sales Reports, By Size / By Color / By Grade (panel revision D1; the new
+ * look 13 Dec 2026): one row per size, color or grade level, like the Sales
+ * table: the products sold in it, pieces, sales, cost and gross profit, and
+ * its share of the pieces. View lists every sale in it.
  */
 export function OptionTable({
     data,
     details,
-    exportUrl,
 }: {
     data: SalesByOption;
-    /** The row opened with View Details; undefined while it loads. */
+    /** The row opened with View; undefined while it loads. */
     details: OptionSales | null | undefined;
-    exportUrl: string;
 }) {
     const [viewing, setViewing] = useState<string | null>(null);
+    const [failed, setFailed] = useState(false);
     const title = groupTitle[data.group];
 
     const view = (label: string) => {
+        const fail = () => {
+            setFailed(true);
+
+            return false;
+        };
+
         setViewing(label);
-        router.reload({ data: { option: label }, only: ['option_details'] });
+        setFailed(false);
+        router.reload({
+            data: { option: label },
+            only: ['option_details'],
+            onHttpException: fail,
+            onNetworkError: fail,
+        });
     };
+
+    const shown = details && details.label === viewing ? details : undefined;
 
     return (
         <>
             <OptionSalesDialog
                 title={title}
                 label={viewing}
-                details={
-                    details && details.label === viewing ? details : undefined
-                }
+                details={shown}
+                failed={failed && !shown}
+                onRetry={() => viewing !== null && view(viewing)}
                 onClose={() => setViewing(null)}
             />
-            <div className="border-b border-slate-100 px-6 py-4">
-                <Toolbar exportUrl={exportUrl}>
-                    <p className="text-xs text-slate-500">
-                        {data.group === 'grade'
-                            ? "Grade 11 and 12 come from a product's Program option; College and Senior High from its category. "
-                            : ''}
-                        Adds up to the Sales tab&apos;s total.
-                    </p>
-                </Toolbar>
-            </div>
             {data.pieces === 0 ? (
-                <p className="px-6 py-14 text-center text-sm text-slate-500">
-                    Nothing was released to buyers in this period.
-                </p>
+                <NothingHere
+                    icon={ShoppingBag}
+                    title="Nothing sold in this period"
+                    detail="Choose another period, or All Time."
+                />
             ) : (
-                <TableScroll stickyActions className="max-h-none [&_th]:px-3">
-                    <table className="w-full min-w-180">
-                        <thead className="bg-slate-50">
-                            <tr>
-                                <TableHeading>{title}</TableHeading>
-                                <TableHeading>Products</TableHeading>
-                                <TableHeading align="right">
-                                    Qty Sold
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Total Sales
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Total Cost
-                                </TableHeading>
-                                <TableHeading align="right">
-                                    Gross Profit
-                                </TableHeading>
-                                <TableHeading align="right">Share</TableHeading>
-                                <TableHeading align="right">
-                                    Actions
-                                </TableHeading>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.rows.map((row) => (
-                                <tr
-                                    key={row.label}
-                                    onClick={() => view(row.label)}
-                                    className="cursor-pointer border-t border-slate-100 text-sm transition hover:bg-slate-50"
+                <ReportTable>
+                    <thead>
+                        <tr className={HEAD_ROW}>
+                            <th>{title}</th>
+                            <th>Products</th>
+                            <th className="text-right">Qty Sold</th>
+                            <th className="text-right">Total Sales</th>
+                            <th className="text-right">Total Cost</th>
+                            <th className="text-right">Gross Profit</th>
+                            <th className="text-right">Share</th>
+                            <th>
+                                <span className="sr-only">View</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {data.rows.map((row) => (
+                            <tr
+                                key={row.label}
+                                data-test="option-row"
+                                onClick={() => view(row.label)}
+                                className={CLICKABLE_ROW}
+                            >
+                                <td className="font-semibold whitespace-nowrap">
+                                    {row.label}
+                                </td>
+                                <td className="max-w-90">
+                                    <span className="block font-semibold">
+                                        {row.products}{' '}
+                                        {row.products === 1
+                                            ? 'product'
+                                            : 'products'}
+                                    </span>
+                                    <span className="block text-[13px] text-slate-500">
+                                        {row.top}
+                                    </span>
+                                </td>
+                                <td className="text-right whitespace-nowrap">
+                                    {formatUnits(row.pieces, 'Piece')}
+                                </td>
+                                <td className="text-right font-semibold whitespace-nowrap">
+                                    {formatPeso(row.price_total_centavos)}
+                                </td>
+                                <td className="text-right whitespace-nowrap">
+                                    {money(row.cost_total_centavos)}
+                                </td>
+                                <td
+                                    className={cn(
+                                        'text-right font-semibold whitespace-nowrap',
+                                        profitClass(row.profit_centavos),
+                                    )}
                                 >
-                                    <td className="px-3 py-4 font-black whitespace-nowrap text-slate-900">
-                                        {row.label}
-                                    </td>
-                                    <td className="max-w-80 px-5 py-4">
-                                        <p className="font-bold text-slate-900">
-                                            {row.products}{' '}
-                                            {row.products === 1
-                                                ? 'product'
-                                                : 'products'}
-                                        </p>
-                                        <p className="mt-0.5 text-xs text-slate-500">
-                                            {row.top}
-                                        </p>
-                                    </td>
-                                    <td className="px-3 py-4 text-right text-base font-black whitespace-nowrap text-slate-900">
-                                        {formatUnits(row.pieces, 'Piece')}
-                                    </td>
-                                    <td className="px-3 py-4 text-right font-black whitespace-nowrap text-slate-900">
-                                        {formatPeso(row.price_total_centavos)}
-                                    </td>
-                                    <td className="px-3 py-4 text-right whitespace-nowrap text-slate-700">
-                                        {money(row.cost_total_centavos)}
-                                    </td>
-                                    <Profit value={row.profit_centavos} />
-                                    <td className="px-3 py-4 text-right whitespace-nowrap text-slate-700">
-                                        {row.share}%
-                                    </td>
-                                    <td className="px-3 py-4 text-right">
-                                        <button
-                                            type="button"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                view(row.label);
-                                            }}
-                                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                                        >
-                                            <Eye size={15} />
-                                            View Details
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-sm font-black text-slate-900">
-                            <tr>
-                                <td className="px-3 py-4">Total</td>
-                                <td />
-                                <td className="px-3 py-4 text-right whitespace-nowrap">
-                                    {formatUnits(data.pieces, 'Piece')}
+                                    {money(row.profit_centavos)}
                                 </td>
-                                <td className="px-3 py-4 text-right whitespace-nowrap">
-                                    {formatPeso(data.price_total_centavos)}
+                                <td className="text-right whitespace-nowrap">
+                                    {row.share}%
                                 </td>
-                                <td className="px-3 py-4 text-right whitespace-nowrap">
-                                    {money(data.cost_total_centavos)}
+                                <td className="text-right">
+                                    <ViewButton
+                                        label={`${title} ${row.label}`}
+                                        onClick={() => view(row.label)}
+                                    />
                                 </td>
-                                <Profit value={data.profit_centavos} />
-                                <td className="px-3 py-4 text-right">100%</td>
-                                <td />
                             </tr>
-                        </tfoot>
-                    </table>
-                </TableScroll>
+                        ))}
+                    </tbody>
+                    <tfoot>
+                        <tr
+                            className={cn(
+                                BODY_ROW,
+                                'bg-slate-50 font-semibold',
+                            )}
+                        >
+                            <td>Total</td>
+                            <td />
+                            <td className="text-right whitespace-nowrap">
+                                {formatUnits(data.pieces, 'Piece')}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                {formatPeso(data.price_total_centavos)}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                {money(data.cost_total_centavos)}
+                            </td>
+                            <td
+                                className={cn(
+                                    'text-right whitespace-nowrap',
+                                    profitClass(data.profit_centavos),
+                                )}
+                            >
+                                {money(data.profit_centavos)}
+                            </td>
+                            <td className="text-right">100%</td>
+                            <td />
+                        </tr>
+                    </tfoot>
+                </ReportTable>
             )}
         </>
     );
@@ -181,11 +195,15 @@ function OptionSalesDialog({
     title,
     label,
     details,
+    failed,
+    onRetry,
     onClose,
 }: {
     title: string;
     label: string | null;
     details: OptionSales | undefined;
+    failed: boolean;
+    onRetry: () => void;
     onClose: () => void;
 }) {
     const pieces = details?.sales.reduce((sum, sale) => sum + sale.pieces, 0);
@@ -195,215 +213,110 @@ function OptionSalesDialog({
     );
 
     return (
-        <Dialog
+        <ReportWindow
             open={label !== null}
-            onOpenChange={(isOpen) => !isOpen && onClose()}
+            onClose={onClose}
+            icon={Layers}
+            title={`${title}: ${label ?? ''}`}
+            description={`Every sale in this ${title.toLowerCase()} in the period, the oldest first.`}
+            size="sm:max-w-6xl"
+            state={failed ? 'failed' : details ? 'ready' : 'loading'}
+            onRetry={onRetry}
+            facts={
+                details
+                    ? [
+                          [
+                              'Sales',
+                              details.sales.length.toLocaleString('en-PH'),
+                          ],
+                          ['Qty Sold', formatUnits(pieces ?? 0, 'Piece')],
+                          ['Total Sales', formatPeso(total ?? 0)],
+                      ]
+                    : undefined
+            }
         >
-            <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-6xl">
-                <div className="border-b border-slate-100 px-6 py-5">
-                    <DialogTitle className="text-lg font-black text-slate-900">
-                        {title}: {label}
-                    </DialogTitle>
-                    <DialogDescription className="text-sm text-slate-500">
-                        {details
-                            ? `${details.sales.length} ${details.sales.length === 1 ? 'sale' : 'sales'} · ${formatUnits(pieces ?? 0, 'Piece')} sold · ${formatPeso(total ?? 0)}`
-                            : 'Loading'}
-                    </DialogDescription>
-                </div>
-                <div className="overflow-y-auto px-6 py-5">
-                    {!details ? (
-                        <div className="flex flex-col items-center gap-3 py-12 text-sm font-bold text-slate-500">
-                            <LoaderCircle
-                                size={28}
-                                className="animate-spin text-blue-600"
-                            />
-                            Loading…
-                        </div>
-                    ) : details.sales.length === 0 ? (
-                        <p className="py-12 text-center text-sm text-slate-500">
-                            Nothing was sold in this {title.toLowerCase()} in
-                            this period.
-                        </p>
-                    ) : (
-                        <TableScroll className="max-h-none">
-                            <table className="w-full min-w-220">
-                                <thead className="bg-slate-50">
-                                    <tr>
-                                        <TableHeading>Date Sold</TableHeading>
-                                        <TableHeading>Order #</TableHeading>
-                                        <TableHeading>Buyer</TableHeading>
-                                        <TableHeading>Item</TableHeading>
-                                        <TableHeading align="right">
-                                            Qty
-                                        </TableHeading>
-                                        <TableHeading align="right">
-                                            Price Each
-                                        </TableHeading>
-                                        <TableHeading align="right">
-                                            Total
-                                        </TableHeading>
-                                        <TableHeading align="right">
-                                            Cost
-                                        </TableHeading>
-                                        <TableHeading align="right">
-                                            Profit
-                                        </TableHeading>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {details.sales.map((sale, index) => (
-                                        <tr
-                                            key={`${sale.order_number}-${index}`}
-                                            className="border-t border-slate-100 text-sm"
-                                        >
-                                            <td className="px-5 py-3 whitespace-nowrap text-slate-700">
-                                                {formatDateTime(sale.sold_at)}
-                                            </td>
-                                            <td className="px-5 py-3 font-bold whitespace-nowrap text-slate-900">
-                                                {sale.order_number ?? '—'}
-                                            </td>
-                                            <td className="px-5 py-3 text-slate-700">
-                                                {sale.buyer}
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                <p className="font-bold text-slate-900">
-                                                    {sale.product_name}
-                                                </p>
-                                                {sale.variant_label && (
-                                                    <p className="text-xs text-slate-500">
-                                                        {sale.variant_label}
-                                                    </p>
-                                                )}
-                                            </td>
-                                            <td className="px-5 py-3 text-right font-bold whitespace-nowrap text-slate-900">
-                                                {formatUnits(
-                                                    sale.quantity,
-                                                    sale.unit_name,
-                                                )}
-                                            </td>
-                                            <td className="px-5 py-3 text-right whitespace-nowrap text-slate-700">
-                                                {formatPeso(
-                                                    sale.price_each_centavos,
-                                                )}
-                                            </td>
-                                            <td className="px-5 py-3 text-right font-bold whitespace-nowrap text-slate-900">
-                                                {formatPeso(
-                                                    sale.price_total_centavos,
-                                                )}
-                                            </td>
-                                            <td className="px-5 py-3 text-right whitespace-nowrap text-slate-700">
-                                                {money(
-                                                    sale.cost_total_centavos,
-                                                )}
-                                            </td>
-                                            <Profit
-                                                value={sale.profit_centavos}
-                                                compact
-                                            />
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </TableScroll>
-                    )}
-                </div>
-                <footer className="flex justify-end border-t border-slate-200 bg-slate-50/60 px-6 py-3">
-                    <DialogClose className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50">
-                        Close
-                    </DialogClose>
-                </footer>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-/** "₱1,200.00", or a dash while none of its sales has a Cost. */
-function money(centavos: number | null): string {
-    return centavos === null ? '—' : formatPeso(centavos);
-}
-
-function Profit({
-    value,
-    compact = false,
-}: {
-    value: number | null;
-    compact?: boolean;
-}) {
-    return (
-        <td
-            className={cn(
-                'px-3 text-right font-black whitespace-nowrap',
-                compact ? 'py-3' : 'py-4',
-                value === null
-                    ? 'text-slate-400'
-                    : value < 0
-                      ? 'text-red-600'
-                      : 'text-emerald-700',
+            {details && details.sales.length === 0 ? (
+                <p className="px-6 py-12 text-center text-sm text-slate-500">
+                    Nothing was sold in this {title.toLowerCase()} in this
+                    period.
+                </p>
+            ) : (
+                details && (
+                    <WindowTable minWidth="min-w-220">
+                        <thead>
+                            <tr className={WINDOW_HEAD}>
+                                <th>Date Sold</th>
+                                <th>Order #</th>
+                                <th>Buyer</th>
+                                <th>Item</th>
+                                <th className="text-right">Qty</th>
+                                <th className="text-right">Price Each</th>
+                                <th className="text-right">Total</th>
+                                <th className="text-right">Cost</th>
+                                <th className="text-right">Profit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {details.sales.map((sale, index) => (
+                                <tr
+                                    key={`${sale.order_number}-${index}`}
+                                    className={WINDOW_ROW}
+                                >
+                                    <td className="whitespace-nowrap">
+                                        {formatDateTime(sale.sold_at)}
+                                    </td>
+                                    <td className="font-semibold whitespace-nowrap">
+                                        {sale.order_number ?? <Dash />}
+                                    </td>
+                                    <td>{sale.buyer}</td>
+                                    <td>
+                                        <span className="block font-semibold">
+                                            {sale.product_name}
+                                        </span>
+                                        {sale.variant_label && (
+                                            <span className="block text-[13px] text-slate-500">
+                                                {sale.variant_label}
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td className="text-right whitespace-nowrap">
+                                        {formatUnits(
+                                            sale.quantity,
+                                            sale.unit_name,
+                                        )}
+                                    </td>
+                                    <td className="text-right whitespace-nowrap">
+                                        {formatPeso(sale.price_each_centavos)}
+                                    </td>
+                                    <td className="text-right font-semibold whitespace-nowrap">
+                                        {formatPeso(sale.price_total_centavos)}
+                                    </td>
+                                    <td className="text-right whitespace-nowrap">
+                                        {money(sale.cost_total_centavos)}
+                                    </td>
+                                    <td
+                                        className={cn(
+                                            'text-right font-semibold whitespace-nowrap',
+                                            profitClass(sale.profit_centavos),
+                                        )}
+                                    >
+                                        {money(sale.profit_centavos)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </WindowTable>
+                )
             )}
-        >
-            {money(value)}
-        </td>
-    );
-}
-/** The filter on the left, Export to Excel on the right. */
-function Toolbar({
-    exportUrl,
-    children,
-}: {
-    exportUrl: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {children}
-            <a
-                href={exportUrl}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-            >
-                <Download size={16} />
-                Export to Excel
-            </a>
-        </div>
-    );
-}
-
-function ChartCard({
-    title,
-    note,
-    legend,
-    children,
-}: {
-    title: string;
-    note: string;
-    legend: [string, string][];
-    children: ReactNode;
-}) {
-    return (
-        <section className="rounded-2xl border border-slate-200 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h3 className="font-black text-slate-900">{title}</h3>
-                    <p className="text-xs text-slate-500">{note}</p>
-                </div>
-                <div className="flex gap-3 text-xs font-bold text-slate-600">
-                    {legend.map(([color, label]) => (
-                        <span key={label} className="flex items-center gap-1.5">
-                            <span className={`size-2.5 rounded-sm ${color}`} />
-                            {label}
-                        </span>
-                    ))}
-                </div>
-            </div>
-            <div className="mt-3">{children}</div>
-        </section>
+        </ReportWindow>
     );
 }
 
 const chart = {
-    width: 640,
-    height: 240,
-    left: 48,
-    right: 12,
+    width: 1100,
+    height: 250,
+    left: 86,
+    right: 14,
     top: 12,
     bottom: 30,
 };
@@ -422,7 +335,7 @@ export function scale(
     return [0, step, step * 2, step * 3];
 }
 
-/** The grid lines, the numbers on the left and some days or weeks below. */
+/** The grid lines, the amounts on the left and some days or weeks below. */
 function Axes({
     ticks,
     rows,
@@ -433,7 +346,7 @@ function Axes({
     xOf: (index: number) => number;
 }) {
     const top = ticks[ticks.length - 1];
-    const every = Math.max(1, Math.ceil(rows.length / 7));
+    const every = Math.max(1, Math.ceil(rows.length / 12));
 
     return (
         <>
@@ -448,15 +361,15 @@ function Axes({
                             y1={y}
                             y2={y}
                             className="stroke-slate-200"
-                            strokeDasharray={tick === 0 ? undefined : '3 3'}
+                            strokeDasharray={tick === 0 ? undefined : '4 4'}
                         />
                         <text
-                            x={chart.left - 8}
+                            x={chart.left - 10}
                             y={y + 4}
                             textAnchor="end"
-                            className="fill-slate-500 text-[12px]"
+                            className="fill-slate-500 text-[12.5px]"
                         >
-                            {tick.toLocaleString('en-PH')}
+                            ₱{tick.toLocaleString('en-PH')}
                         </text>
                     </g>
                 );
@@ -471,11 +384,11 @@ function Axes({
                         x={xOf(index)}
                         y={chart.height - 8}
                         textAnchor={
-                            xOf(index) > chart.width - chart.right - 24
+                            xOf(index) > chart.width - chart.right - 30
                                 ? 'end'
                                 : 'middle'
                         }
-                        className="fill-slate-500 text-[12px]"
+                        className="fill-slate-500 text-[12.5px]"
                     >
                         {row.label.replace('Week of ', '')}
                     </text>
@@ -485,223 +398,183 @@ function Axes({
     );
 }
 
-function Count({
-    value,
-    tone = 'text-slate-700',
-    signed = false,
-}: {
-    value: number;
-    tone?: string;
-    signed?: boolean;
-}) {
-    return (
-        <td
-            className={`px-4 py-2 text-right ${value === 0 ? 'text-slate-300' : tone}`}
-        >
-            {value === 0
-                ? '—'
-                : `${signed && value > 0 ? '+' : ''}${value.toLocaleString('en-PH')}`}
-        </td>
-    );
-}
-
 const trendBy: { value: SalesTrendBy; label: string }[] = [
     { value: 'day', label: 'Day' },
     { value: 'week', label: 'Week' },
     { value: 'month', label: 'Month' },
 ];
 
-/**
- * Sales Report, Sales Trend (27 Nov 2026): per day, week or month of the
- * period, a graph of the sales (bars) and the gross profit (line), then the
- * table with the orders, pieces, sales, cost and profit, and the TOTAL.
- * One product or all; Export to Excel downloads the table.
- */
-export function SalesTrendView({
+/** The product and Day / Week / Month of the Sales Trend, beside the period. */
+export function SalesTrendControls({
     trend,
     products,
     product,
     onProduct,
     onBy,
-    exportUrl,
 }: {
     trend: SalesTrend;
     products: { id: number; name: string }[];
     product: number | null;
     onProduct: (product: number | null) => void;
     onBy: (by: SalesTrendBy) => void;
-    exportUrl: string;
 }) {
+    return (
+        <div className="flex flex-wrap items-center gap-2.5">
+            <select
+                value={product ?? ''}
+                aria-label="Product"
+                data-test="trend-product"
+                onChange={(event) =>
+                    onProduct(
+                        event.target.value === ''
+                            ? null
+                            : Number(event.target.value),
+                    )
+                }
+                className="h-9 w-60 cursor-pointer rounded-[9px] border border-slate-200 bg-white px-3 text-sm font-medium text-slate-950 transition outline-none hover:border-slate-300 focus:border-[#16397f] focus:ring-4 focus:ring-blue-100"
+            >
+                <option value="">All products</option>
+                {products.map((option) => (
+                    <option key={option.id} value={option.id}>
+                        {option.name}
+                    </option>
+                ))}
+            </select>
+            <Tabs
+                label="Show by"
+                options={trendBy}
+                value={trend.by}
+                testId="trend-by"
+                onChange={onBy}
+            />
+        </div>
+    );
+}
+
+/**
+ * Sales Report, Sales Trend (27 Nov 2026; the new look 13 Dec 2026): per
+ * day, week or month of the period, a graph of the sales (bars) and the
+ * gross profit (line), then the table with the orders, pieces, sales, cost
+ * and profit, and the Total.
+ */
+export function SalesTrendView({ trend }: { trend: SalesTrend }) {
     const unit = { day: 'Day', week: 'Week', month: 'Month' }[trend.by];
     // The table lists only the days (weeks, months) with sales; the graph shows them all.
     const soldRows = trend.rows.filter((row) => row.orders > 0);
-    const unitWords = { day: 'days', week: 'weeks', month: 'months' }[trend.by];
+    const unitWords = { day: 'Days', week: 'Weeks', month: 'Months' }[trend.by];
 
     return (
-        <div className="space-y-5 p-6">
-            <Toolbar exportUrl={exportUrl}>
-                <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-                        Product
-                        <select
-                            value={product ?? ''}
-                            onChange={(event) =>
-                                onProduct(
-                                    event.target.value === ''
-                                        ? null
-                                        : Number(event.target.value),
-                                )
-                            }
-                            className="h-11 w-64 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-900 shadow-sm"
-                        >
-                            <option value="">All products</option>
-                            {products.map((option) => (
-                                <option key={option.id} value={option.id}>
-                                    {option.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
-                        Show by
-                        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-                            {trendBy.map((option) => (
-                                <button
-                                    key={option.value}
-                                    type="button"
-                                    onClick={() => onBy(option.value)}
-                                    aria-pressed={trend.by === option.value}
-                                    className={cn(
-                                        'rounded-lg px-3.5 py-1.5 text-sm font-black transition',
-                                        trend.by === option.value
-                                            ? 'bg-[#0D6EFD] text-white shadow-sm'
-                                            : 'text-slate-600 hover:bg-white',
-                                    )}
-                                >
-                                    {option.label}
-                                </button>
-                            ))}
-                        </div>
+        <>
+            <section className="border-b border-slate-200 px-4.5 pt-3.5 pb-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h3 className="text-[15px] font-semibold">
+                            Sales per {unit.toLowerCase()}
+                        </h3>
+                        <p className="text-[13px] text-slate-500">
+                            What buyers paid for the items released to them, and
+                            the gross profit.
+                        </p>
+                    </div>
+                    <div className="flex gap-4 text-[13px] text-slate-500">
+                        <span className="flex items-center gap-1.5">
+                            <span className="size-2.5 rounded-[3px] bg-[#16397f]" />
+                            Total Sales
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <span className="h-0.75 w-3.5 rounded-full bg-green-500" />
+                            Gross Profit
+                        </span>
                     </div>
                 </div>
-            </Toolbar>
+                <div className="mt-2">
+                    <SalesBars rows={trend.rows} />
+                </div>
+            </section>
 
-            <ChartCard
-                title={`Sales per ${unit.toLowerCase()}`}
-                note="What buyers paid for the items released to them, and the gross profit."
-                legend={[
-                    ['bg-[#0D6EFD]', 'Total Sales'],
-                    ['bg-emerald-500', 'Gross Profit'],
-                ]}
-            >
-                <SalesBars rows={trend.rows} />
-            </ChartCard>
-
-            <TableScroll className="max-h-none">
-                <table className="w-full min-w-160 text-sm">
-                    <thead className="bg-slate-50">
+            <ReportTable minWidth="min-w-160">
+                <thead>
+                    <tr className={HEAD_ROW}>
+                        <th>{unit}</th>
+                        <th className="text-right">Orders</th>
+                        <th className="text-right">Pieces Sold</th>
+                        <th className="text-right">Total Sales</th>
+                        <th className="text-right">Total Cost</th>
+                        <th className="text-right">Gross Profit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {soldRows.length === 0 && (
                         <tr>
-                            <TableHeading>{unit}</TableHeading>
-                            <TableHeading align="right">Orders</TableHeading>
-                            <TableHeading align="right">
-                                Pieces Sold
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Total Sales
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Total Cost
-                            </TableHeading>
-                            <TableHeading align="right">
-                                Gross Profit
-                            </TableHeading>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {soldRows.length === 0 && (
-                            <tr>
-                                <td
-                                    colSpan={6}
-                                    className="px-5 py-10 text-center text-sm text-slate-500"
-                                >
-                                    Nothing was released to buyers in this
-                                    period.
-                                </td>
-                            </tr>
-                        )}
-                        {soldRows.map((row) => (
-                            <tr
-                                key={row.from}
-                                className="border-t border-slate-100"
+                            <td
+                                colSpan={6}
+                                className="px-5 py-10 text-center text-sm text-slate-500"
                             >
-                                <td className="px-5 py-2.5 font-bold whitespace-nowrap text-slate-900">
-                                    {row.label}
-                                </td>
-                                <Count value={row.orders} />
-                                <Count value={row.pieces} />
-                                <td
-                                    className={cn(
-                                        'px-5 py-2.5 text-right font-black whitespace-nowrap',
-                                        row.price_total_centavos === 0
-                                            ? 'text-slate-300'
-                                            : 'text-slate-900',
-                                    )}
-                                >
-                                    {row.price_total_centavos === 0
-                                        ? '—'
-                                        : formatPeso(row.price_total_centavos)}
-                                </td>
-                                <td className="px-5 py-2.5 text-right whitespace-nowrap text-slate-700">
-                                    {row.price_total_centavos === 0
-                                        ? ''
-                                        : money(row.cost_total_centavos)}
-                                </td>
-                                {row.price_total_centavos === 0 ? (
-                                    <td />
-                                ) : (
-                                    <Profit
-                                        value={row.profit_centavos}
-                                        compact
-                                    />
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                    <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-sm font-black text-slate-900">
-                        <tr>
-                            <td className="px-5 py-3">Total</td>
-                            <td className="px-5 py-3 text-right">
-                                {trend.totals.orders.toLocaleString('en-PH')}
+                                Nothing was released to buyers in this period.
                             </td>
-                            <td className="px-5 py-3 text-right whitespace-nowrap">
-                                {formatUnits(trend.totals.pieces, 'Piece')}
-                            </td>
-                            <td className="px-5 py-3 text-right whitespace-nowrap">
-                                {formatPeso(trend.totals.price_total_centavos)}
-                            </td>
-                            <td className="px-5 py-3 text-right whitespace-nowrap">
-                                {money(trend.totals.cost_total_centavos)}
-                            </td>
-                            <Profit
-                                value={trend.totals.profit_centavos}
-                                compact
-                            />
                         </tr>
-                    </tfoot>
-                </table>
-            </TableScroll>
+                    )}
+                    {soldRows.map((row) => (
+                        <tr key={row.from} className={BODY_ROW}>
+                            <td className="font-semibold whitespace-nowrap">
+                                {row.label}
+                            </td>
+                            <td className="text-right">
+                                {row.orders.toLocaleString('en-PH')}
+                            </td>
+                            <td className="text-right">
+                                {row.pieces.toLocaleString('en-PH')}
+                            </td>
+                            <td className="text-right font-semibold whitespace-nowrap">
+                                {formatPeso(row.price_total_centavos)}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                                {money(row.cost_total_centavos)}
+                            </td>
+                            <td
+                                className={cn(
+                                    'text-right font-semibold whitespace-nowrap',
+                                    profitClass(row.profit_centavos),
+                                )}
+                            >
+                                {money(row.profit_centavos)}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+                <tfoot>
+                    <tr className={cn(BODY_ROW, 'bg-slate-50 font-semibold')}>
+                        <td>Total</td>
+                        <td className="text-right">
+                            {trend.totals.orders.toLocaleString('en-PH')}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                            {formatUnits(trend.totals.pieces, 'Piece')}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                            {formatPeso(trend.totals.price_total_centavos)}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                            {money(trend.totals.cost_total_centavos)}
+                        </td>
+                        <td
+                            className={cn(
+                                'text-right whitespace-nowrap',
+                                profitClass(trend.totals.profit_centavos),
+                            )}
+                        >
+                            {money(trend.totals.profit_centavos)}
+                        </td>
+                    </tr>
+                </tfoot>
+            </ReportTable>
             {soldRows.length > 0 && soldRows.length < trend.rows.length && (
-                <p className="text-xs text-slate-500">
-                    {unit === 'Day'
-                        ? 'Days'
-                        : unit === 'Week'
-                          ? 'Weeks'
-                          : 'Months'}{' '}
-                    with no sales are not listed; the graph shows all{' '}
-                    {unitWords}.
+                <p className="border-t border-slate-200 px-4.5 py-2.75 text-[13px] text-slate-500">
+                    {unitWords} with no sales are not listed; the graph shows
+                    all {unitWords.toLowerCase()}.
                 </p>
             )}
-        </div>
+        </>
     );
 }
 
@@ -711,19 +584,19 @@ function SalesBars({ rows }: { rows: SalesTrendRow[] }) {
         Math.max(...rows.map((row) => row.price_total_centavos / 100)),
     );
     const top = ticks[ticks.length - 1];
-    const slot = plotWidth / rows.length;
-    const bar = Math.max(2, Math.min(28, slot * 0.6));
+    const slot = plotWidth / Math.max(1, rows.length);
+    const bar = Math.max(2, Math.min(44, slot * 0.46));
     const xOf = (index: number) => chart.left + slot * index + slot / 2;
     const yOf = (pesos: number) =>
         chart.top + plotHeight - (Math.max(0, pesos) / top) * plotHeight;
     const bottom = chart.top + plotHeight;
-    const profitPoints = rows
+    const profit = rows
         .map((row, index) =>
             row.profit_centavos === null
                 ? null
-                : `${xOf(index)},${yOf(row.profit_centavos / 100)}`,
+                : ([xOf(index), yOf(row.profit_centavos / 100)] as const),
         )
-        .filter((point): point is string => point !== null);
+        .filter((point): point is readonly [number, number] => point !== null);
 
     return (
         <svg
@@ -733,28 +606,44 @@ function SalesBars({ rows }: { rows: SalesTrendRow[] }) {
             aria-label="Sales and gross profit per day, week or month"
         >
             <Axes ticks={ticks} rows={rows} xOf={xOf} />
-            {rows.map((row, index) => (
-                <rect
-                    key={row.from}
-                    x={xOf(index) - bar / 2}
-                    y={yOf(row.price_total_centavos / 100)}
-                    width={bar}
-                    height={bottom - yOf(row.price_total_centavos / 100)}
-                    rx={2}
-                    className="fill-[#0D6EFD]"
-                >
-                    <title>{`${row.label}: sales ${formatPeso(row.price_total_centavos)}${row.profit_centavos === null ? '' : `, profit ${formatPeso(row.profit_centavos)}`}`}</title>
-                </rect>
-            ))}
-            {profitPoints.length > 1 && (
+            {rows.map((row, index) =>
+                row.price_total_centavos > 0 ? (
+                    <rect
+                        key={row.from}
+                        x={xOf(index) - bar / 2}
+                        y={yOf(row.price_total_centavos / 100)}
+                        width={bar}
+                        height={Math.max(
+                            2,
+                            bottom - yOf(row.price_total_centavos / 100),
+                        )}
+                        rx={4}
+                        className="fill-[#16397f]"
+                    >
+                        <title>{`${row.label}: sales ${formatPeso(row.price_total_centavos)}${row.profit_centavos === null ? '' : `, profit ${formatPeso(row.profit_centavos)}`}`}</title>
+                    </rect>
+                ) : null,
+            )}
+            {profit.length > 1 && (
                 <polyline
-                    points={profitPoints.join(' ')}
+                    points={profit.map((point) => point.join(',')).join(' ')}
                     fill="none"
-                    className="stroke-emerald-500"
+                    className="stroke-green-500"
                     strokeWidth={2.5}
                     strokeLinejoin="round"
                 />
             )}
+            {rows.length <= 40 &&
+                profit.map(([x, y], index) => (
+                    <circle
+                        key={index}
+                        cx={x}
+                        cy={y}
+                        r={3.5}
+                        className="fill-white stroke-green-500"
+                        strokeWidth={2}
+                    />
+                ))}
         </svg>
     );
 }
