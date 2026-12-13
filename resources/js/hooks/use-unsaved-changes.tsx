@@ -6,6 +6,14 @@ import { addLeaveGuard } from '@/lib/back-guard';
 import { logout } from '@/routes';
 
 /**
+ * A page with two forms (e.g. the name and the password on Account Settings)
+ * asks once: the first form to stop a visit asks for the page, and Leave
+ * lets that visit through for every form on it (13 Dec 2026).
+ */
+let askingFor: unknown = null;
+let leaveApprovedFor: string | null = null;
+
+/**
  * Keeps typed work from being lost by accident. While `dirty` (something was
  * typed and not saved yet), leaving asks first, "Leave without saving?":
  *
@@ -97,8 +105,17 @@ export function useUnsavedChanges(
             router.on('before', (event) => {
                 const visit = event.detail.visit;
 
-                if (!isDirty() || visit.prefetch) {
+                if (
+                    !isDirty() ||
+                    visit.prefetch ||
+                    leaveApprovedFor === visit.url.href
+                ) {
                     return;
+                }
+
+                // Another form on this page is already asking about it.
+                if (askingFor === visit) {
+                    return false;
                 }
 
                 if (visit.method === 'get') {
@@ -114,11 +131,16 @@ export function useUnsavedChanges(
                     return;
                 }
 
+                askingFor = visit;
                 setPending(() => () => {
                     leaving.current = true;
+                    leaveApprovedFor = visit.url.href;
                     router.visit(visit.url, {
                         method: visit.method,
                         data: visit.data,
+                        onFinish: () => {
+                            leaveApprovedFor = null;
+                        },
                     });
                 });
 
