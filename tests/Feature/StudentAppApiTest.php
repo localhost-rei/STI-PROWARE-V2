@@ -231,7 +231,7 @@ test('preordering and cancelling a preorder on the app', function () {
     $shirt->update(['preorders_close_on' => '2026-10-03']);
     $closed = Preorder::factory()->for($this->student, 'student')->for($shirt)->for($variant, 'variant')->create();
     $this->deleteJson(route('api.v1.preorders.destroy', $closed))
-        ->assertJsonValidationErrors(['preorder' => 'Preorders for Anniversary Shirt are closed, so this preorder can no longer be cancelled here. Ask the PROWARE office.']);
+        ->assertJsonValidationErrors(['preorder' => 'Preorders for Anniversary Shirt are closed, so this preorder can no longer be cancelled here. Contact the PROWARE office.']);
 });
 
 test('the app gets exactly the storefront the website shows', function () {

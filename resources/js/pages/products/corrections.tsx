@@ -516,8 +516,8 @@ function AdjustForm({
               ? 'Fix the boxes marked in red first.'
               : toAdjust.length === 0
                 ? takesOut
-                    ? 'Type how many pieces to take out.'
-                    : 'Type the count on the shelf.'
+                    ? 'Enter how many pieces to take out.'
+                    : 'Enter the count on the shelf.'
                 : rows.some((row) => row.costMissing)
                   ? 'Enter the eStore price per piece.'
                   : asksNote && note === ''
@@ -585,7 +585,7 @@ function AdjustForm({
                     open={confirming}
                     title={`Adjust the stock of ${details.product.name}?`}
                     description={`Reason: ${reason.label}${asksNote ? ` (${note})` : ''}. It is kept in the Stock History with your name. This cannot be undone.`}
-                    cancelLabel="Check again"
+                    cancelLabel="Go Back"
                     confirmLabel="Save Adjustment"
                     busy={processing}
                     onConfirm={save}
@@ -649,8 +649,8 @@ function AdjustForm({
                         {reason === undefined
                             ? 'Choose the reason first.'
                             : takesOut
-                              ? 'Type how many pieces to take out, only for the variants to adjust.'
-                              : 'Type the count on the shelf, only for the variants to adjust.'}
+                              ? 'Enter how many pieces to take out, only for the variants to adjust.'
+                              : 'Enter the count on the shelf, only for the variants to adjust.'}
                     </p>
                     <WindowTable
                         headings={

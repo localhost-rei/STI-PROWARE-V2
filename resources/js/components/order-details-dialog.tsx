@@ -463,7 +463,7 @@ export function ConfirmReleaseDialog({
             open={order !== null}
             title="Release this order?"
             description={`The ${formatUnits(pieces, 'Piece')} ${pieces === 1 ? 'leaves' : 'leave'} the stock now. This cannot be undone.`}
-            cancelLabel="Check again"
+            cancelLabel="Go Back"
             confirmLabel="Release"
             confirmIcon={Package}
             busy={busy}

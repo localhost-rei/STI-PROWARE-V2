@@ -53,7 +53,7 @@ class FilterAdminDashboardRequest extends FormRequest
     {
         return [
             'tab' => 'Choose Awaiting Delivery, Partially Received or Completed.',
-            'search' => 'Type an Order # of up to 40 characters.',
+            'search' => 'Enter an Order # of up to 40 characters.',
             'period' => 'Choose Today, This week, This month, This semester, This school year or All time.',
             'sales' => 'Invalid sales period. Showing This Month.',
         ];

@@ -279,8 +279,8 @@ test('a cancelled order and an arrived preorder are pushed with the bell\'s word
 
             return [new PreorderArrived($product), ['kind' => 'preorder_arrived', 'product_id' => (string) $product->id]];
         },
-        'Your preordered item is here: STI Hoodie',
-        'You can now add it to your cart and order it. It is not held for you, so order soon.',
+        'Your preordered item has arrived: STI Hoodie',
+        'It can now be added to your cart and ordered. It is not reserved for you, so order it soon.',
     ],
 ]);
 

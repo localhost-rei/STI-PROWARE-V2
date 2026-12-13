@@ -586,7 +586,7 @@ function ScanResult({
                     <Notice tone="red" title="Already uploaded">
                         Order #{scan.order_number} was uploaded on{' '}
                         {formatDateTime(duplicate.uploaded_at)} by{' '}
-                        {duplicate.uploaded_by}, so it can't be saved again.
+                        {duplicate.uploaded_by}, so it cannot be saved again.
                     </Notice>
                 )}
                 {scan.warnings.length === 0 ? (
@@ -732,7 +732,7 @@ function ScanResult({
                         'This order is already in PROWARE, so there is nothing to save.'
                     ) : (
                         <>
-                            This order can't be saved until the{' '}
+                            This order cannot be saved until the{' '}
                             {mustFix === 1 ? 'problem' : 'problems'} marked{' '}
                             <b className="font-semibold text-red-700">
                                 Must fix

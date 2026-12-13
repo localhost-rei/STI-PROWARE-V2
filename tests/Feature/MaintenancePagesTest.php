@@ -165,7 +165,7 @@ test('Add Exception finds buyers by name, email or ID number to pick from', func
     $this->getJson(route('maintenance.buyers', ['search' => 'DELACRUZ.123']))->assertJsonPath('buyers.0.email', 'delacruz.123456@sti.edu.ph');
     $this->getJson(route('maintenance.buyers', ['search' => 'j']))
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['search' => 'Type at least 2 letters of the name, email or ID number.']);
+        ->assertJsonValidationErrors(['search' => 'Enter at least 2 characters of the name, email or ID number.']);
 
     User::factory()->student()->count(9)->sequence(fn ($sequence) => ['name' => "Student Batch {$sequence->index}"])->create();
     $this->getJson(route('maintenance.buyers', ['search' => 'Batch']))

@@ -356,7 +356,7 @@ function NotificationText({ data }: { data: StaffNotification['data'] }) {
                     Cancelled: {data.items}
                 </span>
                 <span className="mt-0.5 block text-xs leading-5 text-slate-600">
-                    {data.reason ?? 'Ask the PROWARE office.'}
+                    {data.reason ?? 'Contact the PROWARE office.'}
                 </span>
             </>
         );
@@ -368,11 +368,11 @@ function NotificationText({ data }: { data: StaffNotification['data'] }) {
                 <span className="block text-sm font-bold text-amber-800">
                     {data.variant_label
                         ? `Back in stock: ${data.product_name} (${data.variant_label})`
-                        : `Your preordered item is here: ${data.product_name}`}
+                        : `Your preordered item has arrived: ${data.product_name}`}
                 </span>
                 <span className="mt-0.5 block text-xs leading-5 text-slate-600">
-                    You can now add it to your cart and order it. It is not held
-                    for you, so order soon.
+                    It can now be added to your cart and ordered. It is not
+                    reserved for you, so order it soon.
                 </span>
             </>
         );
@@ -626,7 +626,7 @@ function NotificationText({ data }: { data: StaffNotification['data'] }) {
         return (
             <>
                 <span className="block text-sm font-bold text-emerald-700">
-                    You can order again
+                    Ordering is available again
                 </span>
                 <span className="mt-0.5 block text-xs leading-5 text-slate-600">
                     The PROWARE office lifted your ordering pause. You can place

@@ -415,7 +415,7 @@ function GiveRest({ student }: { student: Student }) {
                 open={confirming}
                 title={`Give ${student.name} the rest of the free set?`}
                 description={`${leaving.map((piece) => piece.label).join(' and ')} ${leaving.length === 1 ? 'leaves' : 'leave'} the stock now, as Free (promo).${stayingOwed.length > 0 ? ` ${stayingOwed.map((piece) => piece.label).join(' and ')} ${stayingOwed.length === 1 ? 'is' : 'are'} out of stock and ${stayingOwed.length === 1 ? 'stays' : 'stay'} pending.` : ''} This cannot be undone.`}
-                cancelLabel="Check again"
+                cancelLabel="Go Back"
                 confirmLabel="Give Now"
                 confirmIcon={Gift}
                 busy={form.processing}

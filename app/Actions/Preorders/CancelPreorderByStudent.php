@@ -51,7 +51,7 @@ class CancelPreorderByStudent
             PreorderStatus::HoldEnded => "The hold on your preorder for {$preorder->product->name} already ended, so there is nothing to cancel.",
             PreorderStatus::NotPaid => "Your preorder for {$preorder->product->name} was not paid in time, so it is already closed.",
             PreorderStatus::NotRestocked => "{$preorder->product->name} will not be restocked, so this preorder is already closed.",
-            default => "Preorders for {$preorder->product->name} are closed, so this preorder can no longer be cancelled here. Ask the PROWARE office.",
+            default => "Preorders for {$preorder->product->name} are closed, so this preorder can no longer be cancelled here. Contact the PROWARE office.",
         };
     }
 

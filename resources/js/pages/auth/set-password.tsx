@@ -65,7 +65,7 @@ export default function SetPassword({
                                     required
                                     autoComplete="new-password"
                                     maxLength={255}
-                                    placeholder="Type the new password again"
+                                    placeholder="Confirm your new password"
                                     aria-label="Confirm new password"
                                     passwordrules={passwordRules}
                                 />

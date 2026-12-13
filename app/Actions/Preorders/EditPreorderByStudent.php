@@ -40,7 +40,7 @@ class EditPreorderByStudent
             PreorderStatus::Held => "The pieces of your preorder for {$preorder->product->name} are already held for you. To get fewer, order fewer with Order now.",
             PreorderStatus::Cancelled => "Your preorder for {$preorder->product->name} is cancelled, so it cannot be changed.",
             PreorderStatus::Ordered => "You already ordered this preorder for {$preorder->product->name}, so it cannot be changed.",
-            PreorderStatus::Active, PreorderStatus::Arrived => "Preorders for {$preorder->product->name} are closed, so this preorder can no longer be changed here. Ask the PROWARE office.",
+            PreorderStatus::Active, PreorderStatus::Arrived => "Preorders for {$preorder->product->name} are closed, so this preorder can no longer be changed here. Contact the PROWARE office.",
             default => "Your preorder for {$preorder->product->name} is closed, so it cannot be changed.",
         };
     }

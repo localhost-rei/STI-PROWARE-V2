@@ -288,7 +288,7 @@ function DeliveryForm({
             : papersMissing
               ? "Enter the SI # and DR # from Head Office's papers."
               : totalReceived === 0
-                ? 'Type how many arrived in Received now.'
+                ? 'Enter how many arrived in Received now.'
                 : null;
     // Saving adds the stock and serves and notifies waiting buyers at once,
     // and cannot be undone, so the Specialist answers first.
@@ -319,7 +319,7 @@ function DeliveryForm({
                         This cannot be undone.
                     </>
                 }
-                cancelLabel="Check again"
+                cancelLabel="Go Back"
                 confirmLabel="Stock in"
                 busy={processing}
                 onConfirm={() => {
