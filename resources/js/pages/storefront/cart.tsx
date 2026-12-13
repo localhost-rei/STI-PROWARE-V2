@@ -127,7 +127,7 @@ export default function Cart({
 
             <div className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-3">
                 <h1 className="flex items-center gap-2.5 text-xl font-black tracking-tight text-slate-900">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0D6EFD] text-white">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0b1f4d] text-white">
                         <ShoppingCart className="size-5" />
                     </span>
                     My Cart
@@ -160,7 +160,7 @@ export default function Cart({
                     </p>
                     <Link
                         href={home({ query: { view: 'merchandise' } })}
-                        className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0D6EFD] px-5 text-sm font-black text-white transition hover:bg-blue-700 active:scale-95"
+                        className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0f172a] px-5 text-sm font-black text-white transition hover:bg-slate-700 active:scale-95"
                     >
                         See All Merchandise
                     </Link>
@@ -170,7 +170,7 @@ export default function Cart({
                     <div className="rounded-[18px] border border-[#dbe3ee] bg-white shadow-[0_1px_4px_rgba(15,23,42,.06)]">
                         <div
                             className={cn(
-                                'hidden h-[46px] items-center gap-3.5 rounded-t-[17px] border-b border-blue-100 bg-blue-50 px-[18px] text-[13px] font-extrabold text-blue-800 lg:grid',
+                                'hidden h-[46px] items-center gap-3.5 rounded-t-[17px] border-b border-slate-200 bg-slate-50 px-[18px] text-[13px] font-medium text-slate-500 lg:grid',
                                 COLUMNS,
                             )}
                         >
@@ -183,7 +183,7 @@ export default function Cart({
                                     )
                                 }
                                 aria-label="Select all"
-                                className="size-[22px] bg-white"
+                                className={`size-[22px] bg-white data-[state=checked]:border-[#0f172a] data-[state=checked]:bg-[#0f172a]`}
                             />
                             <span>Product</span>
                             <span />
@@ -233,7 +233,7 @@ export default function Cart({
                                         !allTicked,
                                     )
                                 }
-                                className="size-[22px]"
+                                className="size-[22px] data-[state=checked]:border-[#0f172a] data-[state=checked]:bg-[#0f172a]"
                             />
                             Select All
                         </label>
@@ -287,7 +287,7 @@ export default function Cart({
                             className={cn(
                                 'inline-flex h-[54px] w-[214px] items-center justify-center gap-2.5 rounded-[14px] text-base font-black transition active:scale-95 disabled:cursor-wait disabled:opacity-80 max-sm:w-full',
                                 whyNotOrder === null
-                                    ? 'bg-linear-to-b from-[#16397f] to-[#0f2a63] text-white shadow-[0_8px_18px_rgba(15,42,99,.32),inset_0_1px_0_rgba(255,255,255,.12)] hover:-translate-y-0.5 hover:from-[#1d4aa3] hover:to-[#16397f] hover:shadow-[0_12px_24px_rgba(15,42,99,.4)]'
+                                    ? 'bg-[#0f172a] text-white hover:bg-slate-700'
                                     : 'bg-slate-200 text-slate-500',
                             )}
                         >
@@ -509,7 +509,7 @@ function CartLineRow({
                     selectLines(ids, checked === true)
                 }
                 aria-label={`Order ${set?.name ?? line.product_name}`}
-                className="size-[22px]"
+                className="size-[22px] data-[state=checked]:border-[#0f172a] data-[state=checked]:bg-[#0f172a]"
             />
 
             <div className="flex min-w-0 items-center gap-3.5">
@@ -573,8 +573,8 @@ function CartLineRow({
                             className={cn(
                                 'inline-flex h-8 w-[118px] items-center justify-between gap-1.5 rounded-[9px] border-[1.5px] bg-white px-2.5 text-[13px] font-bold transition active:scale-95',
                                 choosing
-                                    ? 'border-[#0D6EFD] text-blue-700'
-                                    : 'border-slate-300 text-slate-700 hover:border-[#0D6EFD] hover:text-blue-700',
+                                    ? 'border-[#0f172a] text-slate-950'
+                                    : 'border-slate-300 text-slate-700 hover:border-slate-400 hover:text-slate-950',
                             )}
                         >
                             <span className="truncate">
@@ -677,7 +677,7 @@ function CartLineRow({
                 <b
                     className={cn(
                         'text-[15.5px] font-black lg:text-center',
-                        line.selected ? 'text-[#0D4FB8]' : 'text-slate-900',
+                        line.selected ? 'text-[#0b1f4d]' : 'text-slate-900',
                     )}
                 >
                     {line.unit_price_centavos !== null
@@ -948,7 +948,7 @@ function CartChoiceBox({
             ref={box}
             role="dialog"
             aria-label={`Change ${line.product_name}`}
-            className="absolute top-10 left-0 z-30 w-[330px] max-w-[calc(100vw-3rem)] space-y-2.5 rounded-2xl border-[1.5px] border-blue-300 bg-white p-4 text-left shadow-[0_18px_44px_rgba(15,23,42,.28)] max-lg:-left-2"
+            className="absolute top-10 left-0 z-30 w-[330px] max-w-[calc(100vw-3rem)] space-y-2.5 rounded-2xl border-[1.5px] border-slate-300 bg-white p-4 text-left shadow-[0_18px_44px_rgba(15,23,42,.28)] max-lg:-left-2"
         >
             <p className="text-[15px] font-black text-slate-900">
                 Change color or size
@@ -1069,7 +1069,7 @@ function CartChoiceBox({
                     className={cn(
                         'inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-black transition active:scale-95 disabled:cursor-wait',
                         problem === null
-                            ? 'bg-[#0D6EFD] text-white hover:bg-blue-700'
+                            ? 'bg-[#0f172a] text-white hover:bg-slate-700'
                             : 'bg-slate-200 text-slate-500',
                     )}
                 >
@@ -1100,8 +1100,8 @@ function UnitButton({
             className={cn(
                 'min-h-9 rounded-[10px] border-[1.5px] px-3 text-sm font-bold transition active:scale-95',
                 chosen
-                    ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
-                    : 'border-slate-300 bg-white text-slate-800 hover:border-[#0D6EFD] hover:text-blue-700',
+                    ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50',
             )}
         >
             {children}
