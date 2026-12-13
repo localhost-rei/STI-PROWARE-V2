@@ -298,7 +298,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                     </p>
                     <Link
                         href={home({ query: { view: 'merchandise' } })}
-                        className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0D6EFD] px-5 text-sm font-black text-white transition hover:bg-blue-700 active:scale-95"
+                        className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0f172a] px-5 text-sm font-black text-white transition hover:bg-slate-700 active:scale-95"
                     >
                         See All Merchandise
                     </Link>
@@ -322,7 +322,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                                         className={cn(
                                             'flex h-[54px] shrink-0 items-center gap-2 border-b-3 px-3.5 font-extrabold whitespace-nowrap transition',
                                             open
-                                                ? 'border-[#0D6EFD] text-[#0D4FB8]'
+                                                ? 'border-[#0b1f4d] text-[#0b1f4d]'
                                                 : 'border-transparent text-slate-600 hover:text-slate-900',
                                         )}
                                     >
@@ -331,7 +331,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                                             className={cn(
                                                 'inline-flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11.5px] font-black',
                                                 open
-                                                    ? 'bg-[#0D6EFD] text-white'
+                                                    ? 'bg-[#0b1f4d] text-white'
                                                     : 'bg-[#eef2f7] text-slate-600',
                                             )}
                                         >
@@ -342,7 +342,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                             })}
                         </nav>
                         <div className="px-4 pt-1 pb-3">
-                            <label className="flex h-10 w-full max-w-80 items-center gap-2 rounded-[11px] border-[1.5px] border-slate-200 px-3 text-slate-400 transition focus-within:border-blue-400">
+                            <label className="flex h-10 w-full max-w-80 items-center gap-2 rounded-[11px] border-[1.5px] border-slate-200 px-3 text-slate-400 transition focus-within:border-[#16397f]">
                                 <Search size={16} />
                                 <input
                                     value={search}
@@ -372,7 +372,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                     <div className="mt-3 rounded-[18px] border border-[#dbe3ee] bg-white shadow-[0_1px_4px_rgba(15,23,42,.06)]">
                         <div
                             className={cn(
-                                'hidden h-11 items-center gap-3.5 rounded-t-[17px] bg-blue-50 px-[18px] text-[13px] font-extrabold text-blue-800 lg:grid',
+                                'hidden h-11 items-center gap-3.5 rounded-t-[17px] border-b border-slate-200 bg-slate-50 px-[18px] text-[13px] font-medium text-slate-500 lg:grid',
                                 COLUMNS,
                             )}
                         >
@@ -381,7 +381,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                                 onCheckedChange={tickAll}
                                 disabled={tickable.length === 0}
                                 aria-label="Select all"
-                                className="size-[22px] bg-white"
+                                className="size-[22px] bg-white data-[state=checked]:border-[#0f172a] data-[state=checked]:bg-[#0f172a]"
                             />
                             <span>Product</span>
                             <span>Color / Size</span>
@@ -460,7 +460,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                                 checked={allTicked}
                                 onCheckedChange={tickAll}
                                 disabled={tickable.length === 0}
-                                className="size-[22px]"
+                                className="size-[22px] data-[state=checked]:border-[#0f172a] data-[state=checked]:bg-[#0f172a]"
                             />
                             Select All
                         </label>
@@ -498,7 +498,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                             className={cn(
                                 'inline-flex h-[54px] items-center justify-center gap-2 rounded-[14px] border-[1.5px] bg-white px-[18px] text-[15px] font-black transition active:scale-95 disabled:cursor-wait disabled:opacity-70 max-sm:flex-1 max-sm:px-2',
                                 whyNot === null
-                                    ? 'border-blue-300 text-blue-700 hover:bg-blue-50'
+                                    ? 'border-slate-300 text-[#0b1f4d] hover:bg-slate-50'
                                     : 'border-slate-200 text-slate-400',
                             )}
                         >
@@ -520,7 +520,7 @@ export default function Wishlist({ items }: { items: WishlistRow[] }) {
                             className={cn(
                                 'inline-flex h-[54px] w-[214px] items-center justify-center gap-2.5 rounded-[14px] text-base font-black transition active:scale-95 disabled:cursor-wait disabled:opacity-80 max-sm:w-auto max-sm:flex-1',
                                 whyNot === null
-                                    ? 'bg-linear-to-b from-[#16397f] to-[#0f2a63] text-white shadow-[0_8px_18px_rgba(15,42,99,.32),inset_0_1px_0_rgba(255,255,255,.12)] hover:-translate-y-0.5 hover:from-[#1d4aa3] hover:to-[#16397f]'
+                                    ? 'bg-[#0f172a] text-white hover:bg-slate-700'
                                     : 'bg-slate-200 text-slate-500',
                             )}
                         >
@@ -675,7 +675,7 @@ function WishlistLineRow({
                     checked={ticked}
                     onCheckedChange={onToggle}
                     aria-label={`Select ${item.product_name}`}
-                    className="size-[22px]"
+                    className="size-[22px] data-[state=checked]:border-[#0f172a] data-[state=checked]:bg-[#0f172a]"
                 />
             ) : (
                 <button
@@ -729,10 +729,10 @@ function WishlistLineRow({
                             className={cn(
                                 'inline-flex h-8 w-[118px] items-center justify-between gap-1.5 rounded-[9px] border-[1.5px] bg-white px-2.5 text-[13px] font-bold transition active:scale-95',
                                 editing
-                                    ? 'border-[#0D6EFD] text-blue-700'
+                                    ? 'border-[#0f172a] text-slate-950'
                                     : missing
                                       ? 'border-red-300 text-red-600 hover:border-red-400'
-                                      : 'border-slate-300 text-slate-700 hover:border-[#0D6EFD] hover:text-blue-700',
+                                      : 'border-slate-300 text-slate-700 hover:border-slate-400 hover:text-slate-950',
                             )}
                         >
                             <span className="truncate">

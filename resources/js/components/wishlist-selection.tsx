@@ -201,7 +201,7 @@ export default function WishlistSelection({
                     className={cn(
                         'mt-2.5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-black transition active:scale-98 disabled:cursor-wait disabled:opacity-70',
                         whyNot === null
-                            ? 'bg-[#0D6EFD] text-white hover:bg-blue-700 hover:shadow-md'
+                            ? 'bg-[#0f172a] text-white hover:bg-slate-700 hover:shadow-md'
                             : 'bg-slate-200 text-slate-500',
                     )}
                 >
@@ -295,7 +295,7 @@ function SelectedItem({
                             type="button"
                             onClick={() => onEdit(item.id)}
                             aria-label={`${variant === undefined ? 'Choose' : 'Change'}: ${item.product_name}`}
-                            className="mt-1 inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-bold text-slate-800 transition hover:border-[#0D6EFD] hover:text-blue-700 active:scale-95"
+                            className="mt-1 inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 active:scale-95"
                         >
                             {variant === undefined ? 'Choose' : 'Change'}
                         </button>

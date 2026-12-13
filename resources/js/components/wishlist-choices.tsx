@@ -167,7 +167,7 @@ export default function WishlistChoices({
             role="group"
             aria-label={`Choose for ${item.product_name}`}
             className={cn(
-                'mt-2 scroll-mt-30 scroll-mb-4 space-y-2.5 rounded-xl border-[1.5px] border-blue-300 bg-[#F5F9FF] p-3 lg:scroll-my-0',
+                'mt-2 scroll-mt-30 scroll-mb-4 space-y-2.5 rounded-xl border-[1.5px] border-slate-300 bg-slate-50 p-3 lg:scroll-my-0',
                 className,
             )}
         >
@@ -323,7 +323,7 @@ export default function WishlistChoices({
                         className={cn(
                             'h-9 rounded-lg px-4 text-sm font-black transition active:scale-95',
                             problem === null
-                                ? 'bg-[#0D6EFD] text-white hover:bg-blue-700'
+                                ? 'bg-[#0f172a] text-white hover:bg-slate-700'
                                 : 'bg-slate-200 text-slate-500',
                         )}
                     >
@@ -362,8 +362,8 @@ function ChoiceButton({
             className={cn(
                 'min-h-9 min-w-11 rounded-lg border px-2.5 py-1 text-sm font-bold transition active:scale-95',
                 chosen
-                    ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
-                    : 'border-slate-300 bg-white text-slate-800 hover:border-[#0D6EFD] hover:text-blue-700',
+                    ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50',
                 !chosen &&
                     (out || light) &&
                     'border-dashed text-slate-400 hover:border-slate-300 hover:text-slate-500',
@@ -399,7 +399,7 @@ function ChoiceList({
                 type="button"
                 onClick={() => setOpen(!open)}
                 aria-expanded={open}
-                className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 transition hover:border-[#0D6EFD]"
+                className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800 transition hover:border-slate-400"
             >
                 {chosen ?? `Choose the ${name.toLowerCase()}`}
                 <ChevronDown
@@ -409,7 +409,7 @@ function ChoiceList({
             </button>
             {open && (
                 <div className="mt-1 rounded-xl border border-slate-300 bg-white p-2 shadow-lg">
-                    <label className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-slate-400 focus-within:border-blue-400">
+                    <label className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-slate-400 focus-within:border-[#16397f]">
                         <Search size={15} />
                         <input
                             autoFocus
@@ -438,9 +438,9 @@ function ChoiceList({
                                 className={cn(
                                     'flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm font-bold transition',
                                     choice === chosen
-                                        ? 'bg-[#0D6EFD] text-white'
+                                        ? 'bg-[#0f172a] text-white'
                                         : sold
-                                          ? 'hover:bg-blue-50'
+                                          ? 'hover:bg-slate-100'
                                           : 'text-slate-400',
                                 )}
                             >
