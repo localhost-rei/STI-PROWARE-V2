@@ -1,29 +1,46 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     CalendarClock,
     Download,
-    Eye,
     ImageIcon,
     PackageCheck,
     PackageSearch,
     Search,
+    SearchX,
     ShoppingCart,
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PreorderController from '@/actions/App/Http/Controllers/PreorderController';
+import InputError from '@/components/input-error';
+import {
+    BOX,
+    Cards,
+    ExportButton,
+    FigureCard,
+    LINE_BUTTON,
+    NothingHere,
+    PageTop,
+    SearchBar,
+    SOLID_BUTTON,
+} from '@/components/new-look';
 import NotRestockedDialog from '@/components/not-restocked-dialog';
 import type { NotRestockedTarget } from '@/components/not-restocked-dialog';
-import PageHeader from '@/components/page-header';
 import Pagination from '@/components/pagination';
-import Panel, { TableHeading, TableScroll } from '@/components/panel';
 import PreorderCloseDateDialog from '@/components/preorder-close-date-dialog';
 import type { CloseDateTarget } from '@/components/preorder-close-date-dialog';
 import PreorderDetailsDialog from '@/components/preorder-details-dialog';
 import PreorderStageBadge, {
     PreorderWhen,
 } from '@/components/preorder-stage-badge';
+import {
+    CLICKABLE_ROW,
+    HEAD_ROW,
+    OnePageCount,
+    ReportTable,
+    ViewButton,
+} from '@/components/report-parts';
 import { formatUnits } from '@/lib/units';
 import { cn, isSameSearch } from '@/lib/utils';
 import type {
@@ -36,54 +53,40 @@ import type {
 
 type Stage = 'all' | PreorderStage;
 
-/**
- * The cards, which choose the list, as on Orders (6 Dec 2026): each in its
- * stage's colour with its own icon; the chosen one is tinted in its colour,
- * and clicked again shows All.
- */
+/** The cards, which choose the list; the chosen one clicked again shows All. */
 const cards: {
     value: PreorderStage;
     label: string;
+    detail: string;
     icon: LucideIcon;
-    tone: string;
-    iconBox: string;
-    chosen: string;
     valueText: (summary: Record<PreorderStage, PreorderStageNumbers>) => string;
 }[] = [
     {
         value: 'to_order',
-        label: 'To order in eStore',
+        label: 'To Order in eStore',
+        detail: 'preorders closed, order them',
         icon: ShoppingCart,
-        tone: 'text-amber-700',
-        iconBox: 'bg-amber-100',
-        chosen: 'border-amber-500 bg-amber-50 ring-2 ring-amber-100 hover:bg-amber-50',
         valueText: (summary) => formatUnits(summary.to_order.pieces, 'Piece'),
     },
     {
         value: 'sold_out',
         label: 'Back Orders',
+        detail: 'sold-out sizes buyers wait for',
         icon: PackageSearch,
-        tone: 'text-orange-700',
-        iconBox: 'bg-orange-100',
-        chosen: 'border-orange-500 bg-orange-50 ring-2 ring-orange-100 hover:bg-orange-50',
         valueText: (summary) => formatUnits(summary.sold_out.pieces, 'Piece'),
     },
     {
         value: 'open',
         label: 'Taking Preorders',
+        detail: 'closing soonest first',
         icon: CalendarClock,
-        tone: 'text-blue-700',
-        iconBox: 'bg-blue-100',
-        chosen: 'border-blue-500 bg-blue-50 ring-2 ring-blue-100 hover:bg-blue-50',
         valueText: (summary) => productCount(summary.open.products),
     },
     {
         value: 'arrived',
         label: 'Arrived',
+        detail: 'buyers notified',
         icon: PackageCheck,
-        tone: 'text-emerald-700',
-        iconBox: 'bg-emerald-100',
-        chosen: 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-100 hover:bg-emerald-50',
         valueText: (summary) => productCount(summary.arrived.products),
     },
 ];
@@ -104,19 +107,43 @@ const notes: Record<Stage, string> = {
         'For sale now. The buyers who preordered were notified; nothing is held for them.',
 };
 
-const exportButton =
-    'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black whitespace-nowrap text-slate-700 shadow-sm transition hover:bg-slate-50';
+/** What an empty list says, card by card. */
+const empty: Record<
+    PreorderStage,
+    { title: string; detail: string; icon: LucideIcon }
+> = {
+    to_order: {
+        title: 'Nothing to order in the eStore',
+        detail: 'Products show here when their preorders close.',
+        icon: ShoppingCart,
+    },
+    sold_out: {
+        title: 'No back orders',
+        detail: 'Buyers can preorder a sold-out size; it shows here until it is restocked.',
+        icon: PackageSearch,
+    },
+    open: {
+        title: 'No product is taking preorders',
+        detail: 'Set a product to Preorder (with a close date) on its Edit Product page.',
+        icon: CalendarClock,
+    },
+    arrived: {
+        title: 'Nothing has arrived yet',
+        detail: 'Preorder products show here once they are set to Available.',
+        icon: PackageCheck,
+    },
+};
 
 /**
- * The Specialist's Preorders page (new look 6 Dec 2026, from the approved
- * pictures, laid out as Orders): the search by product name on top with
- * Export to Excel (what to order in the eStore) on its right; 4 coloured
- * cards that choose the list (To order in eStore by default, Back Orders,
- * Taking Preorders, Arrived; the chosen one clicked again shows All); one
- * line on what the list shows (for Back Orders also Export to Excel and a
- * line with what waits for stock and how earlier back orders ended); and
- * the table, whose View Details shows what to order, who preordered,
- * changes the date or marks a size as not restocked.
+ * The Specialist's Preorders page (the new look, 13 Dec 2026, from the
+ * approved pictures, laid out as Orders): Export to Excel (what to order in
+ * the eStore) on top; 4 cards that choose the list (To Order in eStore by
+ * default, Back Orders, Taking Preorders, Arrived; the chosen one clicked
+ * again shows All); then one box with the search, one line on what the list
+ * shows (for Back Orders also Export Back Orders and a line with what waits
+ * for stock and how earlier back orders ended), and the table, whose View
+ * shows what to order, who preordered, changes the dates or marks a size as
+ * not restocked.
  */
 export default function PreordersIndex({
     products,
@@ -137,11 +164,14 @@ export default function PreordersIndex({
     details?: PreorderDetails | null;
     today: string;
 }) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [search, setSearch] = useState(filters.search ?? '');
-    const [viewingId, setViewingId] = useState<number | null>(null);
+    const [viewing, setViewing] = useState<PreorderProductSummary | null>(null);
+    const [detailsFailed, setDetailsFailed] = useState(false);
     const [changing, setChanging] = useState<CloseDateTarget | null>(null);
     const [notRestocking, setNotRestocking] =
         useState<NotRestockedTarget | null>(null);
+    const [loading, setLoading] = useState(false);
     const firstRender = useRef(true);
     const piecesToOrder = summary.to_order.pieces + summary.sold_out.pieces;
 
@@ -153,7 +183,13 @@ export default function PreordersIndex({
                 ...(stage === 'to_order' ? {} : { stage }),
                 ...(term.trim() === '' ? {} : { search: term.trim() }),
             },
-            { preserveState: true, preserveScroll: true, replace: true },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
+            },
         );
 
     // Search as the Specialist types, after a short pause.
@@ -178,79 +214,67 @@ export default function PreordersIndex({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
-    // The popup opens at once and fills in when its details arrive.
+    // The window opens at once with the row and fills in when its details
+    // arrive; offline or a server error says so, with Try again.
     const openDetails = (product: PreorderProductSummary) => {
-        setViewingId(product.id);
-        router.reload({ data: { details: product.id }, only: ['details'] });
+        const fail = () => {
+            setDetailsFailed(true);
+
+            return false;
+        };
+
+        setViewing(product);
+        setDetailsFailed(false);
+        router.reload({
+            data: { details: product.id },
+            only: ['details'],
+            onHttpException: fail,
+            onNetworkError: fail,
+        });
     };
 
-    // After a size was marked or allowed again: the open popup is refreshed.
+    // After a size was marked or allowed again: the open window is refreshed.
     const refreshDetails = () => {
-        if (viewingId !== null) {
+        if (viewing !== null) {
             router.reload({
-                data: { details: viewingId },
-                only: ['details', 'products', 'summary'],
+                data: { details: viewing.id },
+                only: ['details', 'products', 'summary', 'backOrders'],
             });
         }
     };
+
+    // Another product's details (from before) count as loading.
+    const shownDetails =
+        details === null || details?.id === viewing?.id ? details : undefined;
 
     return (
         <>
             <Head title="Preorders" />
 
-            <div className="space-y-4">
-                <PageHeader
-                    title="Preorders"
-                    description="Students reserve Preorder products and sold-out sizes; order that many in the eStore; when they arrive, the students are notified."
-                />
+            <div className="space-y-3.5">
+                <PageTop title="Preorders">
+                    <ExportButton
+                        href={PreorderController.export().url}
+                        nothing={
+                            piecesToOrder > 0 ? null : 'Nothing to order yet.'
+                        }
+                        testId="export-to-order"
+                    />
+                </PageTop>
 
-                <section className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:flex-row">
-                    <label className="flex h-11 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-slate-400 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
-                        <Search size={18} className="shrink-0" />
-                        <input
-                            type="search"
-                            maxLength={120}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search by product name"
-                            className="w-full min-w-0 bg-transparent text-sm font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
-                            aria-label="Search by product name"
-                        />
-                    </label>
-                    {piecesToOrder > 0 ? (
-                        <a
-                            href={PreorderController.export().url}
-                            data-test="export-to-order"
-                            className={exportButton}
-                            title="The products whose preorders closed and the sold-out sizes students wait for, per size or color, with a total per product"
-                        >
-                            <Download size={16} />
-                            Export to Excel
-                        </a>
-                    ) : (
-                        <span
-                            className={cn(
-                                exportButton,
-                                'cursor-not-allowed bg-slate-100 text-slate-400 shadow-none hover:bg-slate-100',
-                            )}
-                            title="No closed preorders or sold-out sizes with pieces to order"
-                        >
-                            <Download size={16} />
-                            Export to Excel
-                        </span>
-                    )}
-                </section>
-
-                <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <Cards>
                     {cards.map((card) => {
                         const active = filters.stage === card.value;
-                        const Icon = card.icon;
 
                         return (
-                            <button
+                            <FigureCard
                                 key={card.value}
-                                type="button"
-                                data-test={`card-${card.value}`}
+                                label={card.label}
+                                value={card.valueText(summary)}
+                                detail={card.detail}
+                                icon={card.icon}
+                                active={active}
+                                testId={`card-${card.value}`}
                                 // The chosen card clicked again shows every product.
                                 onClick={() =>
                                     showList(
@@ -258,175 +282,182 @@ export default function PreordersIndex({
                                         search,
                                     )
                                 }
-                                aria-pressed={active}
-                                className={cn(
-                                    'flex items-center justify-between gap-3 rounded-2xl border bg-white px-5 py-3 text-left shadow-sm transition hover:bg-slate-50',
-                                    active ? card.chosen : 'border-slate-200',
-                                )}
-                            >
-                                <span className="flex flex-col">
-                                    <span
-                                        className={cn(
-                                            'text-xs font-black tracking-wide uppercase',
-                                            card.tone,
-                                        )}
-                                    >
-                                        {card.label}
-                                    </span>
-                                    <span className="mt-0.5 text-xl font-black tracking-tight text-slate-900">
-                                        {card.valueText(summary)}
-                                    </span>
-                                </span>
-                                <span
-                                    className={cn(
-                                        'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                                        card.iconBox,
-                                        card.tone,
-                                    )}
-                                >
-                                    <Icon size={20} />
-                                </span>
-                            </button>
+                            />
                         );
                     })}
-                </section>
+                </Cards>
 
-                <Panel>
-                    <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
-                        <p className="text-sm text-slate-500">
-                            {notes[filters.stage]}
-                        </p>
-                        {filters.stage === 'sold_out' && (
-                            <a
-                                href={PreorderController.exportBackOrders().url}
-                                data-test="export-back-orders"
-                                className={cn(exportButton, 'ml-auto h-9')}
-                            >
-                                <Download size={15} />
-                                Export to Excel
-                            </a>
-                        )}
+                <section className={BOX}>
+                    <div className="px-4.5 py-3">
+                        <SearchBar
+                            value={search}
+                            onChange={setSearch}
+                            loading={loading}
+                            found={
+                                isSameSearch(search, filters.search)
+                                    ? products.total
+                                    : null
+                            }
+                            maxLength={120}
+                            placeholder="Search by product name"
+                            label="Search by product name"
+                        />
+                        <InputError message={errors.search} className="mt-2" />
                     </div>
 
-                    {filters.stage === 'sold_out' && (
-                        <BackOrderLine backOrders={backOrders} />
-                    )}
-
-                    {products.data.length === 0 ? (
-                        <div className="px-6 py-16 text-center">
-                            <CalendarClock
-                                size={44}
-                                className="mx-auto text-slate-300"
-                            />
-                            <h3 className="mt-4 text-lg font-black text-slate-800">
-                                {filters.search
-                                    ? 'No product matches your search'
-                                    : 'Nothing here'}
-                            </h3>
-                            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                                {filters.search
-                                    ? `Nothing matches "${filters.search}"${filters.stage === 'all' ? '' : ' in this list'}. Try another product name${filters.stage === 'all' ? '' : ', or search all preorders'}.`
-                                    : filters.stage === 'all'
-                                      ? 'Set a product to Preorder (with a close date) on its Edit Product page. It shows under Preorder in the store, and students and STI staff can preorder it.'
-                                      : 'No preorder products are in this list now.'}
+                    <div
+                        aria-busy={loading}
+                        className={cn(
+                            'overflow-hidden rounded-b-[21px] border-t border-slate-200 transition-opacity',
+                            loading && 'pointer-events-none opacity-50',
+                        )}
+                    >
+                        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 px-4.5 py-2">
+                            <p
+                                data-test="list-note"
+                                className="text-[13px] text-slate-500"
+                            >
+                                {notes[filters.stage]}
                             </p>
-                            {filters.search ? (
-                                <div className="mt-6 flex flex-wrap justify-center gap-2">
-                                    {filters.stage !== 'all' && (
+                            {filters.stage === 'sold_out' && (
+                                <a
+                                    href={
+                                        PreorderController.exportBackOrders()
+                                            .url
+                                    }
+                                    data-test="export-back-orders"
+                                    className={cn(
+                                        LINE_BUTTON,
+                                        'h-8 px-3 text-[13px]',
+                                    )}
+                                >
+                                    <Download size={15} />
+                                    Export Back Orders
+                                </a>
+                            )}
+                            {filters.stage === 'all' && (
+                                <p className="text-[13px] text-slate-500">
+                                    Select a card to see one list only.
+                                </p>
+                            )}
+                        </div>
+
+                        {filters.stage === 'sold_out' && (
+                            <BackOrderLine backOrders={backOrders} />
+                        )}
+
+                        {products.data.length === 0 ? (
+                            filters.search ? (
+                                <NothingHere
+                                    icon={SearchX}
+                                    title="No product found"
+                                    detail={
+                                        filters.stage === 'all'
+                                            ? `Nothing matches "${filters.search}". Try another product name.`
+                                            : `Nothing in this list matches "${filters.search}". It may be in another list.`
+                                    }
+                                >
+                                    <div className="mt-4 flex flex-wrap justify-center gap-2">
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                showList('all', search)
-                                            }
-                                            className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700"
+                                            data-test="clear-search"
+                                            // Emptying the box searches again by itself.
+                                            onClick={() => setSearch('')}
+                                            className={cn(
+                                                LINE_BUTTON,
+                                                'h-9 px-3.75 text-sm',
+                                            )}
                                         >
-                                            <Search size={17} />
-                                            Search all preorders
+                                            <X size={16} />
+                                            Clear search
                                         </button>
-                                    )}
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSearch('');
-                                            showList(filters.stage, '');
-                                        }}
-                                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
-                                    >
-                                        <X size={17} />
-                                        Clear search
-                                    </button>
-                                </div>
+                                        {filters.stage !== 'all' && (
+                                            <button
+                                                type="button"
+                                                data-test="search-all"
+                                                onClick={() =>
+                                                    showList('all', search)
+                                                }
+                                                className={cn(
+                                                    SOLID_BUTTON,
+                                                    'h-9 px-3.75 text-sm',
+                                                )}
+                                            >
+                                                <Search size={16} />
+                                                Search all preorders
+                                            </button>
+                                        )}
+                                    </div>
+                                </NothingHere>
+                            ) : filters.stage === 'all' ? (
+                                <NothingHere
+                                    icon={CalendarClock}
+                                    title="No preorder products yet"
+                                    detail="Set a product to Preorder (with a close date) on its Edit Product page. It shows under Preorder in the store, and students and STI staff can preorder it."
+                                />
                             ) : (
-                                filters.stage !== 'all' && (
+                                <NothingHere
+                                    icon={empty[filters.stage].icon}
+                                    title={empty[filters.stage].title}
+                                    detail={empty[filters.stage].detail}
+                                >
                                     <button
                                         type="button"
+                                        data-test="show-all"
                                         onClick={() => showList('all', '')}
-                                        className="mt-6 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
+                                        className={cn(
+                                            LINE_BUTTON,
+                                            'mt-4 h-9 px-3.75 text-sm',
+                                        )}
                                     >
                                         Show all preorders
                                     </button>
-                                )
-                            )}
-                        </div>
-                    ) : (
-                        <>
-                            <TableScroll stickyActions>
-                                <table className="w-full min-w-225">
-                                    <thead className="bg-slate-50">
-                                        <tr>
-                                            <TableHeading>Product</TableHeading>
-                                            <TableHeading>Stage</TableHeading>
-                                            <TableHeading>Date</TableHeading>
-                                            <TableHeading>
-                                                Per Size / Color
-                                            </TableHeading>
-                                            <TableHeading align="right">
-                                                Students
-                                            </TableHeading>
-                                            <TableHeading align="right">
-                                                Pieces
-                                            </TableHeading>
-                                            <TableHeading align="right">
-                                                Actions
-                                            </TableHeading>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {products.data.map((product) => (
-                                            <PreorderTableRow
-                                                key={product.id}
-                                                product={product}
-                                                today={today}
-                                                onView={() =>
-                                                    openDetails(product)
-                                                }
-                                            />
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </TableScroll>
-
-                            <Pagination
-                                pagination={products}
-                                itemName="products"
-                            />
-                        </>
-                    )}
-                </Panel>
+                                </NothingHere>
+                            )
+                        ) : (
+                            <ReportTable minWidth="min-w-225">
+                                <thead>
+                                    <tr className={HEAD_ROW}>
+                                        <th>Product</th>
+                                        <th>Stage</th>
+                                        <th>Date</th>
+                                        <th>Per Size / Color</th>
+                                        <th className="text-right">Buyers</th>
+                                        <th className="text-right">Pieces</th>
+                                        <th>
+                                            <span className="sr-only">
+                                                View
+                                            </span>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {products.data.map((product) => (
+                                        <PreorderTableRow
+                                            key={product.id}
+                                            product={product}
+                                            today={today}
+                                            onView={() => openDetails(product)}
+                                        />
+                                    ))}
+                                </tbody>
+                            </ReportTable>
+                        )}
+                        <OnePageCount rows={products} itemName="products" />
+                        <Pagination pagination={products} itemName="products" />
+                    </div>
+                </section>
             </div>
 
             <PreorderDetailsDialog
-                open={viewingId !== null}
-                // Another product's details (from before) count as loading.
-                details={
-                    details === null || details?.id === viewingId
-                        ? details
-                        : undefined
-                }
+                product={viewing}
+                details={shownDetails}
+                failed={detailsFailed}
                 today={today}
-                onClose={() => setViewingId(null)}
+                onRetry={() => viewing && openDetails(viewing)}
+                onClose={() => setViewing(null)}
                 onChangeDate={(product) => {
-                    setViewingId(null);
+                    setViewing(null);
                     setChanging(product);
                 }}
                 onMarkNotRestocked={setNotRestocking}
@@ -451,9 +482,11 @@ export default function PreordersIndex({
     );
 }
 
+PreordersIndex.layout = { newLook: true };
+
 /**
- * Back Orders only (panel revision A2, one line from the approved picture):
- * what waits for stock now, then how earlier back orders ended.
+ * Back Orders only (panel revision A2): what waits for stock now, then how
+ * earlier back orders ended.
  */
 function BackOrderLine({
     backOrders,
@@ -468,27 +501,27 @@ function BackOrderLine({
         word: string;
         tone: string;
     }[] = [
-        { key: 'filled', word: 'filled', tone: 'text-emerald-700' },
+        { key: 'filled', word: 'filled', tone: 'text-green-700' },
         { key: 'cancelled', word: 'cancelled', tone: 'text-red-700' },
-        { key: 'not_restocked', word: 'not restocked', tone: 'text-slate-700' },
+        { key: 'not_restocked', word: 'not restocked', tone: 'text-slate-950' },
     ];
 
     return (
         <div
             data-test="back-order-line"
-            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-bold text-slate-500"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-4.5 py-2.25 text-[13px] text-slate-500"
         >
             <span className="text-amber-700">
                 Waiting for stock:{' '}
-                <b className="font-black">
+                <b className="font-semibold">
                     {formatUnits(backOrders.pending.pieces, 'Piece')}
                 </b>
             </span>
-            <span className="h-4 w-px bg-slate-300" aria-hidden />
+            <span className="h-3.5 w-px bg-slate-300" aria-hidden />
             <span>Earlier back orders:</span>
             {ended.map((outcome) => (
                 <span key={outcome.key}>
-                    <b className={cn('font-black', outcome.tone)}>
+                    <b className={cn('font-semibold', outcome.tone)}>
                         {backOrders[outcome.key].pieces.toLocaleString('en-PH')}
                     </b>{' '}
                     {outcome.word}
@@ -498,7 +531,7 @@ function BackOrderLine({
     );
 }
 
-/** One product: photo and name, stage, its date, sizes, totals, View Details. */
+/** One product: photo and name, stage, its date, sizes, totals, View. */
 function PreorderTableRow({
     product,
     today,
@@ -515,10 +548,10 @@ function PreorderTableRow({
         product.variants.length === 1 && product.variants[0].label === null;
 
     return (
-        <tr className="border-t border-slate-100 text-sm transition hover:bg-slate-50/70">
-            <td className="px-4 py-4">
+        <tr data-test="preorder-row" onClick={onView} className={CLICKABLE_ROW}>
+            <td>
                 <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-300">
+                    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-slate-100 text-slate-300">
                         {product.photo_url ? (
                             <img
                                 src={product.photo_url}
@@ -528,69 +561,64 @@ function PreorderTableRow({
                         ) : (
                             <ImageIcon size={18} />
                         )}
-                    </div>
-                    <p
-                        className="max-w-36 truncate font-black text-slate-900"
+                    </span>
+                    <span
+                        className="max-w-56 font-semibold"
                         title={product.name}
                     >
                         {product.name}
-                    </p>
+                    </span>
                 </div>
             </td>
-            <td className="px-4 py-4">
+            <td>
                 <PreorderStageBadge stage={product.stage} />
             </td>
-            <td className="min-w-32 px-4 py-4">
-                <PreorderWhen product={product} today={today} />
+            <td className="min-w-32 whitespace-nowrap">
+                <PreorderWhen product={product} today={today} stacked />
             </td>
-            <td className="px-4 py-4">
+            <td>
                 {withPreorders.length === 0 ? (
                     <span className="text-slate-400">No preorders yet</span>
                 ) : oneSize ? (
-                    <span className="text-slate-600">One size</span>
+                    'One size'
                 ) : (
-                    <div className="flex max-w-48 flex-wrap gap-1.5">
+                    <div className="flex max-w-60 flex-wrap gap-1.25">
                         {withPreorders.map((variant) => (
                             <span
                                 key={variant.id}
-                                className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700"
+                                className="rounded-[7px] bg-slate-100 px-2 text-[13px] leading-5 whitespace-nowrap"
                             >
                                 {variant.label}{' '}
-                                <span className="text-slate-900">
+                                <b className="font-semibold">
                                     {variant.pieces}
-                                </span>
+                                </b>
                             </span>
                         ))}
                     </div>
                 )}
             </td>
-            <td className="px-4 py-4 text-right font-bold text-slate-700">
+            <td className="text-right">
                 {product.students_count.toLocaleString('en-PH')}
             </td>
-            <td
-                className={cn(
-                    'px-4 py-4 text-right text-base font-black',
-                    product.stage === 'to_order' || product.stage === 'sold_out'
-                        ? 'text-amber-700'
-                        : 'text-slate-900',
-                )}
-            >
-                {formatUnits(product.pieces_total, 'Piece')}
+            <td className="text-right whitespace-nowrap">
+                <span
+                    className={cn(
+                        'block font-semibold',
+                        (product.stage === 'to_order' ||
+                            product.stage === 'sold_out') &&
+                            'text-amber-700',
+                    )}
+                >
+                    {formatUnits(product.pieces_total, 'Piece')}
+                </span>
                 {product.stage !== 'arrived' && (
-                    <span className="block text-xs font-bold text-emerald-700">
+                    <span className="block text-[13px] text-green-700">
                         {product.paid_pieces} paid
                     </span>
                 )}
             </td>
-            <td className="px-4 py-4 text-right">
-                <button
-                    type="button"
-                    onClick={onView}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-sm font-black whitespace-nowrap text-blue-700 transition hover:bg-blue-100"
-                >
-                    <Eye size={15} />
-                    View Details
-                </button>
+            <td className="text-right">
+                <ViewButton label={product.name} onClick={onView} />
             </td>
         </tr>
     );

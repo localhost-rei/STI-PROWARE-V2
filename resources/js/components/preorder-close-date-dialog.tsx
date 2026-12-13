@@ -1,8 +1,8 @@
 import { Form } from '@inertiajs/react';
-import { CalendarClock, LoaderCircle, X } from 'lucide-react';
+import { CalendarDays, CircleAlert, LoaderCircle, X } from 'lucide-react';
 import { useState } from 'react';
 import PreorderController from '@/actions/App/Http/Controllers/PreorderController';
-import InputError from '@/components/input-error';
+import { LINE_BUTTON, SOLID_BUTTON } from '@/components/new-look';
 import {
     Dialog,
     DialogClose,
@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dialog';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { confirmLeave } from '@/lib/back-guard';
+import { openCalendar } from '@/lib/open-calendar';
+import { cn } from '@/lib/utils';
 
 export type CloseDateTarget = {
     id: number;
@@ -22,10 +24,9 @@ export type CloseDateTarget = {
 };
 
 /**
- * The pop-up where the Specialist sets the payment dates of an item's
- * preorders: the first day buyers can pay, and the close date (the last day
- * to pay and to preorder). Buyers with unpaid preorders are told; those not
- * paid by the close date are dropped.
+ * Change Dates (the new look, 13 Dec 2026): the first day buyers can pay,
+ * and the close date (the last day to pay and to preorder). Buyers with
+ * unpaid preorders are told; those not paid by the close date are dropped.
  */
 export default function PreorderCloseDateDialog({
     product,
@@ -41,7 +42,7 @@ export default function PreorderCloseDateDialog({
             open={product !== null}
             onOpenChange={(open) => !open && confirmLeave(onClose)}
         >
-            <DialogContent className="gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-md [&>button:last-child]:hidden">
+            <DialogContent className="gap-0 overflow-hidden rounded-[22px] border-slate-200 p-0 sm:max-w-117.5 [&>button:last-child]:hidden">
                 {product && (
                     <PaymentDatesForm
                         key={product.id}
@@ -55,13 +56,30 @@ export default function PreorderCloseDateDialog({
     );
 }
 
-const dateInputClasses =
-    'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 aria-invalid:border-red-400 aria-invalid:ring-2 aria-invalid:ring-red-100';
+const dateInput =
+    'mt-1.5 block h-11 w-full cursor-pointer rounded-[10px] border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-950 transition outline-none hover:border-slate-300 focus:border-[#16397f] focus:ring-4 focus:ring-blue-100 aria-invalid:border-red-400 aria-invalid:ring-4 aria-invalid:ring-red-100';
+
+/** A problem with a date, under its box. */
+function Problem({ message }: { message?: string | null }) {
+    if (!message) {
+        return null;
+    }
+
+    return (
+        <p
+            role="alert"
+            className="mt-1.5 flex items-start gap-1.5 text-[13px] text-red-700"
+        >
+            <CircleAlert size={15} className="mt-0.5 shrink-0" />
+            {message}
+        </p>
+    );
+}
 
 /**
  * The two dates, checked as they are typed: a day that has passed, or a
  * close date before the start date, is refused at once, not only after
- * Save.
+ * Save Dates.
  */
 function PaymentDatesForm({
     product,
@@ -86,11 +104,11 @@ function PaymentDatesForm({
             : closeOn < payFrom
               ? 'The close date cannot be before the start date.'
               : null;
-    // Closing with changed dates asks first.
-    const unsaved = useUnsavedChanges(
+    const changed =
         payFrom !== (product.preorder_pay_from ?? today) ||
-            closeOn !== (product.preorders_close_on ?? ''),
-    );
+        closeOn !== (product.preorders_close_on ?? '');
+    // Closing with changed dates asks first.
+    const unsaved = useUnsavedChanges(changed);
 
     return (
         <Form
@@ -101,102 +119,109 @@ function PaymentDatesForm({
             {({ processing, errors }) => (
                 <>
                     {unsaved.prompt}
-                    <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-                        <div className="flex items-start gap-3">
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                                <CalendarClock size={22} />
-                            </span>
+                    <div className="px-6 pt-4.5 pb-4">
+                        <div className="flex items-start justify-between gap-3">
                             <div>
-                                <DialogTitle className="text-lg font-black text-slate-900">
-                                    Payment Dates
+                                <DialogTitle className="text-lg leading-6.5 font-semibold">
+                                    Change Dates
                                 </DialogTitle>
                                 <DialogDescription className="text-sm text-slate-500">
                                     {product.name}
                                 </DialogDescription>
                             </div>
+                            <DialogClose className="-mt-1.5 -mr-2 flex size-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                                <X size={20} />
+                                <span className="sr-only">Close</span>
+                            </DialogClose>
                         </div>
-                        <DialogClose className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
-                            <X size={20} />
-                            <span className="sr-only">Close</span>
-                        </DialogClose>
-                    </div>
 
-                    <div className="space-y-4 px-6 py-5">
-                        <label className="grid gap-1.5">
-                            <span className="text-sm font-black text-slate-700">
-                                Start date (buyers can pay from)
+                        <label className="mt-4 block text-sm font-medium">
+                            Start date{' '}
+                            <span className="font-normal text-slate-500">
+                                (buyers can pay from)
                             </span>
                             <input
                                 type="date"
                                 name="preorder_pay_from"
+                                data-test="pay-from"
                                 value={payFrom}
                                 onChange={(event) =>
                                     setPayFrom(event.target.value)
                                 }
+                                onClick={openCalendar}
                                 min={today}
                                 aria-invalid={
                                     fromProblem !== null ||
                                     Boolean(errors.preorder_pay_from)
                                 }
-                                className={dateInputClasses}
-                            />
-                            <InputError
-                                message={
-                                    fromProblem ?? errors.preorder_pay_from
-                                }
+                                className={dateInput}
                             />
                         </label>
-                        <label className="grid gap-1.5">
-                            <span className="text-sm font-black text-slate-700">
-                                Close date (last day to pay and to preorder)
+                        <Problem
+                            message={fromProblem ?? errors.preorder_pay_from}
+                        />
+
+                        <label className="mt-3.5 block text-sm font-medium">
+                            Close date{' '}
+                            <span className="font-normal text-slate-500">
+                                (last day to pay and to preorder)
                             </span>
                             <input
                                 type="date"
                                 name="preorders_close_on"
+                                data-test="close-on"
                                 value={closeOn}
                                 onChange={(event) =>
                                     setCloseOn(event.target.value)
                                 }
+                                onClick={openCalendar}
                                 min={payFrom || today}
                                 aria-invalid={
                                     closeProblem !== null ||
                                     Boolean(errors.preorders_close_on)
                                 }
-                                className={dateInputClasses}
-                            />
-                            <InputError
-                                message={
-                                    closeProblem ?? errors.preorders_close_on
-                                }
+                                className={dateInput}
                             />
                         </label>
-                        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+                        <Problem
+                            message={closeProblem ?? errors.preorders_close_on}
+                        />
+
+                        <p className="mt-3.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-5 text-amber-900">
                             Buyers with unpaid preorders are told to pay at the
                             cashier between these dates. Preorders not paid by
                             the end of the close date are dropped.
                         </p>
                     </div>
 
-                    <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
-                        <DialogClose className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50">
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-6 py-3.5">
+                        <DialogClose
+                            className={cn(LINE_BUTTON, 'h-9.5 px-4 text-sm')}
+                        >
                             Cancel
                         </DialogClose>
                         <button
                             type="submit"
+                            data-test="save-dates"
                             disabled={
                                 processing ||
                                 fromProblem !== null ||
                                 closeProblem !== null
                             }
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            className={cn(
+                                SOLID_BUTTON,
+                                'h-9.5 px-4 text-sm disabled:pointer-events-none disabled:opacity-40',
+                            )}
                         >
-                            {processing && (
+                            {processing ? (
                                 <LoaderCircle
-                                    size={17}
+                                    size={16}
                                     className="animate-spin"
                                 />
+                            ) : (
+                                <CalendarDays size={16} />
                             )}
-                            Save
+                            Save Dates
                         </button>
                     </div>
                 </>

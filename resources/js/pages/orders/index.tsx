@@ -333,10 +333,8 @@ export default function OrdersIndex({
                             <EmptyList
                                 filters={filters}
                                 onSearchAll={() => show({ show: 'all' })}
-                                onClear={() => {
-                                    setSearch('');
-                                    show({ search: null });
-                                }}
+                                // Emptying the box searches again by itself.
+                                onClear={() => setSearch('')}
                             />
                         ) : (
                             <>
