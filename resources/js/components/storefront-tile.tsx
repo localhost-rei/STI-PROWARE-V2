@@ -70,7 +70,7 @@ export default function StorefrontTile({
                 'group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm',
                 unavailable
                     ? 'opacity-70'
-                    : 'transition duration-200 hover:-translate-y-1.5 hover:border-[#0D6EFD] hover:shadow-xl hover:shadow-blue-500/20 active:translate-y-0 active:shadow-md motion-reduce:hover:translate-y-0',
+                    : 'transition duration-200 hover:-translate-y-1.5 hover:border-[#16397f] hover:shadow-xl hover:shadow-slate-900/15 active:translate-y-0 active:shadow-md motion-reduce:hover:translate-y-0',
                 className,
             )}
             aria-label={
@@ -156,7 +156,7 @@ export default function StorefrontTile({
                     )}
                 </div>
 
-                <h3 className="line-clamp-2 min-h-13 px-3 pt-3 text-sm leading-5 font-bold text-slate-900 group-hover:text-blue-700 md:line-clamp-1 md:min-h-0 md:pt-2.5">
+                <h3 className="line-clamp-2 min-h-13 px-3 pt-3 text-sm leading-5 font-bold text-slate-900 group-hover:text-[#16397f] md:line-clamp-1 md:min-h-0 md:pt-2.5">
                     {product.name}
                 </h3>
             </button>
@@ -240,7 +240,7 @@ export default function StorefrontTile({
                             'mt-auto inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-black shadow-sm transition hover:shadow-md active:scale-95 md:h-9',
                             takesPreorders
                                 ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
-                                : 'bg-[#0D6EFD] text-white hover:bg-blue-700',
+                                : 'bg-[#0f172a] text-white hover:bg-slate-700',
                         )}
                     >
                         {takesPreorders ? (
@@ -320,7 +320,10 @@ export function PriceLines({
                             <span className="text-xs text-slate-500">From</span>
                         )}
                         <span
-                            className={cn('font-black text-blue-700', mainSize)}
+                            className={cn(
+                                'font-black text-[#0b1f4d]',
+                                mainSize,
+                            )}
                         >
                             {formatPeso(price.piece_centavos)}
                         </span>
@@ -342,7 +345,7 @@ export function PriceLines({
                             'font-black',
                             pack.sale_price_centavos !== null
                                 ? 'text-slate-900'
-                                : 'text-blue-700',
+                                : 'text-[#0b1f4d]',
                             price.piece_centavos === null
                                 ? mainSize
                                 : 'text-sm',

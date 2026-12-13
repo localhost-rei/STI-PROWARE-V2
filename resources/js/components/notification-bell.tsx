@@ -24,9 +24,12 @@ import { isBuyer } from '@/lib/roles';
  */
 export default function NotificationBell({
     onNavy = false,
+    onStoreBar = false,
 }: {
     /** In a box like the other buttons of the new look's navy top bar. */
     onNavy?: boolean;
+    /** Round, like the other buttons of the store's navy top bar. */
+    onStoreBar?: boolean;
 }) {
     const { notifications, auth } = usePage().props;
 
@@ -45,14 +48,18 @@ export default function NotificationBell({
                     className={
                         onNavy
                             ? cn(TOP_BAR_BUTTON, 'relative flex w-10.5')
-                            : 'relative flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition outline-none hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-300'
+                            : onStoreBar
+                              ? 'relative flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60'
+                              : 'relative flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm transition outline-none hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-300'
                     }
                     data-test="notification-bell"
                 >
                     <Bell
                         size={onNavy ? 21 : 20}
                         className={cn(
-                            onNavy && unreadCount > 0 && 'text-[#FFD400]',
+                            (onNavy || onStoreBar) &&
+                                unreadCount > 0 &&
+                                'text-[#FFD400]',
                         )}
                     />
                     <span className="sr-only">Notifications</span>
@@ -62,7 +69,9 @@ export default function NotificationBell({
                                 'absolute flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-black text-white',
                                 onNavy
                                     ? '-top-1.75 -right-1.75 border-2 border-[#0b1f4d]'
-                                    : '-top-1 -right-1',
+                                    : onStoreBar
+                                      ? '-top-1 -right-1 ring-2 ring-[#0b1f4d]'
+                                      : '-top-1 -right-1',
                             )}
                         >
                             {unreadCount > 99 ? '99+' : unreadCount}

@@ -182,7 +182,7 @@ export default function StoreDeck({
                                     {formatPeso(product.price.sale_centavos)}
                                 </span>
                             ) : (
-                                <span className="block text-[0.94rem] font-black text-blue-700">
+                                <span className="block text-[0.94rem] font-black text-[#0b1f4d]">
                                     {deckPrice(product)}
                                 </span>
                             )}

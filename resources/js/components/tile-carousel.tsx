@@ -19,7 +19,7 @@ export default function TileCarousel({
     label,
     tiles,
     perSet = { phone: 2, computer: 6 },
-    dotClassName = 'bg-[#0D6EFD]',
+    dotClassName = 'bg-[#0b1f4d]',
 }: {
     label: string;
     tiles: ReactNode[];

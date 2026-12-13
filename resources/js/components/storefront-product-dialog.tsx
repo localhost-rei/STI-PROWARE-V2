@@ -384,7 +384,7 @@ export default function StorefrontProductDialog({
                                             'inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition',
                                             takesPreorders
                                                 ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
-                                                : 'bg-[#0D6EFD] text-white hover:bg-blue-700',
+                                                : 'bg-[#0f172a] text-white hover:bg-slate-700',
                                         )}
                                     >
                                         {takesPreorders ? (

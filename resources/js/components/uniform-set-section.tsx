@@ -44,7 +44,7 @@ export default function UniformSetSection({
             className="scroll-mt-30"
         >
             <h2 className="mb-2.5 flex items-center gap-2.5 text-xl font-black tracking-tight text-slate-900">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0D6EFD] text-white">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0b1f4d] text-white">
                     <Shirt className="size-5" />
                 </span>
                 Uniform Sets
@@ -86,7 +86,7 @@ export default function UniformSetSection({
                                         From
                                     </span>
                                 )}
-                                <span className="text-base font-black text-blue-700">
+                                <span className="text-base font-black text-[#0b1f4d]">
                                     {formatPeso(set.price_centavos)}
                                 </span>
                                 <span className="text-xs text-slate-500">
@@ -100,7 +100,7 @@ export default function UniformSetSection({
                                         ? openSignIn()
                                         : setBuying(set)
                                 }
-                                className="mt-auto inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0D6EFD] px-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]"
+                                className="mt-auto inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0f172a] px-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]"
                             >
                                 <Shirt size={16} />
                                 Buy the Set
@@ -347,7 +347,7 @@ function SetPicker({
                         quantity < 1 ||
                         quantity > Math.max(most, 1)
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-3 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-3 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {processing ? (
                         <LoaderCircle size={17} className="animate-spin" />
@@ -390,7 +390,7 @@ function ChipRow({
                         className={cn(
                             'min-w-14 rounded-xl border px-3 py-2 text-sm font-bold transition',
                             chip.chosen
-                                ? 'border-[#0D6EFD] bg-blue-50 text-blue-800'
+                                ? 'border-[#0f172a] bg-slate-100 text-slate-900'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
                             chip.disabled &&
                                 'cursor-not-allowed border-dashed bg-slate-50 text-slate-400 line-through hover:border-slate-200',

@@ -104,9 +104,9 @@ export default function OptionRow<V extends PickableVariant>({
                                 solid && chosen && out
                                     ? 'border-amber-500 bg-amber-50 text-amber-900'
                                     : solid && chosen
-                                      ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
+                                      ? 'border-[#0f172a] bg-[#0f172a] text-white'
                                       : solid
-                                        ? 'border-slate-300 bg-white text-slate-800 hover:border-[#0D6EFD] hover:bg-[#F5F9FF] hover:text-blue-700'
+                                        ? 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50'
                                         : chosen
                                           ? tone === 'amber'
                                               ? 'border-amber-500 bg-amber-50 text-amber-900'

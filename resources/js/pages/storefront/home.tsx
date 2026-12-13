@@ -255,7 +255,7 @@ function WelcomeBanner({
         .slice(0, 2);
 
     return (
-        <section className="grid items-center gap-8 overflow-hidden rounded-3xl bg-[#0D4FB8] px-6 py-8 text-white md:px-12 lg:h-60 lg:grid-cols-[26rem_minmax(0,1fr)] lg:gap-4 lg:overflow-visible lg:py-0">
+        <section className="grid items-center gap-8 overflow-hidden rounded-3xl bg-[linear-gradient(115deg,#0b1f4d_0%,#16397f_60%,#2160c9_100%)] px-6 py-8 text-white md:px-12 lg:h-60 lg:grid-cols-[26rem_minmax(0,1fr)] lg:gap-4 lg:overflow-visible lg:py-0">
             <div>
                 <h1 className="text-3xl leading-tight font-black tracking-tight md:text-[2rem]">
                     {buyerName ? (
@@ -268,7 +268,7 @@ function WelcomeBanner({
                         'Official STI merchandise'
                     )}
                 </h1>
-                <p className="mt-2 text-[0.94rem] leading-6 text-blue-100">
+                <p className="mt-2 text-[0.94rem] leading-6 text-white/80">
                     {isStaff
                         ? 'You are signed in as PROWARE personnel, so you can browse but not buy. Only students and STI staff can buy.'
                         : (waiting[0]?.text ??
@@ -663,7 +663,7 @@ function MerchandiseFeed({
             <SectionTitle
                 icon={Store}
                 title="All Merchandise"
-                iconClassName="bg-[#0D6EFD] text-white"
+                iconClassName="bg-[#0b1f4d] text-white"
             />
 
             <div className="sticky top-27 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
@@ -682,8 +682,8 @@ function MerchandiseFeed({
                             className={cn(
                                 'h-10 shrink-0 rounded-lg border px-3.5 text-sm font-bold whitespace-nowrap transition',
                                 filters.type === type.value
-                                    ? 'border-[#0D6EFD] bg-[#0D6EFD] text-white'
-                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-700',
+                                    ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                             )}
                         >
                             {type.label}
@@ -720,7 +720,7 @@ function MerchandiseFeed({
                         onClick={() =>
                             showStorefront({ ...filters, search: null })
                         }
-                        className="inline-flex h-10 items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 text-sm font-black text-blue-700 transition hover:bg-blue-100"
+                        className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-4 text-sm font-black text-[#0b1f4d] transition hover:bg-slate-200"
                     >
                         <Search size={15} />
                         &ldquo;{filters.search}&rdquo;
@@ -769,7 +769,7 @@ function MerchandiseFeed({
                                 view: filters.view,
                             })
                         }
-                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0D6EFD] px-5 py-2.5 text-sm font-black text-white hover:bg-blue-700"
+                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0f172a] px-5 py-2.5 text-sm font-black text-white hover:bg-slate-700"
                     >
                         <X size={16} />
                         Show all merchandise
