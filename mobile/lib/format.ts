@@ -40,6 +40,40 @@ export function formatDate(value: string | null): string {
     return `${MONTHS[month - 1]} ${day}, ${year}`;
 }
 
+/**
+ * How long ago a notice came, in the phone's time: "Just now", "10 min ago",
+ * "2 h ago" (today), "Yesterday, 3:42 PM", "Dec 18, 1:19 PM", and the year
+ * when it is not this year.
+ */
+export function formatWhen(value: string | null, now: Date = new Date()): string {
+    if (!value) {
+        return '';
+    }
+
+    const date = new Date(value);
+    const minutes = Math.floor((now.getTime() - date.getTime()) / 60000);
+    const clock = `${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')} ${date.getHours() < 12 ? 'AM' : 'PM'}`;
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+    if (minutes < 1) {
+        return 'Just now';
+    }
+
+    if (minutes < 60) {
+        return `${minutes} min ago`;
+    }
+
+    if (date.getTime() >= startOfToday) {
+        return `${Math.floor(minutes / 60)} h ago`;
+    }
+
+    if (date.getTime() >= startOfToday - 86400000) {
+        return `Yesterday, ${clock}`;
+    }
+
+    return `${MONTHS[date.getMonth()]} ${date.getDate()}${date.getFullYear() === now.getFullYear() ? '' : `, ${date.getFullYear()}`}, ${clock}`;
+}
+
 /** An ISO moment -> "Oct 6, 2026, 2:05 PM" in the phone's time. */
 export function formatDateTime(value: string | null): string {
     if (!value) {
