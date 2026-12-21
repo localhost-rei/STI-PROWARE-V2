@@ -166,6 +166,37 @@ test('the heart is refused for a full wishlist, a Draft item, a guest and staff'
     expect(WishlistItem::count())->toBe(Wishlist::MAX_ITEMS);
 });
 
+test('the phone app\'s heart saves and takes out an item, and the store says which items are saved', function () {
+    $this->getJson(route('api.v1.storefront.home'))->assertJsonPath('wishlisted_ids', []);
+
+    Sanctum::actingAs($this->student);
+    $this->postJson(route('api.v1.wishlist.toggle', $this->shirt))
+        ->assertOk()
+        ->assertJsonPath('message', 'STI Shirt has been added to your wishlist.')
+        ->assertJsonPath('wishlisted_ids', [$this->shirt->id]);
+    WishlistItem::factory()->create(['product_id' => Product::factory()->create()->id]);
+    $this->getJson(route('api.v1.storefront.home'))->assertJsonPath('wishlisted_ids', [$this->shirt->id]);
+
+    $this->postJson(route('api.v1.wishlist.toggle', $this->shirt))
+        ->assertJsonPath('message', 'STI Shirt has been removed from your wishlist.')
+        ->assertJsonPath('wishlisted_ids', []);
+});
+
+test('the phone app\'s heart is refused for a full wishlist, a Draft item, a guest and staff', function () {
+    $this->postJson(route('api.v1.wishlist.toggle', $this->shirt))->assertUnauthorized();
+    Sanctum::actingAs(User::factory()->specialist()->create());
+    $this->postJson(route('api.v1.wishlist.toggle', $this->shirt))->assertForbidden();
+
+    Sanctum::actingAs($this->student);
+    WishlistItem::factory()->count(Wishlist::MAX_ITEMS)->for($this->student, 'buyer')->create();
+    $this->postJson(route('api.v1.wishlist.toggle', $this->shirt))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Your wishlist can have up to 100 items. Remove some first.');
+    $this->postJson(route('api.v1.wishlist.toggle', Product::factory()->create(['status' => ProductStatus::Draft])))->assertNotFound();
+
+    expect(WishlistItem::count())->toBe(Wishlist::MAX_ITEMS);
+});
+
 test('My Wishlist gives the sizes to choose from only for items that can be added to the cart', function () {
     // M is saved and sold out, but S can still be chosen.
     WishlistItem::factory()->for($this->student, 'buyer')->create(['product_id' => $this->shirt->id, 'product_variant_id' => $this->medium->id]);

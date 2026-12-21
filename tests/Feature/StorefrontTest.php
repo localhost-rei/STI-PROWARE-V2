@@ -369,6 +369,31 @@ test('a section opened on its own shows more than the 20 of its carousel, and a 
     $this->get('/?view=preorder&search=hoodie')->assertInertia(fn (Assert $page) => $page->where('filters.view', null));
 });
 
+test('the phone app narrows All Merchandise to a type, opens On Sale or Preorder in full, and gets the types and banner cards', function () {
+    shopProduct('STI Tote Bag', 5, ['store_type' => StoreType::BagsCaps]);
+    shopProduct('STI Mug', 5, ['store_type' => StoreType::TumblersMugs]);
+    foreach (range(1, 22) as $number) {
+        shopProduct("Hoodie {$number}", 0, ['status' => ProductStatus::Preorder], received: false);
+    }
+    tap(shopProduct('Banner Cap', 5), fn (Product $product) => ProductPhoto::factory()->for($product)->create());
+
+    $this->getJson(route('api.v1.storefront.merchandise', ['type' => 'bags_caps']))
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.name', 'STI Tote Bag');
+    $this->getJson(route('api.v1.storefront.merchandise', ['type' => 'food']))
+        ->assertJsonValidationErrors(['type' => 'Choose Uniforms, Clothing, Bags & Caps, Tumblers & Mugs, School Supplies or Accessories.']);
+
+    $this->getJson(route('api.v1.storefront.home'))
+        ->assertJsonCount(20, 'coming_soon')
+        ->assertJsonCount(6, 'types')
+        ->assertJsonPath('types.0', ['value' => 'uniforms', 'label' => 'Uniforms'])
+        ->assertJsonPath('deck.0.name', 'Banner Cap');
+    $this->getJson(route('api.v1.storefront.home', ['view' => 'preorder']))
+        ->assertJsonCount(22, 'coming_soon')
+        ->assertJsonCount(0, 'deck');
+    $this->getJson(route('api.v1.storefront.home', ['search' => 'cap']))->assertJsonCount(0, 'deck');
+});
+
 test('the banner cards are the best sellers first, then the rest, only with a photo and stock', function () {
     $withPhoto = fn (string $name, int $stock, array $more = []): Product => tap(shopProduct($name, $stock, $more), fn (Product $product) => ProductPhoto::factory()->for($product)->create());
     $withPhoto('Newer Cap', 5, ['created_at' => now()]);
