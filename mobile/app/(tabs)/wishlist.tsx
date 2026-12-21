@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowLeft, CalendarClock, Heart, ImageIcon, ShoppingCart, Trash2 } from 'lucide-react-native';
+import { CalendarClock, Heart, ImageIcon, ShoppingCart, Trash2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
 import PriceLines from '@/components/PriceLines';
+import SignInPrompt from '@/components/SignInPrompt';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
@@ -21,12 +22,28 @@ const TONES: Record<WishlistRow['status_tone'], string> = {
 };
 
 /**
+ * The Wishlist tab (21 Dec 2026): the buyer's wishlist, or Sign in while
+ * browsing without an account.
+ */
+export default function WishlistTab() {
+    const { user } = useAuth();
+
+    return user ? (
+        <WishlistScreen />
+    ) : (
+        <SignInPrompt title="Wishlist" icon={<Heart size={28} color="#2563eb" />}>
+            Sign in with your STI email to save items to buy later.
+        </SignInPrompt>
+    );
+}
+
+/**
  * My Wishlist, as on the website (panel revision, 20 Nov 2026): items saved
  * to buy later, newest first, with today's price and how many are left. Add
  * to Cart opens the item with its Add to Cart sheet and the saved size
  * chosen; a sold-out or Coming Soon item can be preordered. Nothing is held.
  */
-export default function WishlistScreen() {
+function WishlistScreen() {
     const insets = useSafeAreaInsets();
     const { request } = useAuth();
     const [items, setItems] = useState<WishlistRow[] | null>(null);
@@ -87,14 +104,6 @@ export default function WishlistScreen() {
 
     const header = (
         <View className="gap-3 pb-2">
-            <Pressable
-                onPress={() => router.back()}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
-            >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
-            </Pressable>
             <Text className="font-sans-bold text-2xl text-slate-900">My Wishlist</Text>
             <Text className="font-sans text-sm text-slate-500">
                 Items you saved to buy later. They are not held for you, so check how many are left.
@@ -129,7 +138,7 @@ export default function WishlistScreen() {
                         <Heart size={40} color="#cbd5e1" />
                         <Text className="mt-3 font-sans-bold text-lg text-slate-800">Your wishlist is empty</Text>
                         <Text className="mt-1 text-center font-sans text-sm text-slate-500">
-                            In an item's Add to Cart sheet, tap Add to Wishlist to save it for later.
+                            Tap the heart on an item, or Add to Wishlist in its Add to Cart sheet, to save it for later.
                         </Text>
                     </View>
                 )

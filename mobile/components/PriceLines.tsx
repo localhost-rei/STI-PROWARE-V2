@@ -11,13 +11,17 @@ export default function PriceLines({
     price,
     large = false,
     small = false,
+    navy = false,
 }: {
     price: StorefrontPrice;
     large?: boolean;
     /** For narrow tiles (3 in a row). */
     small?: boolean;
+    /** The store's new look (Home): navy prices instead of blue. */
+    navy?: boolean;
 }) {
     const mainSize = large ? 'text-2xl' : small ? 'text-sm' : 'text-base';
+    const priceColor = navy ? 'text-[#0b1f4d]' : 'text-blue-700';
 
     return (
         <View className="gap-0.5">
@@ -44,7 +48,7 @@ export default function PriceLines({
                                 From
                             </Text>
                         )}
-                        <Text className={`font-sans-bold text-blue-700 ${mainSize}`}>
+                        <Text className={`font-sans-bold ${priceColor} ${mainSize}`}>
                             {formatPeso(price.piece_centavos)}
                         </Text>
                         <Text className="font-sans text-xs text-slate-500">/ pc</Text>
@@ -62,7 +66,7 @@ export default function PriceLines({
                         </Text>
                     )}
                     <Text
-                        className={`font-sans-bold ${pack.sale_price_centavos !== null ? 'text-slate-900' : 'text-blue-700'} ${price.piece_centavos === null ? mainSize : 'text-sm'}`}
+                        className={`font-sans-bold ${pack.sale_price_centavos !== null ? 'text-slate-900' : priceColor} ${price.piece_centavos === null ? mainSize : 'text-sm'}`}
                     >
                         {formatPeso(pack.sale_price_centavos ?? pack.price_centavos)}
                     </Text>
