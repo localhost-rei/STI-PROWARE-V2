@@ -59,6 +59,7 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
 
         Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
         Route::post('products/{product}/wishlist', [WishlistController::class, 'store'])->name('wishlist.store');
+        Route::post('products/{product}/wishlist-heart', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
         Route::delete('wishlist/{wishlistItem}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
         Route::post('cart/{cartItem}/wishlist', [WishlistController::class, 'moveFromCart'])->name('wishlist.move-from-cart');
 

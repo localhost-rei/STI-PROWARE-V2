@@ -796,6 +796,12 @@ export type StorefrontHome = {
     most_per_item?: number;
     /** The store pop-up, never narrowed by the search. */
     spotlight: StorefrontSpotlightItem[];
+    /** The banner's changing cards; empty while searching or with a section opened on its own. */
+    deck: StorefrontTileProduct[];
+    /** The types All Merchandise can be narrowed to (Uniforms, Clothing…). */
+    types: { value: string; label: string }[];
+    /** The products in the buyer's wishlist: their hearts are filled. */
+    wishlisted_ids: number[];
 };
 
 /** One item in a buyer's wishlist (the website's Wishlist::view). */

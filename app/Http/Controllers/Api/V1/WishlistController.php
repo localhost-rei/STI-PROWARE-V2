@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AddToWishlistRequest;
 use App\Models\CartItem;
@@ -29,6 +30,23 @@ class WishlistController extends Controller
         $message = $wishlist->add($request->user(), $request->product(), $request->variant());
 
         return response()->json(['message' => $message, 'items' => Wishlist::view($request->user())], 201);
+    }
+
+    /**
+     * The heart on a product's tile, like the website's: saves it without a
+     * size, or takes out every saved size of it. Answers with the items now
+     * in the wishlist, for the filled hearts.
+     */
+    public function toggle(Request $request, Product $product, Wishlist $wishlist): JsonResponse
+    {
+        abort_if($product->status === ProductStatus::Draft, 404);
+
+        $message = $wishlist->toggle($request->user(), $product);
+
+        return response()->json([
+            'message' => $message,
+            'wishlisted_ids' => $request->user()->wishlistItems()->distinct()->pluck('product_id')->all(),
+        ]);
     }
 
     public function destroy(Request $request, WishlistItem $wishlistItem, Wishlist $wishlist): JsonResponse

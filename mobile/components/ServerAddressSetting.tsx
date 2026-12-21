@@ -16,7 +16,12 @@ import {
  * the app be used on a different Wi-Fi (the laptop has a new address there)
  * without building the app again.
  */
-export default function ServerAddressSetting() {
+export default function ServerAddressSetting({
+    onDark = false,
+}: {
+    /** Shown on a dark background (the sign-in photo): light text. */
+    onDark?: boolean;
+}) {
     const [open, setOpen] = useState(false);
     const [text, setText] = useState('');
     const [current, setCurrent] = useState(getApiUrl());
@@ -88,11 +93,15 @@ export default function ServerAddressSetting() {
                 hitSlop={8}
                 className="flex-row items-center gap-1.5"
             >
-                <Server size={13} color="#94a3b8" />
+                <Server size={13} color={onDark ? '#cbd5e1' : '#94a3b8'} />
 
-                <Text className="font-sans text-xs text-slate-400">
+                <Text
+                    className={`font-sans text-xs ${onDark ? 'text-slate-300' : 'text-slate-400'}`}
+                >
                     Server: {describeServer(current)} ·{' '}
-                    <Text className="font-sans-semibold text-brand">
+                    <Text
+                        className={`font-sans-semibold ${onDark ? 'text-[#FFD400]' : 'text-brand'}`}
+                    >
                         {open ? 'Close' : 'Change'}
                     </Text>
                 </Text>
