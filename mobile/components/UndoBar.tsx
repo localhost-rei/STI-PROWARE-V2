@@ -13,16 +13,19 @@ export type BarMessage = {
  * The navy bar above the bottom menu (Wishlist, 21 Dec 2026, the user's
  * choice): a green tick and the message, with Undo after a change that can
  * be taken back, or a red sign and a close button when something failed.
- * The screen decides how long it stays.
+ * The screen decides how long it stays. `bottom` lifts it above the phone's
+ * gesture bar on screens without the bottom menu.
  */
 export default function UndoBar({
     bar,
     onUndo,
     onClose,
+    bottom = 0,
 }: {
     bar: BarMessage;
     onUndo?: () => void;
     onClose: () => void;
+    bottom?: number;
 }) {
     const shown = useRef(new Animated.Value(0)).current;
 
@@ -36,8 +39,9 @@ export default function UndoBar({
     return (
         <Animated.View
             accessibilityLiveRegion="polite"
-            className="absolute bottom-3 left-3 right-3 flex-row items-center gap-3 rounded-xl py-3 pl-3.5 pr-3"
+            className="absolute left-3 right-3 flex-row items-center gap-3 rounded-xl py-3 pl-3.5 pr-3"
             style={{
+                bottom: 12 + bottom,
                 backgroundColor: NAVY,
                 opacity: shown,
                 transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],

@@ -14,19 +14,21 @@ use Illuminate\Http\Request;
 class NotificationController extends Controller
 {
     /**
-     * Newest first, 20 at a time, with how many are unread.
+     * Newest first, 20 at a time, with how many there are and how many are
+     * unread. `?unread=1` lists only the unread ones (the app's Unread button).
      */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        $page = $user->notifications()
+        $page = ($request->boolean('unread') ? $user->unreadNotifications() : $user->notifications())
             ->latest()
             ->paginate(20)
             ->through(NotificationRow::of(...));
 
         return response()->json([
             ...$page->toArray(),
+            'all_count' => $user->notifications()->count(),
             'unread_count' => $user->unreadNotifications()->count(),
         ]);
     }

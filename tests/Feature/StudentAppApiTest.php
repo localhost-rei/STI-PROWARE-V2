@@ -329,3 +329,23 @@ test('the app lists the student\'s notifications and marks them read', function 
     $this->postJson(route('api.v1.notifications.read', $page->json('data.0.id')))->assertJsonPath('unread_count', 1);
     $this->postJson(route('api.v1.notifications.read-all'))->assertJsonPath('unread_count', 0);
 });
+
+test('the app\'s Unread button lists only the unread notifications, with both counts', function () {
+    $order = Order::factory()->for($this->student, 'student')->create();
+    $this->student->notify(new OrderReleased($order));
+    $this->travel(5)->minutes();
+    $this->student->notify(new OrderReleased($order));
+    $read = $this->student->notifications()->latest()->first();
+    $read->markAsRead();
+    Sanctum::actingAs($this->student);
+
+    $unread = $this->getJson(route('api.v1.notifications.index', ['unread' => 1]))
+        ->assertOk()
+        ->assertJsonPath('all_count', 2)
+        ->assertJsonPath('unread_count', 1)
+        ->json('data');
+
+    expect($unread)->toHaveCount(1)
+        ->and($unread[0]['id'])->not->toBe($read->id);
+    $this->getJson(route('api.v1.notifications.index'))->assertJsonCount(2, 'data');
+});
