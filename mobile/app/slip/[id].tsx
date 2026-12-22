@@ -1,23 +1,29 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Ban, CircleCheck, Clock } from 'lucide-react-native';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowLeft, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SvgXml } from 'react-native-svg';
 
-import IssuanceSlipCard from '@/components/IssuanceSlipCard';
+import IssuanceSlipTicket, { SLIP_TONES } from '@/components/IssuanceSlipTicket';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatPeso } from '@/lib/format';
+import { orderStatus } from '@/lib/order-status';
 import type { IssuanceSlipData } from '@/lib/types';
 import { useBackFromOrder } from '@/lib/use-back-from-order';
+import { useLiveReload } from '@/lib/use-live-reload';
+
+const NAVY = '#0b1f4d';
 
 /**
- * The student's issuance slip for an order, like the website's: show it at
- * the PROWARE office, where the Specialist scans its QR, the student pays,
- * and the items are released. Above it, what to do next in V1's colors:
- * amber waiting, green ready or released, red cancelled.
+ * The buyer's issuance slip for an order: first the big QR the PROWARE
+ * office scans, with the order number, its status and what to do next;
+ * Show the Full Slip opens the slip itself under it (hidden each time the
+ * page opens). Cancelled: the QR is greyed out.
  */
 export default function SlipScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,6 +32,7 @@ export default function SlipScreen() {
     const [slip, setSlip] = useState<IssuanceSlipData | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [showFull, setShowFull] = useState(false);
 
     const load = useCallback(async (): Promise<void> => {
         try {
@@ -44,7 +51,10 @@ export default function SlipScreen() {
         void load();
     }, [load]);
 
-    // After the Specialist releases it, pulling down shows RELEASED.
+    // Up to date by itself while the order is open: once the office
+    // releases it, the slip shows Released without reloading.
+    useLiveReload(load, slip?.status === 'placed' || slip?.status === 'paid');
+
     const pullToRefresh = async (): Promise<void> => {
         setRefreshing(true);
         await load();
@@ -56,101 +66,103 @@ export default function SlipScreen() {
     const goBack = useBackFromOrder(released);
 
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{
-                paddingTop: insets.top + 12,
-                paddingBottom: insets.bottom + 32,
-                paddingHorizontal: 16,
-                gap: 16,
-            }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
-        >
-            <Pressable
-                onPress={goBack}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4 pb-4">
+                <Pressable
+                    onPress={goBack}
+                    accessibilityRole="button"
+                    accessibilityLabel={released ? 'Back to the store' : 'Back'}
+                    hitSlop={6}
+                    className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                >
+                    <ArrowLeft size={20} color="#ffffff" />
+                </Pressable>
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-xl text-white">Issuance Slip</Text>
+                    {slip?.number && <Text className="font-sans text-xs text-slate-300">Order {slip.number}</Text>}
+                </View>
+            </View>
+
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">{released ? 'Back to the store' : 'Back'}</Text>
-            </Pressable>
+                {loadError && slip === null ? (
+                    <LoadError message={loadError} onRetry={load} className="" />
+                ) : slip === null ? (
+                    <LoadingState />
+                ) : (
+                    <>
+                        <QrCard slip={slip} />
 
-            {loadError && slip === null ? (
-                <LoadError message={loadError} onRetry={load} className="" />
-            ) : slip === null ? (
-                <LoadingState />
-            ) : (
-                <>
-                    <View>
-                        <Text className="font-sans-bold text-2xl text-slate-900">Issuance Slip</Text>
-                        <Text className="font-sans text-sm text-slate-500">
-                            Order {slip.number}. Show it at the cashier to pay, and at the PROWARE office to claim your items.
-                        </Text>
-                    </View>
+                        <Pressable
+                            onPress={() => setShowFull((shown) => !shown)}
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: showFull }}
+                            className="h-12 flex-row items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white active:bg-slate-100"
+                        >
+                            <ReceiptText size={18} color={NAVY} />
+                            <Text style={{ color: NAVY }} className="font-sans-bold text-[15px]">
+                                {showFull ? 'Hide the Full Slip' : 'Show the Full Slip'}
+                            </Text>
+                            {showFull ? <ChevronUp size={18} color={NAVY} /> : <ChevronDown size={18} color={NAVY} />}
+                        </Pressable>
 
-                    <SlipNextStep slip={slip} />
-
-                    <IssuanceSlipCard slip={slip} />
-                </>
-            )}
-        </ScrollView>
-    );
-}
-
-function SlipNextStep({ slip }: { slip: IssuanceSlipData }) {
-    switch (slip.status) {
-        case 'placed':
-            return (
-                <Notice tone="amber" icon={<Clock size={20} color="#b45309" />}>
-                    Pay <Text className="font-sans-bold">{formatPeso(slip.total_centavos)}</Text> at the cashier
-                    with this slip, then claim your items at the PROWARE office. First to pay, first served.
-                </Notice>
-            );
-        case 'paid':
-            return (
-                <Notice tone="green" icon={<CircleCheck size={20} color="#047857" />}>
-                    Payment of <Text className="font-sans-bold">{formatPeso(slip.total_centavos)}</Text> has been received.
-                    Your items are reserved; present this slip at the PROWARE office to claim them.
-                </Notice>
-            );
-        case 'picked_up':
-            return (
-                <Notice tone="green" icon={<CircleCheck size={20} color="#047857" />}>
-                    Released on <Text className="font-sans-bold">{formatDate(slip.released_on)}</Text>
-                    {slip.issued_by ? ` by ${slip.issued_by}` : ''}. Keep this slip as proof that the items were released to you; your Payment Receipt is your proof of payment.
-                </Notice>
-            );
-        default:
-            return (
-                <Notice tone="red" icon={<Ban size={20} color="#b91c1c" />}>
-                    This order was cancelled, so this slip can no longer be used.
-                </Notice>
-            );
-    }
-}
-
-function Notice({
-    tone,
-    icon,
-    children,
-}: {
-    tone: 'amber' | 'green' | 'red';
-    icon: ReactNode;
-    children: ReactNode;
-}) {
-    const classes = {
-        amber: ['border-amber-200 bg-amber-50', 'text-amber-900', '#f59e0b'],
-        green: ['border-emerald-200 bg-emerald-50', 'text-emerald-900', '#10b981'],
-        red: ['border-red-200 bg-red-50', 'text-red-900', '#f87171'],
-    }[tone];
-
-    return (
-        <View
-            style={{ borderLeftWidth: 5, borderLeftColor: classes[2] }}
-            className={`flex-row items-start gap-3 rounded-2xl border px-4 py-3 ${classes[0]}`}
-        >
-            {icon}
-            <Text className={`flex-1 font-sans text-sm leading-5 ${classes[1]}`}>{children}</Text>
+                        {showFull && (
+                            <IssuanceSlipTicket slip={slip} statusText={orderStatus(slip).text} receipt={slip.receipt ?? null} />
+                        )}
+                    </>
+                )}
+            </ScrollView>
         </View>
     );
+}
+
+/** The big QR the PROWARE office scans, the order number, status and one line. */
+function QrCard({ slip }: { slip: IssuanceSlipData }) {
+    const status = orderStatus(slip);
+    const tone = SLIP_TONES[slip.status];
+    const cancelled = slip.status === 'cancelled';
+
+    return (
+        <View className="items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-5">
+            {slip.qr_svg ? (
+                <View style={{ opacity: cancelled ? 0.15 : 1 }}>
+                    <SvgXml xml={slip.qr_svg} width={230} height={230} />
+                </View>
+            ) : (
+                <Text className="py-6 text-center font-sans text-sm text-slate-500">
+                    This older order has no QR. Show the order number at the PROWARE office.
+                </Text>
+            )}
+            <Text style={{ color: NAVY }} className="font-sans-bold text-2xl">
+                {slip.number}
+            </Text>
+            <View className={`rounded-full px-3 py-1 ${status.box}`}>
+                <Text className={`font-sans-bold text-xs ${status.word}`}>{status.text}</Text>
+            </View>
+            <Text
+                style={{ color: slip.status === 'paid' ? '#64748b' : tone.note }}
+                className="text-center font-sans-semibold text-[13px] leading-5"
+            >
+                {qrLine(slip)}
+            </Text>
+        </View>
+    );
+}
+
+function qrLine(slip: IssuanceSlipData): string {
+    switch (slip.status) {
+        case 'placed':
+            return `Pay ${formatPeso(slip.total_centavos)} at the cashier with this slip.\nFirst to pay, first served.`;
+        case 'paid':
+            return 'Scan at the PROWARE office';
+        case 'picked_up':
+            return `Released ${formatDate(slip.released_on)} · keep this as proof`;
+        default:
+            return 'This order was cancelled, so this slip can no longer be used.';
+    }
 }

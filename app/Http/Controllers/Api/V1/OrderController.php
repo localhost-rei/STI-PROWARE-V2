@@ -56,13 +56,17 @@ class OrderController extends Controller
     }
 
     /**
-     * The order's issuance slip with its QR, to show the Specialist.
+     * The order's issuance slip with its QR, to show the Specialist, and the
+     * link to its Payment Receipt once paid.
      */
     public function slip(Request $request, Order $order): JsonResponse
     {
         abort_unless($order->user_id === $request->user()->id, 404);
 
-        return response()->json(IssuanceSlip::of($order->load(['items', 'student', 'handler'])));
+        return response()->json([
+            ...IssuanceSlip::of($order->load(['items', 'student', 'handler'])),
+            'receipt' => CashierRecords::receiptLinkFor($order),
+        ]);
     }
 
     /**
