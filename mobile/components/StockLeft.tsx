@@ -33,7 +33,7 @@ export function stockLeft(variant: StorefrontVariant): { text: string; tone: str
  * `after` adds a few words to "None left" (e.g. "you can preorder it").
  */
 export function PiecesLeft({ variant, after }: { variant: StorefrontVariant; after?: string }) {
-    if (variant.availability === 'sold_out') {
+    if (variant.availability === 'sold_out' || variant.stock_pieces <= 0) {
         return (
             <View className="flex-row items-center gap-1.5">
                 <Ban size={15} color="#dc2626" />
