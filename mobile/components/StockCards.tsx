@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { Crown, Megaphone, TrendingUp, TriangleAlert, type LucideIcon } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
 import BottomSheet from '@/components/BottomSheet';
-import CenteredToast, { type ToastMessage } from '@/components/CenteredToast';
 import PreorderSlipsCard from '@/components/PreorderSlipsCard';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { showDone } from '@/lib/done';
 import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
 import type { StockCardsData } from '@/lib/types';
 
@@ -22,8 +22,6 @@ type CardKey = 'low_stock' | 'best_sellers' | 'top_buyers' | 'tell';
 export default function StockCards({ data, onChanged }: { data: StockCardsData; onChanged: () => void }) {
     const { request } = useAuth();
     const [open, setOpen] = useState<CardKey | null>(null);
-    const [toast, setToast] = useState<ToastMessage | null>(null);
-    const closeToast = useCallback(() => setToast(null), []);
     const top = data.best_sellers.items[0];
     const buyers = data.top_buyers;
     const topBuyer = buyers?.items[0];
@@ -31,7 +29,7 @@ export default function StockCards({ data, onChanged }: { data: StockCardsData; 
     const [size, setSize] = useState<number>(buyers?.sizes[0] ?? 10);
     const [note, setNote] = useState('');
     const [sending, setSending] = useState(false);
-    // Shown in the sheet: a toast would be hidden behind it.
+    // Shown in the sheet, beside the Send button.
     const [tellError, setTellError] = useState<string | null>(null);
     const chosen = buyers?.products.find((product) => product.product_id === productId);
     const recipients = Math.min(size, buyers?.buyers_count ?? 0);
@@ -47,14 +45,14 @@ export default function StockCards({ data, onChanged }: { data: StockCardsData; 
         setSending(true);
 
         try {
-            const result = await request<{ message: string }>('/specialist/product-announcements', {
+            await request<{ message: string }>('/specialist/product-announcements', {
                 method: 'POST',
                 body: { product_id: productId, top: size, note: note.trim() === '' ? null : note.trim() },
             });
             setOpen(null);
             setProductId(null);
             setNote('');
-            setToast({ type: 'success', message: result.message });
+            showDone('Announcement sent');
             onChanged();
         } catch (caught) {
             setTellError(caught instanceof ApiError ? caught.message : 'It could not be sent. Try again.');
@@ -379,7 +377,6 @@ export default function StockCards({ data, onChanged }: { data: StockCardsData; 
                 </BottomSheet>
             )}
 
-            <CenteredToast toast={toast} onClose={closeToast} />
         </View>
     );
 }

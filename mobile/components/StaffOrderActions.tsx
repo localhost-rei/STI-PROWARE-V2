@@ -1,6 +1,8 @@
 import { CircleCheck } from 'lucide-react-native';
 import { type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+
+import { confirm } from '@/lib/confirm';
 
 import { formatDateTime, formatPeso, formatUnits } from '@/lib/format';
 import type { SpecialistOrder } from '@/lib/types';
@@ -114,12 +116,10 @@ function confirmRelease(order: SpecialistOrder, onRelease: () => void): void {
             ? `${piecesText} of ${first.product_name}${first.variant_label ? ` (${first.variant_label})` : ''}`
             : `${order.items.length} items (${piecesText})`;
 
-    Alert.alert(
-        `Release Order ${order.number} to ${order.student_name}?`,
-        `${what} ${pieces === 1 ? 'leaves' : 'leave'} the stock now. This action cannot be undone.`,
-        [
-            { text: 'Check again', style: 'cancel' },
-            { text: 'Release', onPress: onRelease },
-        ],
-    );
+    void confirm({
+        title: `Release ${order.number} to ${order.student_name}?`,
+        message: `${what}. This cannot be undone.`,
+        cancelLabel: 'Check again',
+        confirmLabel: 'Release',
+    }).then((yes) => yes && onRelease());
 }

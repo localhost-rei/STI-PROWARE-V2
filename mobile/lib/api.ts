@@ -36,6 +36,27 @@ export const OFFLINE_MESSAGE =
 export const TOO_SLOW_MESSAGE =
     'PROWARE took too long to respond. Check your internet connection and try again.';
 
+/**
+ * A failed action in a few words for the navy bar (22 Dec 2026): "No
+ * connection." / "Slow internet." when PROWARE could not be reached in
+ * time, else the server's reason, else the screen's own words.
+ */
+export function actionError(caught: unknown, fallback: string): string {
+    if (caught instanceof ApiError) {
+        if (caught.message === OFFLINE_MESSAGE) {
+            return 'No connection. Try again.';
+        }
+
+        if (caught.message === TOO_SLOW_MESSAGE) {
+            return 'Slow internet. Try again.';
+        }
+
+        return caught.message;
+    }
+
+    return fallback;
+}
+
 type RequestOptions = {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: Record<string, unknown>;

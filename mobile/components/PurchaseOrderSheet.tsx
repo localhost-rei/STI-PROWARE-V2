@@ -1,11 +1,13 @@
 import { BellRing, ClipboardList } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import BottomSheet from '@/components/BottomSheet';
 import LoadError from '@/components/LoadError';
-import { ApiError, loadErrorMessage } from '@/lib/api';
+import { actionError, ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
+import { showDone } from '@/lib/done';
 import { formatDate, formatDateTime, formatPeso } from '@/lib/format';
 import type { AdminDeliveryTab, PurchaseOrderDetails } from '@/lib/types';
 
@@ -43,6 +45,7 @@ export default function PurchaseOrderSheet({
     const [order, setOrder] = useState<PurchaseOrderDetails | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
+    const [remindError, setRemindError] = useState<string | null>(null);
 
     const load = useCallback(async (): Promise<void> => {
         if (purchaseOrderId === null) {
@@ -64,40 +67,40 @@ export default function PurchaseOrderSheet({
 
     useEffect(() => {
         setOrder(null);
+        setRemindError(null);
         void load();
     }, [load]);
 
     const label = order?.order_number ? `Order #${order.order_number}` : 'this order';
 
-    const remind = (): void => {
+    const remind = async (): Promise<void> => {
         if (!order) {
             return;
         }
 
-        Alert.alert(
-            `Remind the Specialist about ${label}?`,
-            `It is not complete after ${order.late_days} days: ${(order.quantity_ordered_total - order.quantity_received_total).toLocaleString('en-PH')} of ${order.quantity_ordered_total.toLocaleString('en-PH')} still to come. The Specialist is notified to ask Head Office. You can remind again after a week.`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Remind',
-                    onPress: async () => {
-                        setSending(true);
+        const yes = await confirm({
+            title: 'Remind the Specialist?',
+            message: `${label} is ${order.late_days} days late.`,
+            confirmLabel: 'Remind',
+        });
 
-                        try {
-                            const result = await request<{ message: string }>(`/admin/purchase-orders/${order.id}/remind-specialist`, { method: 'POST' });
-                            Alert.alert('Reminder sent', result.message);
-                            await load();
-                            onChanged?.();
-                        } catch (caught) {
-                            Alert.alert('Not sent', caught instanceof ApiError ? caught.message : 'The reminder could not be sent. Try again.');
-                        } finally {
-                            setSending(false);
-                        }
-                    },
-                },
-            ],
-        );
+        if (!yes) {
+            return;
+        }
+
+        setSending(true);
+        setRemindError(null);
+
+        try {
+            await request<{ message: string }>(`/admin/purchase-orders/${order.id}/remind-specialist`, { method: 'POST' });
+            showDone('Reminder sent');
+            await load();
+            onChanged?.();
+        } catch (caught) {
+            setRemindError(actionError(caught, 'The reminder was not sent. Try again.'));
+        } finally {
+            setSending(false);
+        }
     };
 
     const tone = order ? statusTone[order.delivery_status] : null;
@@ -111,15 +114,18 @@ export default function PurchaseOrderSheet({
             icon={<ClipboardList size={20} color="#1d4ed8" />}
             footer={
                 order?.can_remind ? (
-                    <Pressable
-                        onPress={remind}
-                        disabled={sending}
-                        accessibilityRole="button"
-                        className={`flex-row items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 py-3.5 ${sending ? 'opacity-60' : ''}`}
-                    >
-                        {sending ? <ActivityIndicator color="#b91c1c" /> : <BellRing size={18} color="#b91c1c" />}
-                        <Text className="font-sans-bold text-base text-red-700">Remind Specialist</Text>
-                    </Pressable>
+                    <View className="gap-2">
+                        {remindError && <Text className="text-center font-sans text-sm text-red-700">{remindError}</Text>}
+                        <Pressable
+                            onPress={() => void remind()}
+                            disabled={sending}
+                            accessibilityRole="button"
+                            className={`flex-row items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 py-3.5 ${sending ? 'opacity-60' : ''}`}
+                        >
+                            {sending ? <ActivityIndicator color="#b91c1c" /> : <BellRing size={18} color="#b91c1c" />}
+                            <Text className="font-sans-bold text-base text-red-700">Remind Specialist</Text>
+                        </Pressable>
+                    </View>
                 ) : (
                     <Pressable onPress={onClose} accessibilityRole="button" className="items-center rounded-2xl border border-slate-200 bg-white py-3.5">
                         <Text className="font-sans-bold text-base text-slate-700">Close</Text>

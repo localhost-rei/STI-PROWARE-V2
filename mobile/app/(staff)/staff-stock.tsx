@@ -116,7 +116,7 @@ export default function StaffStockScreen() {
             </View>
 
             {products.error && (
-                <LoadError message={products.error} onRetry={products.reload} className="" />
+                <LoadError message={products.error} onRetry={products.reload} className="" compact={(products.items?.length ?? 0) > 0} />
             )}
         </View>
     );

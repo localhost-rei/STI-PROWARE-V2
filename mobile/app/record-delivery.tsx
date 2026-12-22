@@ -3,7 +3,6 @@ import { ArrowLeft, Boxes, CircleCheck, PackagePlus, Search, TriangleAlert, Unli
 import { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -18,6 +17,7 @@ import DraftRestoredNotice from '@/components/DraftRestoredNotice';
 import RequiredLabel from '@/components/RequiredLabel';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { formatConversion, formatUnits, unitWord } from '@/lib/format';
 import type { WaitingDeliveryGroup } from '@/lib/types';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved-changes';
@@ -143,23 +143,22 @@ export default function RecordDeliveryScreen() {
 
     // Saving adds the stock and serves and notifies waiting buyers at once,
     // and cannot be undone, so the Specialist answers first.
-    const save = (): void => {
+    const save = async (): Promise<void> => {
         if (!canSave) {
             return;
         }
 
-        const added = piecesIntoStock > 0 ? `It adds ${formatUnits(piecesIntoStock, 'Piece')} to stock now. ` : 'It is recorded on the order. ';
-        const unlinked =
-            notLinked > 0 ? `${notLinked === 1 ? '1 item is' : `${notLinked} items are`} not linked to a product, so only recorded. ` : '';
+        const added = piecesIntoStock > 0 ? `Adds ${formatUnits(piecesIntoStock, 'Piece')} to stock. ` : '';
+        const yes = await confirm({
+            title: 'Stock in this delivery?',
+            message: `${added}Waiting buyers are served first.`,
+            cancelLabel: 'Check again',
+            confirmLabel: 'Stock in',
+        });
 
-        Alert.alert(
-            'Stock in this delivery?',
-            `${added}${unlinked}Buyers waiting for these items are served first and notified. This cannot be undone.`,
-            [
-                { text: 'Check again', style: 'cancel' },
-                { text: 'Stock in', onPress: () => void record() },
-            ],
-        );
+        if (yes) {
+            void record();
+        }
     };
 
     const record = async (): Promise<void> => {

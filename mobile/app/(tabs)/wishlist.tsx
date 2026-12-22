@@ -173,7 +173,7 @@ function WishlistScreen() {
         const index = items.findIndex((each) => each.id === item.id);
         pending.current = { item, index };
         setItems(items.filter((each) => each.id !== item.id));
-        showBar({ type: 'success', message: `${fullName(item)} has been removed from your wishlist.` }, true);
+        showBar({ type: 'success', message: 'Removed from wishlist' }, true);
     };
 
     const undo = (): void => {
@@ -409,7 +409,7 @@ function WishlistScreen() {
                     contentContainerStyle={{ paddingBottom: bar ? 96 : 24 }}
                     data={shown}
                     keyExtractor={(item) => String(item.id)}
-                    ListHeaderComponent={error ? <LoadError message={error} onRetry={load} className="mx-4 mt-3" /> : null}
+                    ListHeaderComponent={error ? <LoadError message={error} onRetry={load} className="mx-4 mt-3" compact /> : null}
                     renderItem={renderRow}
                     CellRendererComponent={({ children, index, style, ...rest }) => (
                         <View

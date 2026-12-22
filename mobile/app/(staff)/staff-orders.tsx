@@ -152,7 +152,7 @@ export default function StaffOrdersScreen() {
             </ScrollView>
 
             {orders.error && (
-                <LoadError message={orders.error} onRetry={orders.reload} className="" />
+                <LoadError message={orders.error} onRetry={orders.reload} className="" compact={(orders.items?.length ?? 0) > 0} />
             )}
         </View>
     );

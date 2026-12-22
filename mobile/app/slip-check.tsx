@@ -9,7 +9,7 @@ import {
     TriangleAlert,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import IssuanceSlipCard from '@/components/IssuanceSlipCard';
@@ -18,6 +18,7 @@ import { ActionButton, ReleaseBox } from '@/components/StaffOrderActions';
 import StaffTag from '@/components/StaffTag';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
 import type { PreorderSlipData, SlipLookup, SpecialistOrder } from '@/lib/types';
@@ -402,15 +403,17 @@ function PreorderPayment({
         }
     };
 
-    const confirmRelease = (): void => {
-        Alert.alert(
-            `Release ${formatUnits(readyPieces, 'Piece')} to ${slip.student_name}?`,
-            `${lookup.ready.map((line) => `${formatUnits(line.pieces, 'Piece')} of ${line.item}`).join(', ')}, already paid. They leave the shelf. This cannot be undone.`,
-            [
-                { text: 'Not yet', style: 'cancel' },
-                { text: 'Release', onPress: () => void release() },
-            ],
-        );
+    const confirmRelease = async (): Promise<void> => {
+        const yes = await confirm({
+            title: `Release ${formatUnits(readyPieces, 'Piece')} to ${slip.student_name}?`,
+            message: 'This cannot be undone.',
+            cancelLabel: 'Not yet',
+            confirmLabel: 'Release',
+        });
+
+        if (yes) {
+            void release();
+        }
     };
 
     return (
@@ -474,7 +477,7 @@ function PreorderPayment({
 
             {lookup.can_release && !done && (
                 <Pressable
-                    onPress={confirmRelease}
+                    onPress={() => void confirmRelease()}
                     disabled={busy}
                     accessibilityRole="button"
                     className={`flex-row items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 ${busy ? 'opacity-60' : ''}`}

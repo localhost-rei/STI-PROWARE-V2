@@ -2,19 +2,22 @@ import { useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 
 /**
  * "Leave without saving?" with Keep editing / Leave, in the website's words.
  * Leave throws what was typed away (user's decision, 20 Nov 2026).
  */
 export function askBeforeLeaving(leave: () => void): void {
-    Alert.alert('Leave without saving?', 'What you typed will be lost. This cannot be undone.', [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Leave', style: 'destructive', onPress: leave },
-    ]);
+    void confirm({
+        title: 'Leave without saving?',
+        message: 'What you typed will be lost.',
+        cancelLabel: 'Keep editing',
+        confirmLabel: 'Leave',
+        tone: 'red',
+    }).then((yes) => yes && leave());
 }
 
 /**
