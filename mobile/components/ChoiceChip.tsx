@@ -40,12 +40,12 @@ export default function ChoiceChip({
                 disabled={disabled}
                 accessibilityRole="button"
                 accessibilityState={{ selected: chosen, disabled }}
-                className={`h-11 min-w-[60px] items-center justify-center rounded-[10px] border px-3 ${
+                className={`h-11 min-w-[60px] items-center justify-center rounded-[10px] border px-3 active:opacity-70 ${
                     chosen
-                        ? 'border-[#0b1f4d] bg-[#0b1f4d] active:opacity-90'
+                        ? 'border-[#0b1f4d] bg-[#0b1f4d]'
                         : crossed || faded
-                          ? 'border-dashed border-slate-300 bg-slate-50 active:bg-slate-100'
-                          : 'border-slate-300 border-b-[3px] bg-white active:bg-slate-100'
+                          ? 'border-dashed border-slate-300 bg-slate-50'
+                          : 'border-slate-300 border-b-[3px] bg-white'
                 }`}
             >
                 <Text
