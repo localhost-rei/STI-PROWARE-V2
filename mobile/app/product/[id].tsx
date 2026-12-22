@@ -4,14 +4,12 @@ import {
     ArrowLeft,
     Ban,
     CalendarClock,
-    CircleCheck,
     Clock,
     Heart,
     ImageIcon,
     Info,
     ShieldCheck,
     ShoppingCart,
-    TriangleAlert,
     type LucideIcon,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -36,6 +34,7 @@ import OptionRow from '@/components/OptionRow';
 import PreorderSheet from '@/components/PreorderSheet';
 import { saleEndsText } from '@/components/PriceLines';
 import { takesPreorders } from '@/components/ProductTile';
+import { PiecesLeft } from '@/components/StockLeft';
 import UndoBar, { type BarMessage } from '@/components/UndoBar';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -621,31 +620,6 @@ function DateBox({ label, value }: { label: string; value: string }) {
         <View className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
             <Text className="font-sans-semibold text-[11.5px] text-slate-500">{label}</Text>
             <Text className="mt-0.5 font-sans-bold text-[15px] text-slate-900">{value}</Text>
-        </View>
-    );
-}
-
-/** Straight to the point, for the size tapped: "Only 2 left", "3 left". */
-function PiecesLeft({ variant }: { variant: StorefrontProductDetails['variants'][number] }) {
-    if (variant.availability === 'sold_out') {
-        return (
-            <View className="flex-row items-center gap-1.5">
-                <Ban size={15} color="#dc2626" />
-                <Text className="font-sans-bold text-[13px] text-red-600">
-                    {variant.available_soon ? 'None left · available soon' : 'None left'}
-                </Text>
-            </View>
-        );
-    }
-
-    const few = variant.availability === 'almost_sold_out';
-
-    return (
-        <View className="flex-row items-center gap-1.5">
-            {few ? <TriangleAlert size={15} color="#c2410c" /> : <CircleCheck size={15} color="#047857" />}
-            <Text className={`font-sans-bold text-[13px] ${few ? 'text-orange-700' : 'text-emerald-700'}`}>
-                {few ? `Only ${variant.stock_pieces} left` : `${variant.stock_pieces} left`}
-            </Text>
         </View>
     );
 }
