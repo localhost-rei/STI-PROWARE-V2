@@ -10,7 +10,8 @@ import { choiceIsOpen, type Picked, type PickableVariant, type ProductOption } f
  * is not sold or has no stock at all is crossed out. With `isOut`, a choice
  * that is out of stock (with the others chosen) is crossed out but can still
  * be picked, e.g. to preorder it. `navy`: the product page's new look, the
- * option's name with "L chosen" on the right.
+ * option's name with "L chosen" on the right; `bare` leaves the name out
+ * when the heading above already says it ("Choose your size").
  */
 export default function OptionRow<V extends PickableVariant>({
     option,
@@ -21,6 +22,7 @@ export default function OptionRow<V extends PickableVariant>({
     onPick,
     tone = 'blue',
     navy = false,
+    bare = false,
 }: {
     option: ProductOption;
     picked: Picked;
@@ -30,10 +32,11 @@ export default function OptionRow<V extends PickableVariant>({
     onPick: (choice: string) => void;
     tone?: 'blue' | 'amber';
     navy?: boolean;
+    bare?: boolean;
 }) {
     return (
         <View className={navy ? 'gap-2.5' : 'gap-2'}>
-            {navy ? (
+            {bare ? null : navy ? (
                 <View className="flex-row items-center justify-between">
                     <Text className="font-sans-bold text-[13.5px] text-slate-700">{option.name}</Text>
                     {picked[option.name] ? (
