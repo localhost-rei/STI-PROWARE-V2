@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use App\Models\Preorder;
 use App\Models\Product;
 use App\Models\ProductPack;
+use App\Models\ProductPhoto;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -199,6 +200,22 @@ test('the app shows the student their own order\'s issuance slip with its QR', f
         ->assertJsonPath('school', 'STI COLLEGE-ORMOC, INC.')
         ->assertJson(fn ($json) => $json->where('qr_svg', fn (string $svg) => str_starts_with($svg, '<svg'))->etc());
     $this->getJson(route('api.v1.orders.slip', $theirs))->assertNotFound();
+});
+
+test('the app shows each item of an order with its own photo', function () {
+    [$ballpen, $pen] = appBallpen();
+    $notebook = Product::factory()->create(['name' => 'STI Notebook']);
+    ProductPhoto::factory()->for($ballpen)->create(['position' => 0, 'path' => 'products/ballpen.jpg']);
+    $order = Order::factory()->for($this->student, 'student')->create();
+    OrderItem::factory()->for($order)->create(['product_variant_id' => $pen->id, 'set_key' => null]);
+    OrderItem::factory()->for($order)->create(['product_variant_id' => ProductVariant::factory()->for($notebook)->create()->id, 'set_key' => null]);
+    Sanctum::actingAs($this->student);
+
+    $this->getJson(route('api.v1.orders.show', $order))
+        ->assertOk()
+        ->assertJsonPath('items.0.photo_url', fn (string $url): bool => str_ends_with($url, 'products/ballpen.jpg'))
+        ->assertJsonPath('items.1.photo_url', null)
+        ->assertJsonPath('preview_photo_url', fn (string $url): bool => str_ends_with($url, 'products/ballpen.jpg'));
 });
 
 test('the app refuses to cancel a released order or another student\'s order', function () {
