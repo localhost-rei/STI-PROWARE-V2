@@ -14,16 +14,19 @@ export type BarMessage = {
  * choice): a green tick and the message, with Undo after a change that can
  * be taken back, or a red sign and a close button when something failed.
  * The screen decides how long it stays. `bottom` lifts it above the phone's
- * gesture bar on screens without the bottom menu.
+ * gesture bar on screens without the bottom menu. `action` adds a button
+ * to the next step (View Cart on the product page) beside the close button.
  */
 export default function UndoBar({
     bar,
     onUndo,
+    action,
     onClose,
     bottom = 0,
 }: {
     bar: BarMessage;
     onUndo?: () => void;
+    action?: { label: string; onPress: () => void };
     onClose: () => void;
     bottom?: number;
 }) {
@@ -71,6 +74,18 @@ export default function UndoBar({
                     </Text>
                 </Pressable>
             ) : (
+                <>
+                {action && !failed && (
+                    <Pressable
+                        onPress={action.onPress}
+                        accessibilityRole="button"
+                        className="h-9 items-center justify-center rounded-lg bg-white px-3.5 active:bg-slate-200"
+                    >
+                        <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
+                            {action.label}
+                        </Text>
+                    </Pressable>
+                )}
                 <Pressable
                     onPress={onClose}
                     accessibilityRole="button"
@@ -80,6 +95,7 @@ export default function UndoBar({
                 >
                     <X size={18} color="#ffffff" />
                 </Pressable>
+                </>
             )}
         </Animated.View>
     );

@@ -182,6 +182,17 @@ test('the phone app\'s heart saves and takes out an item, and the store says whi
         ->assertJsonPath('wishlisted_ids', []);
 });
 
+test('the phone app\'s product page says whether the item is in the buyer\'s wishlist', function () {
+    $this->getJson(route('api.v1.storefront.product', $this->shirt))->assertJsonPath('wishlisted', false);
+
+    WishlistItem::factory()->create(['product_id' => $this->shirt->id]);
+    Sanctum::actingAs($this->student);
+    $this->getJson(route('api.v1.storefront.product', $this->shirt))->assertJsonPath('wishlisted', false);
+
+    WishlistItem::factory()->for($this->student, 'buyer')->create(['product_id' => $this->shirt->id, 'product_variant_id' => $this->small->id]);
+    $this->getJson(route('api.v1.storefront.product', $this->shirt))->assertJsonPath('wishlisted', true);
+});
+
 test('the phone app\'s heart is refused for a full wishlist, a Draft item, a guest and staff', function () {
     $this->postJson(route('api.v1.wishlist.toggle', $this->shirt))->assertUnauthorized();
     Sanctum::actingAs(User::factory()->specialist()->create());

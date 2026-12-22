@@ -9,7 +9,8 @@ import { choiceIsOpen, type Picked, type PickableVariant, type ProductOption } f
  * is lighter but can still be picked (the others are then cleared); one that
  * is not sold or has no stock at all is crossed out. With `isOut`, a choice
  * that is out of stock (with the others chosen) is crossed out but can still
- * be picked, e.g. to preorder it.
+ * be picked, e.g. to preorder it. `navy`: the product page's new look, the
+ * option's name with "L chosen" on the right.
  */
 export default function OptionRow<V extends PickableVariant>({
     option,
@@ -19,6 +20,7 @@ export default function OptionRow<V extends PickableVariant>({
     isOut,
     onPick,
     tone = 'blue',
+    navy = false,
 }: {
     option: ProductOption;
     picked: Picked;
@@ -27,15 +29,25 @@ export default function OptionRow<V extends PickableVariant>({
     isOut?: (variant: V) => boolean;
     onPick: (choice: string) => void;
     tone?: 'blue' | 'amber';
+    navy?: boolean;
 }) {
     return (
-        <View className="gap-2">
+        <View className={navy ? 'gap-2.5' : 'gap-2'}>
+            {navy ? (
+                <View className="flex-row items-center justify-between">
+                    <Text className="font-sans-bold text-[13.5px] text-slate-700">{option.name}</Text>
+                    {picked[option.name] ? (
+                        <Text className="font-sans-semibold text-xs text-slate-500">{picked[option.name]} chosen</Text>
+                    ) : null}
+                </View>
+            ) : (
             <Text className="font-sans-bold text-sm text-slate-700">
                 {option.name}
                 {picked[option.name] ? (
                     <Text className="font-sans-semibold text-slate-500"> · {picked[option.name]}</Text>
                 ) : null}
             </Text>
+            )}
             <View className="flex-row flex-wrap gap-2">
                 {option.choices.map((choice) => {
                     const sold = choiceIsOpen(variants, {}, option.name, choice, canPick);
@@ -57,6 +69,7 @@ export default function OptionRow<V extends PickableVariant>({
                             key={choice}
                             label={choice}
                             tone={tone}
+                            navy={navy}
                             chosen={picked[option.name] === choice}
                             disabled={!sold}
                             faded={!fitsOthers}
