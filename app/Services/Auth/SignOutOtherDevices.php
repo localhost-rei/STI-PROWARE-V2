@@ -10,13 +10,16 @@ use Illuminate\Support\Str;
  * After a new password, whoever knew the old one is signed out: every phone
  * (its app token) and every other browser, including one that ticked
  * "Remember me". The browser that changed the password stays signed in.
- * A locked account is signed out everywhere (no session is kept).
+ * A locked account is signed out everywhere (no session is kept). A
+ * password changed on the phone keeps that phone's token instead.
  */
 final class SignOutOtherDevices
 {
-    public static function handle(User $user, ?string $keepSessionId = null): void
+    public static function handle(User $user, ?string $keepSessionId = null, ?int $keepTokenId = null): void
     {
-        $user->tokens()->delete();
+        $user->tokens()
+            ->when($keepTokenId !== null, fn ($query) => $query->whereKeyNot($keepTokenId))
+            ->delete();
 
         // A "Remember me" cookie of the old password no longer signs in.
         $user->forceFill(['remember_token' => Str::random(60)])->save();

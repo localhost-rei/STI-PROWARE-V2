@@ -4,15 +4,19 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\AppLoginRequest;
+use App\Http\Requests\Settings\PasswordUpdateRequest;
+use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\User;
 use App\Notifications\PhoneSignedIn;
 use App\Providers\FortifyServiceProvider;
 use App\Services\Auth\AccountStatus;
 use App\Services\Auth\SignInLock;
+use App\Services\Auth\SignOutOtherDevices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Signing in and out of the phone app, for students, STI staff, the
@@ -73,6 +77,37 @@ class AuthController extends Controller
     }
 
     /**
+     * My Account on the phone: the name printed on the issuance slips, with
+     * the website's rules and message.
+     */
+    public function updateProfile(ProfileUpdateRequest $request): JsonResponse
+    {
+        $request->user()->update(['name' => $request->validated('name')]);
+
+        return response()->json([
+            'message' => 'Your profile has been updated.',
+            'user' => self::user($request->user()),
+        ]);
+    }
+
+    /**
+     * My Account on the phone: a new password, with the website's rules.
+     * Whoever knew the old one is signed out (every browser and the other
+     * phones); this phone stays signed in.
+     */
+    public function updatePassword(PasswordUpdateRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $user->update(['password' => $request->string('password')->value()]);
+
+        $token = $user->currentAccessToken();
+
+        SignOutOtherDevices::handle($user, keepTokenId: $token instanceof PersonalAccessToken ? $token->getKey() : null);
+
+        return response()->json(['message' => 'Your password has been changed. You were signed out on every other device and phone.']);
+    }
+
+    /**
      * Sign this phone out; other phones stay signed in.
      */
     public function logout(Request $request): JsonResponse
@@ -84,9 +119,10 @@ class AuthController extends Controller
 
     /**
      * Who signed in; the role decides whether the app shows the student's
-     * shop or the Specialist's screens.
+     * shop or the Specialist's screens. A buyer's Student ID or Employee ID
+     * is shown on My Account.
      *
-     * @return array{id: int, name: string, email: string, role: string}
+     * @return array{id: int, name: string, email: string, role: string, buyer_id: string|null}
      */
     private static function user(User $user): array
     {
@@ -95,6 +131,7 @@ class AuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role->value,
+            'buyer_id' => $user->isBuyer() ? ($user->isEmployee() ? $user->employee_id : $user->student_id) : null,
         ];
     }
 }

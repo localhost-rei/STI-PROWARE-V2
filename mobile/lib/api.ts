@@ -8,6 +8,8 @@ export class ApiError extends Error {
     constructor(
         message: string,
         public readonly status: number,
+        /** Each refused field's first reason, e.g. { name: 'Enter your name.' }. */
+        public readonly fieldErrors: Record<string, string> = {},
     ) {
         super(message);
     }
@@ -94,10 +96,12 @@ async function send<T>(
     if (response.status === 429) {
         const seconds = Number(response.headers.get('Retry-After'));
 
+        const what = path === '/auth/login' ? 'login attempts' : 'attempts';
+
         throw new ApiError(
             seconds > 0
-                ? `Too many login attempts. Try again in ${seconds} seconds.`
-                : 'Too many login attempts. Try again in a minute.',
+                ? `Too many ${what}. Try again in ${seconds} seconds.`
+                : `Too many ${what}. Try again in a minute.`,
             429,
         );
     }
@@ -113,5 +117,9 @@ async function send<T>(
             ? 'Your account cannot open this.'
             : 'Something went wrong. Try again.';
 
-    throw new ApiError(fieldMessage || error.message || fallback, response.status);
+    const fieldErrors = Object.fromEntries(
+        Object.entries(error.errors ?? {}).map(([field, messages]) => [field, messages[0] ?? '']),
+    );
+
+    throw new ApiError(fieldMessage || error.message || fallback, response.status, fieldErrors);
 }

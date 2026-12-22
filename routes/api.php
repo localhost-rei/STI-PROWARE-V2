@@ -39,6 +39,10 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
     Route::middleware(['auth:sanctum', 'role:student,employee,specialist,cashier,school_admin'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::patch('auth/profile', [AuthController::class, 'updateProfile'])->name('auth.profile');
+        Route::put('auth/password', [AuthController::class, 'updatePassword'])
+            ->middleware('throttle:password-update')
+            ->name('auth.password');
 
         Route::put('device-token', [DeviceTokenController::class, 'store'])->name('device-token.store');
         Route::delete('device-token', [DeviceTokenController::class, 'destroy'])->name('device-token.destroy');
