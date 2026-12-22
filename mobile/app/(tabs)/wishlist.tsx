@@ -10,6 +10,7 @@ import LoadingState from '@/components/LoadingState';
 import PriceLines from '@/components/PriceLines';
 import SignInPrompt from '@/components/SignInPrompt';
 import UndoBar, { type BarMessage } from '@/components/UndoBar';
+import UnderlineTabs from '@/components/UnderlineTabs';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { WishlistRow } from '@/lib/types';
@@ -76,7 +77,8 @@ export default function WishlistTab() {
 
 /**
  * My Wishlist in the new look (21 Dec 2026, the user's compact list): the
- * navy top, All / Available / Unavailable buttons, and one row per item with
+ * navy top, All / Available / Unavailable underlined tabs (22 Dec, like
+ * Orders), and one row per item with
  * today's price, how many are left, a pink heart to take it out, and Add,
  * Preorder or Remove (all the same size). Taking an item out shows the navy
  * bar with Undo; it is only sent when the bar closes, so Undo puts it back
@@ -269,33 +271,13 @@ function WishlistScreen() {
         </View>
     );
 
-    const buttons = (
-        <View className="mx-4 mt-3 flex-row gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5">
-            {FILTERS.map(({ value, label }) => {
-                const on = filter === value;
-
-                return (
-                    <Pressable
-                        key={value}
-                        onPress={() => setFilter(value)}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: on }}
-                        accessibilityLabel={`${label}, ${counts[value]}`}
-                        className={`h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border ${on ? '' : 'border-slate-200 bg-white active:bg-slate-100'}`}
-                        style={on ? { backgroundColor: NAVY, borderColor: NAVY } : { borderBottomWidth: 3 }}
-                    >
-                        <Text className={`font-sans-bold text-[13px] ${on ? 'text-white' : 'text-slate-700'}`}>{label}</Text>
-                        <View
-                            className={`h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 ${on ? 'bg-white' : 'bg-slate-100'}`}
-                        >
-                            <Text className="font-sans-bold text-[11px]" style={{ color: on ? NAVY : '#475569' }}>
-                                {counts[value]}
-                            </Text>
-                        </View>
-                    </Pressable>
-                );
-            })}
-        </View>
+    // All / Available / Unavailable: the same underlined tabs as Orders.
+    const tabs = (
+        <UnderlineTabs
+            tabs={FILTERS.map(({ value, label }) => ({ key: value, label, count: counts[value] }))}
+            chosen={filter}
+            onChoose={setFilter}
+        />
     );
 
     const emptyFilter =
@@ -420,18 +402,14 @@ function WishlistScreen() {
     return (
         <View className="flex-1 bg-page">
             {top}
+            {body === null && tabs}
             {body ?? (
                 <FlatList
                     className="flex-1"
                     contentContainerStyle={{ paddingBottom: bar ? 96 : 24 }}
                     data={shown}
                     keyExtractor={(item) => String(item.id)}
-                    ListHeaderComponent={
-                        <View>
-                            {buttons}
-                            {error && <LoadError message={error} onRetry={load} className="mx-4 mt-3" />}
-                        </View>
-                    }
+                    ListHeaderComponent={error ? <LoadError message={error} onRetry={load} className="mx-4 mt-3" /> : null}
                     renderItem={renderRow}
                     CellRendererComponent={({ children, index, style, ...rest }) => (
                         <View
@@ -458,7 +436,7 @@ function WishlistScreen() {
                     ListFooterComponent={
                         shown.length > 0 ? (
                             <Text className="mx-4 mt-3 font-sans text-xs leading-5 text-slate-500">
-                                Tap a button to see only those items. Tap the pink heart to take an item out.
+                                Tap the pink heart to take an item out.
                             </Text>
                         ) : null
                     }
