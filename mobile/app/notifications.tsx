@@ -31,13 +31,15 @@ import {
     Wallet,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
 import UndoBar, { type BarMessage } from '@/components/UndoBar';
-import { ApiError } from '@/lib/api';
+import { actionError, ApiError } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import { showDone } from '@/lib/done';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatPeso, formatUnits, formatWhen } from '@/lib/format';
 import { noticeTarget } from '@/lib/notice-target';
@@ -477,7 +479,7 @@ export default function NotificationsScreen() {
 
         // A locked buyer: unlock it here, after a check, when they ask.
         if (notice.data.kind === 'account_locked_staff') {
-            askUnlock(notice.data.user_id, notice.data.name);
+            void askUnlock(notice.data.user_id, notice.data.name);
 
             return;
         }
@@ -504,28 +506,28 @@ export default function NotificationsScreen() {
         });
     };
 
-    const askUnlock = (userId: number, name: string): void => {
-        Alert.alert(`Unlock ${name}'s account?`, `Check that you are talking to ${name} first. They can sign in right away.`, [
-            { text: 'Keep locked', style: 'cancel' },
-            {
-                text: 'Unlock',
-                onPress: async () => {
-                    try {
-                        const result = await request<{ unlocked: boolean; message: string }>(
-                            `/${user?.role === 'school_admin' ? 'admin' : 'specialist'}/locked-accounts/${userId}/unlock`,
-                            { method: 'POST' },
-                        );
+    const askUnlock = async (userId: number, name: string): Promise<void> => {
+        const yes = await confirm({
+            title: `Unlock ${name}?`,
+            message: 'Check that it is really them first.',
+            cancelLabel: 'Keep locked',
+            confirmLabel: 'Unlock',
+        });
 
-                        Alert.alert(result.unlocked ? 'Account unlocked' : 'Not locked', result.message);
-                    } catch (caught) {
-                        Alert.alert(
-                            'Not unlocked',
-                            caught instanceof ApiError ? caught.message : 'The account could not be unlocked. Try again.',
-                        );
-                    }
-                },
-            },
-        ]);
+        if (!yes) {
+            return;
+        }
+
+        try {
+            const result = await request<{ unlocked: boolean; message: string }>(
+                `/${user?.role === 'school_admin' ? 'admin' : 'specialist'}/locked-accounts/${userId}/unlock`,
+                { method: 'POST' },
+            );
+
+            showDone(result.unlocked ? 'Account unlocked' : 'Already unlocked');
+        } catch (caught) {
+            setBar({ type: 'error', message: actionError(caught, 'The account was not unlocked. Try again.') });
+        }
     };
 
     const markAllRead = async (): Promise<void> => {
@@ -700,7 +702,7 @@ export default function NotificationsScreen() {
                     ) : (
                         <View>
                             {buttons}
-                            {notices.error && <LoadError message={notices.error} onRetry={reload} className="mx-4 mt-3" />}
+                            {notices.error && <LoadError message={notices.error} onRetry={reload} className="mx-4 mt-3" compact={(notices.items?.length ?? 0) > 0} />}
                         </View>
                     )
                 }

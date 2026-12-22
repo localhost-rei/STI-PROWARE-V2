@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Banknote, ChevronRight, Clock, LogOut, ReceiptText, ScanLine, Search, Smartphone, Wallet, XCircle } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
@@ -13,6 +13,7 @@ import type { PaymentListRequest } from '@/components/PaymentListSheet';
 import PaymentRowItem from '@/components/PaymentRowItem';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { formatPeso, receiptCount } from '@/lib/format';
 import type { CashierDashboard, PaymentFilters } from '@/lib/types';
 
@@ -63,10 +64,7 @@ export default function CashierScreen() {
     };
 
     const confirmSignOut = (): void =>
-        Alert.alert('Log out?', 'You can sign in again with your PROWARE email.', [
-            { text: 'Stay', style: 'cancel' },
-            { text: 'Log out', style: 'destructive', onPress: () => void signOut() },
-        ]);
+        void confirm({ title: 'Log out?', confirmLabel: 'Log out', tone: 'red' }).then((yes) => yes && void signOut());
 
     const today = dashboard?.today;
     const [sheet, setSheet] = useState<PaymentListRequest | null>(null);
@@ -121,7 +119,7 @@ export default function CashierScreen() {
                 </View>
             </View>
 
-            {error && <LoadError message={error} onRetry={load} className="" />}
+            {error && <LoadError message={error} onRetry={load} className="" compact={dashboard !== null} />}
 
             {/* Until the figures arrive, a dash: never a ₱0.00 that looks real. */}
             <View className="flex-row gap-3">

@@ -8,6 +8,8 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { ConfirmHost } from '@/lib/confirm';
+import { DoneHost } from '@/lib/done';
 import { CartProvider } from '@/lib/cart';
 import { NotificationsProvider } from '@/lib/notifications';
 import PushHandler from '@/lib/push';
@@ -134,7 +136,9 @@ export default function RootLayout() {
                     <NotificationsProvider>
                         <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
                             <RootNavigator />
+                            <DoneHost />
                         </View>
+                        <ConfirmHost />
                         <PushHandler />
                     </NotificationsProvider>
                 </CartProvider>

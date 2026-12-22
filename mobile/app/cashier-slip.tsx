@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Banknote, CircleCheck, ReceiptText, ScanLine, SearchX, ShieldAlert, Smartphone, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BottomSheet from '@/components/BottomSheet';
 import PaymentTicket from '@/components/PaymentTicket';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { formatPeso, paymentReference } from '@/lib/format';
 import type { CashierLookup } from '@/lib/types';
 
@@ -185,22 +186,16 @@ export default function CashierSlipScreen() {
         }
     };
 
-    const confirm = (): void =>
-        Alert.alert(
-            `Record the payment for ${number ?? ''}?`,
-            `${buyer} pays ${formatPeso(amount)} by ${
-                method === 'cash' ? `cash: ${formatPeso(receivedCentavos)} received, ${formatPeso(change)} change` : `GCash, reference ${digits}`
-            }. ${
-                isOrder
-                    ? 'The items will be reserved for pickup at the PROWARE office.'
-                    : 'The slip will be marked PAID, and the preorder can no longer be changed or cancelled.'
-            } OR# ${or}. If it is recorded by mistake, it can be undone today with a reason.`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Mark as Paid', onPress: () => void markPaid() },
-            ],
-        );
+    const confirmPaid = async (): Promise<void> => {
+        const paidBy =
+            method === 'cash'
+                ? `${formatPeso(amount)} cash · ${formatPeso(change)} change`
+                : `${formatPeso(amount)} GCash · Ref ${digits}`;
 
+        if (await confirm({ title: `Mark ${number ?? 'this slip'} as paid?`, message: `${paidBy} · OR# ${or}`, confirmLabel: 'Mark as Paid' })) {
+            void markPaid();
+        }
+    };
     return (
         <Screen insets={insets}>
             {done ? (
@@ -407,7 +402,7 @@ export default function CashierSlipScreen() {
                     )}
 
                     <Pressable
-                        onPress={confirm}
+                        onPress={() => void confirmPaid()}
                         disabled={busy || !ready}
                         accessibilityRole="button"
                         className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand py-4 ${busy || !ready ? 'opacity-50' : ''}`}

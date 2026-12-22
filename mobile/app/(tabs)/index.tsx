@@ -28,15 +28,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import CenteredToast, { type ToastMessage } from '@/components/CenteredToast';
+import UndoBar, { type BarMessage } from '@/components/UndoBar';
 import LoadError from '@/components/LoadError';
-import LoadingState, { SlowNote } from '@/components/LoadingState';
+import LoadingState from '@/components/LoadingState';
 import ProductRow from '@/components/ProductRow';
 import ProductTile, { type TileHeart } from '@/components/ProductTile';
 import StoreBanner from '@/components/StoreBanner';
 import StoreSpotlight from '@/components/StoreSpotlight';
 import UniformSetSheet from '@/components/UniformSetSheet';
-import { ApiError } from '@/lib/api';
+import { actionError, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatPeso } from '@/lib/format';
 import { useNotifications } from '@/lib/notifications';
@@ -94,7 +94,7 @@ export default function HomeScreen() {
     const [setNotice, setSetNotice] = useState<string | null>(null);
     const [saved, setSaved] = useState<number[]>([]);
     const [saving, setSaving] = useState<number[]>([]);
-    const [toast, setToast] = useState<ToastMessage | null>(null);
+    const [bar, setBar] = useState<BarMessage | null>(null);
     // The countdowns move on every minute.
     const [now, setNow] = useState(() => Date.now());
     const latestRequest = useRef(0);
@@ -109,7 +109,18 @@ export default function HomeScreen() {
         return () => clearInterval(timer);
     }, []);
 
-    const closeToast = useCallback(() => setToast(null), []);
+    const closeBar = useCallback(() => setBar(null), []);
+
+    // A heart's message goes after 3 s; a failure stays until closed.
+    useEffect(() => {
+        if (bar?.type !== 'success') {
+            return;
+        }
+
+        const timer = setTimeout(() => setBar(null), 3000);
+
+        return () => clearTimeout(timer);
+    }, [bar]);
 
     const query = (values: Record<string, string | null>): string => {
         const params = new URLSearchParams();
@@ -336,12 +347,9 @@ export default function HomeScreen() {
             );
 
             setSaved(result.wishlisted_ids);
-            setToast({ type: 'success', message: result.message });
+            setBar({ type: 'success', message: result.wishlisted_ids.includes(product.id) ? 'Added to wishlist' : 'Removed from wishlist' });
         } catch (caught) {
-            setToast({
-                type: 'error',
-                message: caught instanceof ApiError ? caught.message : 'The wishlist could not be changed. Try again.',
-            });
+            setBar({ type: 'error', message: actionError(caught, 'The wishlist could not be changed. Try again.') });
         } finally {
             setSaving((current) => current.filter((id) => id !== product.id));
         }
@@ -466,14 +474,10 @@ export default function HomeScreen() {
 
     const homeHeader = (
         <View className="gap-6 pb-1">
-            {error && <LoadError message={error} onRetry={loadAll} className="mx-4" />}
+            {error && <LoadError message={error} onRetry={loadAll} className="mx-4" shape="grid" compact={home !== null} />}
 
-            {/* One note for the whole store, not one per section. */}
-            {home === null && !error && (
-                <View className="px-4">
-                    <SlowNote />
-                </View>
-            )}
+            {/* One loading look for the whole store, not one per section. */}
+            {home === null && !error && <LoadingState className="mx-4" shape="grid" />}
 
             {!isSearching && home !== null && (
                 <View className="px-4">
@@ -494,7 +498,7 @@ export default function HomeScreen() {
                 </View>
             )}
 
-            {!(isSearching && preorders.length === 0) && (
+            {home !== null && !(isSearching && preorders.length === 0) && (
                 <View>
                     <SectionTitle
                         icon={<Clock size={18} color={NAVY} />}
@@ -503,9 +507,7 @@ export default function HomeScreen() {
                         countdown={closing ? countdownParts(closing.at - now) : null}
                         onViewAll={preorders.length > 0 ? () => choose('preorder') : undefined}
                     />
-                    {home === null ? (
-                        error ? null : <LoadingBox />
-                    ) : preorders.length === 0 ? (
+                    {preorders.length === 0 ? (
                         <View className="px-4">
                             <EmptyNote>No preorders right now. New items appear here before they arrive.</EmptyNote>
                         </View>
@@ -623,7 +625,7 @@ export default function HomeScreen() {
     const fullHeader =
         mode === 'on_sale' ? (
             <View className="gap-3 pb-1">
-                {error && <LoadError message={error} onRetry={loadAll} className="mx-4" />}
+                {error && <LoadError message={error} onRetry={loadAll} className="mx-4" shape="grid" compact={fullList !== null} />}
                 <SectionTitle
                     icon={<Flame size={18} color="#dc2626" />}
                     iconClass="bg-red-50"
@@ -634,7 +636,7 @@ export default function HomeScreen() {
             </View>
         ) : (
             <View className="gap-1 pb-1">
-                {error && <LoadError message={error} onRetry={loadAll} className="mx-4 mb-2" />}
+                {error && <LoadError message={error} onRetry={loadAll} className="mx-4 mb-2" shape="grid" compact={fullList !== null} />}
                 {closing && (
                     <View className="mx-4 mt-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
                         <View className="flex-row items-center gap-2.5">
@@ -719,7 +721,7 @@ export default function HomeScreen() {
                 ListEmptyComponent={
                     mode !== 'home' ? (
                         fullList === null ? (
-                            error ? null : <LoadingState className="mt-8" />
+                            error ? null : <LoadingState className="mx-4 mt-2" shape="grid" />
                         ) : (
                             fullEmpty
                         )
@@ -774,7 +776,7 @@ export default function HomeScreen() {
                     void loadAll();
                 }}
             />
-            <CenteredToast toast={toast} onClose={closeToast} />
+            {bar && <UndoBar bar={bar} onClose={closeBar} />}
         </View>
     );
 }
@@ -918,14 +920,6 @@ function EmptyNote({ children }: { children: React.ReactNode }) {
     return (
         <View className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6">
             <Text className="text-center font-sans-semibold text-sm text-slate-500">{children}</Text>
-        </View>
-    );
-}
-
-function LoadingBox() {
-    return (
-        <View className="mx-4 items-center rounded-xl bg-slate-50 py-10">
-            <LoadingState className="" slowNote={false} />
         </View>
     );
 }

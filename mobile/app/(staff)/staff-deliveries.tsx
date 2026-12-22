@@ -96,7 +96,7 @@ export default function StaffDeliveriesScreen() {
             <Text className="font-sans-bold text-base text-slate-900">Recorded deliveries</Text>
 
             {deliveries.error && (
-                <LoadError message={deliveries.error} onRetry={deliveries.reload} className="" />
+                <LoadError message={deliveries.error} onRetry={deliveries.reload} className="" compact={(deliveries.items?.length ?? 0) > 0} />
             )}
         </View>
     );

@@ -50,6 +50,8 @@ const anyVariant = (): boolean => true;
 const isSoldOut = (variant: { availability: string }): boolean => variant.availability === 'sold_out';
 
 type Done = 'cart' | 'preorder' | 'wishlist';
+
+const DONE_WORDS: Record<Done, string> = { cart: 'Added to cart', preorder: 'Preorder placed', wishlist: 'Added to wishlist' };
 type Bar = BarMessage & { done?: Done };
 
 /**
@@ -131,10 +133,10 @@ export default function ProductScreen() {
         }
     }, [add, product, user, openedFromWishlist]);
 
-    const done = (message: string, kind: Done): void => {
+    const done = (_message: string, kind: Done): void => {
         setPicking(false);
-        // The View Cart button says what the server's last sentence says.
-        showBar({ type: 'success', message: message.replace(' Open the cart to place the order.', ''), done: kind });
+        // Two or three words; the button beside it goes to the next step.
+        showBar({ type: 'success', message: DONE_WORDS[kind], done: kind });
 
         if (kind === 'wishlist') {
             setSaved(true);
@@ -165,7 +167,7 @@ export default function ProductScreen() {
             const nowSaved = result.wishlisted_ids.includes(product.id);
 
             setSaved(nowSaved);
-            showBar({ type: 'success', message: result.message, done: nowSaved ? 'wishlist' : undefined });
+            showBar({ type: 'success', message: nowSaved ? 'Added to wishlist' : 'Removed from wishlist', done: nowSaved ? 'wishlist' : undefined });
         } catch (caught) {
             showBar({
                 type: 'error',

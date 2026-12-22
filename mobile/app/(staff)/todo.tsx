@@ -207,7 +207,7 @@ export default function TodoScreen() {
                     </View>
                 </View>
 
-                {error && <LoadError message={error} onRetry={load} className="" />}
+                {error && <LoadError message={error} onRetry={load} className="" compact={tasks !== null} />}
 
                 {tasks === null ? (
                     !error && <LoadingState />

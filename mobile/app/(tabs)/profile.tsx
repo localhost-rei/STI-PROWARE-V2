@@ -3,13 +3,15 @@ import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, KeyRound, Lock, LogOut, Save, UserRound } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import CenteredToast, { type ToastMessage } from '@/components/CenteredToast';
+import UndoBar, { type BarMessage } from '@/components/UndoBar';
 import SignInPrompt from '@/components/SignInPrompt';
-import { ApiError } from '@/lib/api';
+import { actionError, ApiError } from '@/lib/api';
 import { useAuth, type SessionUser } from '@/lib/auth';
+import { confirm as ask } from '@/lib/confirm';
+import { showDone } from '@/lib/done';
 
 const NAVY = '#0b1f4d';
 const BAND = '#12306f';
@@ -64,7 +66,7 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
     const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
     const [savingPassword, setSavingPassword] = useState(false);
 
-    const [toast, setToast] = useState<ToastMessage | null>(null);
+    const [bar, setBar] = useState<BarMessage | null>(null);
     const [signingOut, setSigningOut] = useState(false);
 
     const saveName = async (): Promise<void> => {
@@ -79,12 +81,13 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
 
             updateUser(result.user);
             setName(result.user.name);
-            setToast({ type: 'success', message: result.message });
+            setBar(null);
+            showDone('Name saved');
         } catch (caught) {
             if (caught instanceof ApiError && caught.fieldErrors.name) {
                 setNameError(caught.fieldErrors.name);
             } else {
-                setToast({ type: 'error', message: caught instanceof ApiError ? caught.message : 'Your name could not be saved. Try again.' });
+                setBar({ type: 'error', message: actionError(caught, 'Your name could not be saved. Try again.') });
             }
         } finally {
             setSavingName(false);
@@ -96,7 +99,7 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
         setPasswordErrors({});
 
         try {
-            const result = await request<{ message: string }>('/auth/password', {
+            await request<{ message: string }>('/auth/password', {
                 method: 'PUT',
                 body: { current_password: current, password: next, password_confirmation: confirm },
             });
@@ -104,7 +107,8 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
             setCurrent('');
             setNext('');
             setConfirm('');
-            setToast({ type: 'success', message: result.message });
+            setBar(null);
+            showDone('Password changed');
         } catch (caught) {
             // As on the website, the boxes are emptied after a refusal.
             setCurrent('');
@@ -114,35 +118,25 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
             if (caught instanceof ApiError && Object.keys(caught.fieldErrors).length > 0) {
                 setPasswordErrors(caught.fieldErrors);
             } else {
-                setToast({
-                    type: 'error',
-                    message: caught instanceof ApiError ? caught.message : 'Your password could not be changed. Try again.',
-                });
+                setBar({ type: 'error', message: actionError(caught, 'Your password could not be changed. Try again.') });
             }
         } finally {
             setSavingPassword(false);
         }
     };
 
-    const confirmSignOut = (): void => {
+    const confirmSignOut = async (): Promise<void> => {
         const afterwards =
             user.role === 'specialist'
-                ? 'You will need to sign in again to see your To-do on this phone.'
+                ? 'Sign in again to see your To-do.'
                 : user.role === 'school_admin'
-                  ? 'You will need to sign in again to see the Dashboard on this phone.'
-                  : 'You can still browse the store; sign in again to order.';
+                  ? 'Sign in again to see the Dashboard.'
+                  : 'You can still browse the store.';
 
-        Alert.alert('Log out?', afterwards, [
-            { text: 'Stay signed in', style: 'cancel' },
-            {
-                text: 'Log out',
-                style: 'destructive',
-                onPress: () => {
-                    setSigningOut(true);
-                    void signOut();
-                },
-            },
-        ]);
+        if (await ask({ title: 'Log out?', message: afterwards, confirmLabel: 'Log out', tone: 'red' })) {
+            setSigningOut(true);
+            void signOut();
+        }
     };
 
     return (
@@ -263,7 +257,7 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
                 </View>
 
                 <Pressable
-                    onPress={confirmSignOut}
+                    onPress={() => void confirmSignOut()}
                     disabled={signingOut}
                     accessibilityRole="button"
                     className="h-[50px] flex-row items-center justify-center gap-2 rounded-[14px] border border-red-200 bg-white active:bg-red-50"
@@ -278,7 +272,7 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
                 </Text>
             </ScrollView>
 
-            <CenteredToast toast={toast} onClose={() => setToast(null)} />
+            {bar && <UndoBar bar={bar} onClose={() => setBar(null)} />}
         </View>
     );
 }

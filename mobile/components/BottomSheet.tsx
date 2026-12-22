@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useCountOpenSheet } from '@/lib/done';
 import { askBeforeLeaving } from '@/lib/unsaved-changes';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 
@@ -49,6 +50,7 @@ export default function BottomSheet({
     const insets = useSafeAreaInsets();
     // The sheet is its own window, so it moves up for the keyboard itself.
     const keyboardHeight = useKeyboardHeight();
+    useCountOpenSheet(open);
 
     const close = (): void => (unsaved ? askBeforeLeaving(onClose) : onClose());
 

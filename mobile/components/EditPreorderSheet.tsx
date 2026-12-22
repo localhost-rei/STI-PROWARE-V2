@@ -1,6 +1,6 @@
 import { Pencil } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { chooseFirstText } from '@/components/AddToCartSheet';
 import BottomSheet from '@/components/BottomSheet';
@@ -9,6 +9,7 @@ import QuantityStepper from '@/components/QuantityStepper';
 import { typedQuantity } from '@/lib/quantity';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { mostPerItem } from '@/lib/buyer-limit';
 import { formatUnits, unitWord } from '@/lib/format';
 import { pickChoice, pickedVariant, type Picked } from '@/lib/option-picker';
@@ -104,7 +105,7 @@ export default function EditPreorderSheet({
         }
     };
 
-    const save = (): void => {
+    const save = async (): Promise<void> => {
         if (!canSave || preorder === null || chosen === undefined) {
             return;
         }
@@ -116,14 +117,16 @@ export default function EditPreorderSheet({
         }
 
         // Losing its place cannot be undone, so the buyer answers first.
-        Alert.alert(
-            'Move to the end of the line?',
-            `${formatUnits(quantity, 'Piece')} of ${chosen.label || preorder.product_name}: your preorder moves to the end of the line, behind everyone already waiting. Early-bird pieces you already have stay with it. This cannot be undone.`,
-            [
-                { text: 'Keep as it is', style: 'cancel' },
-                { text: 'Change', onPress: () => void send() },
-            ],
-        );
+        const yes = await confirm({
+            title: 'Move to the end of the line?',
+            message: 'Your place in line starts over.',
+            cancelLabel: 'Keep as it is',
+            confirmLabel: 'Change',
+        });
+
+        if (yes) {
+            void send();
+        }
     };
 
     return (
@@ -135,7 +138,7 @@ export default function EditPreorderSheet({
             icon={<Pencil size={20} color="#1d4ed8" />}
             footer={
                 <Pressable
-                    onPress={save}
+                    onPress={() => void save()}
                     disabled={!canSave}
                     accessibilityRole="button"
                     className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand py-4 ${canSave ? '' : 'opacity-50'}`}

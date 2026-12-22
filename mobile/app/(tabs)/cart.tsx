@@ -518,7 +518,7 @@ function CartLineRow({
             });
 
             onChanged(result.cart);
-            onMessage({ type: 'success', message: result.message });
+            onMessage({ type: 'success', message: 'Put back in cart' });
         } catch (caught) {
             onMessage({
                 type: 'error',
@@ -537,7 +537,7 @@ function CartLineRow({
             });
 
             onChanged(result.cart);
-            onMessage({ type: 'success', message: result.message });
+            onMessage({ type: 'success', message: 'Moved to wishlist' });
         } catch (caught) {
             setError(caught instanceof ApiError ? caught.message : `${what} could not be moved to your wishlist. Try again.`);
             setBusy(false);
@@ -554,7 +554,7 @@ function CartLineRow({
             onChanged(result.cart);
             onMessage({
                 type: 'success',
-                message: `${what} has been removed from your cart.`,
+                message: 'Removed from cart',
                 undo: () => void putBack(),
             });
         } catch (caught) {

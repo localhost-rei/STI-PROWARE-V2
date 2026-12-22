@@ -4,7 +4,6 @@ import { CalendarClock, ChevronRight, ImageIcon, Package, Pencil, Receipt, Store
 import { useCallback, useState, type ReactNode } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     FlatList,
     Image,
     Pressable,
@@ -15,10 +14,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
-import { ApiError } from '@/lib/api';
+import { actionError } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import { showDone } from '@/lib/done';
 import { useAuth } from '@/lib/auth';
 import BottomSheet from '@/components/BottomSheet';
-import CenteredToast, { type ToastMessage } from '@/components/CenteredToast';
 import EditPreorderSheet from '@/components/EditPreorderSheet';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
@@ -82,8 +82,6 @@ function OrdersScreen() {
     const openRows = batches.find((batch) => batch.key === openBatch)?.rows ?? null;
     // The preorder being changed, and what happened after.
     const [editing, setEditing] = useState<StudentPreorder | null>(null);
-    const [toast, setToast] = useState<ToastMessage | null>(null);
-    const closeToast = useCallback(() => setToast(null), []);
 
     const active = show === 'orders' ? orders : preorders;
     const { reload } = active;
@@ -146,7 +144,7 @@ function OrdersScreen() {
         className: 'flex-1',
         contentContainerStyle: { paddingTop: 12, paddingBottom: 32, paddingHorizontal: 16 },
         ListHeaderComponent: active.error ? (
-            <LoadError message={active.error} onRetry={active.reload} className="mb-3" />
+            <LoadError message={active.error} onRetry={active.reload} className="mb-3" compact={(active.items?.length ?? 0) > 0} />
         ) : null,
         onEndReachedThreshold: 0.5,
         refreshControl: <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />,
@@ -225,10 +223,10 @@ function OrdersScreen() {
                     <PreorderDetailSheet
                         rows={openRows}
                         onClose={() => setOpenBatch(null)}
-                        onCancelled={(message, changed) => {
+                        onCancelled={(_message, changed) => {
                             setOpenBatch(null);
                             preorders.replaceItem(changed);
-                            setToast({ type: 'success', message });
+                            showDone('Preorder cancelled');
                             // The counts and early-bird pieces may have moved too.
                             void preorders.reload();
                         }}
@@ -241,16 +239,15 @@ function OrdersScreen() {
                     <EditPreorderSheet
                         preorder={editing}
                         onClose={() => setEditing(null)}
-                        onSaved={(message, changed) => {
+                        onSaved={(_message, changed) => {
                             setEditing(null);
                             preorders.replaceItem(changed);
-                            setToast({ type: 'success', message });
+                            showDone('Preorder changed');
                             // Early-bird pieces of the other preorders may have moved too.
                             void preorders.reload();
                         }}
                     />
-                    <CenteredToast toast={toast} onClose={closeToast} />
-                </>
+                        </>
             )}
         </View>
     );
@@ -574,40 +571,35 @@ function PreorderLine({
     const pill = statusPill(preorder);
     const hasButtons = preorder.can_edit === true || preorder.can_cancel;
 
-    const cancel = (): void => {
-        // It cannot be undone, so the alert says what will happen.
-        Alert.alert(
-            `Cancel your preorder for ${preorder.product_name}${preorder.variant_label ? ` (${preorder.variant_label})` : ''}?`,
-            'You lose your place in line and any early-bird price. Preordering again puts you at the end of the line. This cannot be undone.',
-            [
-                { text: 'Keep it', style: 'cancel' },
-                {
-                    text: 'Cancel preorder',
-                    style: 'destructive',
-                    onPress: async () => {
-                        setCancelling(true);
-                        setError(null);
+    const cancel = async (): Promise<void> => {
+        // It cannot be undone, so it is asked first.
+        const yes = await confirm({
+            title: 'Cancel this preorder?',
+            message: 'You lose your place in line.',
+            cancelLabel: 'Keep it',
+            confirmLabel: 'Cancel preorder',
+            tone: 'red',
+        });
 
-                        try {
-                            const result = await request<{ message: string; preorder: StudentPreorder }>(
-                                `/preorders/${preorder.id}`,
-                                { method: 'DELETE' },
-                            );
+        if (!yes) {
+            return;
+        }
 
-                            onCancelled(result.message, result.preorder);
-                        } catch (caught) {
-                            setError(
-                                caught instanceof ApiError ? caught.message : 'The preorder could not be cancelled. Try again.',
-                            );
-                        } finally {
-                            setCancelling(false);
-                        }
-                    },
-                },
-            ],
-        );
+        setCancelling(true);
+        setError(null);
+
+        try {
+            const result = await request<{ message: string; preorder: StudentPreorder }>(`/preorders/${preorder.id}`, {
+                method: 'DELETE',
+            });
+
+            onCancelled(result.message, result.preorder);
+        } catch (caught) {
+            setError(actionError(caught, 'The preorder could not be cancelled. Try again.'));
+        } finally {
+            setCancelling(false);
+        }
     };
-
     return (
         <View className={`gap-2.5 ${preorder.status === 'cancelled' ? 'opacity-60' : ''}`}>
             <View className="flex-row items-center justify-between gap-2">
@@ -649,7 +641,7 @@ function PreorderLine({
                     )}
                     {preorder.can_cancel && (
                         <Pressable
-                            onPress={cancel}
+                            onPress={() => void cancel()}
                             disabled={cancelling}
                             accessibilityRole="button"
                             className={PREORDER_BUTTON}
