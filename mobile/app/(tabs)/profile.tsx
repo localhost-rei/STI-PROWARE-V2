@@ -1,12 +1,12 @@
 import Constants from 'expo-constants';
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Eye, EyeOff, KeyRound, Lock, LogOut, Save, UserRound } from 'lucide-react-native';
+import { ChevronRight, Eye, EyeOff, GraduationCap, KeyRound, Lock, LogOut, Mail, Save, UserRound } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import UndoBar, { type BarMessage } from '@/components/UndoBar';
+import BottomSheet from '@/components/BottomSheet';
 import SignInPrompt from '@/components/SignInPrompt';
 import { actionError, ApiError } from '@/lib/api';
 import { useAuth, type SessionUser } from '@/lib/auth';
@@ -18,12 +18,12 @@ const BAND = '#12306f';
 const RED = '#dc2626';
 
 /** Each role's name, and where their name is shown (the website's words). */
-const ROLES: Record<SessionUser['role'], { label: string; hint: string }> = {
-    student: { label: 'Student', hint: 'Printed on your issuance slips. Use your full name, e.g. Juan Dela Cruz.' },
-    employee: { label: 'STI Staff', hint: 'Printed on your issuance slips. Use your full name, e.g. Juan Dela Cruz.' },
-    specialist: { label: 'PROWARE Specialist', hint: 'Shown on what you record, e.g. deliveries and released orders.' },
-    cashier: { label: 'Cashier', hint: 'Shown as "Recorded by" on the payments you record.' },
-    school_admin: { label: 'School Admin', hint: 'Shown on the reminders you send to the Specialist about late orders.' },
+const ROLES: Record<SessionUser['role'], { label: string; short: string }> = {
+    student: { label: 'Student', short: 'Printed on your issuance slips' },
+    employee: { label: 'STI Staff', short: 'Printed on your issuance slips' },
+    specialist: { label: 'PROWARE Specialist', short: 'Shown on the deliveries and orders you record' },
+    cashier: { label: 'Cashier', short: 'Shown on the payments you record' },
+    school_admin: { label: 'School Admin', short: 'Shown on the reminders you send' },
 };
 
 /**
@@ -43,10 +43,11 @@ export default function ProfileTab() {
 }
 
 /**
- * My Account on the phone, like the website's (22 Dec 2026): the name box
- * (the name can be changed; the email and a buyer's Student ID or Employee
- * ID are shown only), Change Password, then Log out. The website's rules
- * and messages; each refused box shows its reason under it.
+ * My Account on the phone (22 Dec 2026, the user's choice): everything on
+ * one screen so Log out is in sight. The name card shows the email and a
+ * buyer's Student ID or Employee ID (shown only); Edit Name and Change
+ * Password are buttons that open a sheet with only their boxes. The
+ * website's rules and messages; each refused box shows its reason under it.
  */
 function MyAccountScreen({ user }: { user: SessionUser }) {
     const insets = useSafeAreaInsets();
@@ -55,6 +56,10 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
     const role = ROLES[user.role] ?? ROLES.student;
     const isBuyer = user.role === 'student' || user.role === 'employee';
     const idName = user.role === 'employee' ? 'Employee ID' : 'Student ID';
+
+    const [sheet, setSheet] = useState<'name' | 'password' | null>(null);
+    // Shown in the sheet, beside its button: a bar would be hidden behind it.
+    const [sheetError, setSheetError] = useState<string | null>(null);
 
     const [name, setName] = useState(user.name);
     const [nameError, setNameError] = useState<string | null>(null);
@@ -66,12 +71,37 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
     const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
     const [savingPassword, setSavingPassword] = useState(false);
 
-    const [bar, setBar] = useState<BarMessage | null>(null);
     const [signingOut, setSigningOut] = useState(false);
+
+    const clearPasswords = (): void => {
+        setCurrent('');
+        setNext('');
+        setConfirm('');
+    };
+
+    const open = (which: 'name' | 'password'): void => {
+        setSheetError(null);
+
+        if (which === 'name') {
+            setName(user.name);
+            setNameError(null);
+        } else {
+            clearPasswords();
+            setPasswordErrors({});
+        }
+
+        setSheet(which);
+    };
+
+    const close = (): void => {
+        setSheet(null);
+        clearPasswords();
+    };
 
     const saveName = async (): Promise<void> => {
         setSavingName(true);
         setNameError(null);
+        setSheetError(null);
 
         try {
             const result = await request<{ message: string; user: SessionUser }>('/auth/profile', {
@@ -80,14 +110,13 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
             });
 
             updateUser(result.user);
-            setName(result.user.name);
-            setBar(null);
+            setSheet(null);
             showDone('Name saved');
         } catch (caught) {
             if (caught instanceof ApiError && caught.fieldErrors.name) {
                 setNameError(caught.fieldErrors.name);
             } else {
-                setBar({ type: 'error', message: actionError(caught, 'Your name could not be saved. Try again.') });
+                setSheetError(actionError(caught, 'Your name could not be saved. Try again.'));
             }
         } finally {
             setSavingName(false);
@@ -97,6 +126,7 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
     const changePassword = async (): Promise<void> => {
         setSavingPassword(true);
         setPasswordErrors({});
+        setSheetError(null);
 
         try {
             await request<{ message: string }>('/auth/password', {
@@ -104,21 +134,16 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
                 body: { current_password: current, password: next, password_confirmation: confirm },
             });
 
-            setCurrent('');
-            setNext('');
-            setConfirm('');
-            setBar(null);
+            close();
             showDone('Password changed');
         } catch (caught) {
             // As on the website, the boxes are emptied after a refusal.
-            setCurrent('');
-            setNext('');
-            setConfirm('');
+            clearPasswords();
 
             if (caught instanceof ApiError && Object.keys(caught.fieldErrors).length > 0) {
                 setPasswordErrors(caught.fieldErrors);
             } else {
-                setBar({ type: 'error', message: actionError(caught, 'Your password could not be changed. Try again.') });
+                setSheetError(actionError(caught, 'Your password could not be changed. Try again.'));
             }
         } finally {
             setSavingPassword(false);
@@ -139,20 +164,17 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
         }
     };
 
+    const lockedNote = isBuyer ? 'Contact the PROWARE office to change these.' : 'Contact the system administrator to change your email.';
+
     return (
         <View className="flex-1 bg-page">
             {isFocused && <StatusBar style="light" />}
             <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-4">
                 <Text className="font-sans-bold text-2xl text-white">My Account</Text>
-                <Text className="font-sans text-xs text-slate-300">Your name, email and password</Text>
+                <Text className="font-sans text-xs text-slate-300">Your STI account</Text>
             </View>
 
-            <ScrollView
-                className="flex-1"
-                contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
-                keyboardShouldPersistTaps="handled"
-                automaticallyAdjustKeyboardInsets
-            >
+            <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
                 <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                     <View style={{ backgroundColor: BAND }} className="flex-row items-center gap-3.5 px-4 py-3.5">
                         <View className="h-[52px] w-[52px] items-center justify-center rounded-full" style={{ backgroundColor: '#FFD400' }}>
@@ -170,89 +192,21 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
                         </View>
                     </View>
 
-                    <View className="gap-3.5 px-4 pb-4 pt-3.5">
-                        <Field label="Name" error={nameError} hint={role.hint}>
-                            <View
-                                className="h-12 justify-center rounded-[10px] border bg-white px-3.5"
-                                style={{ borderColor: nameError ? '#f87171' : '#cbd5e1' }}
-                            >
-                                <TextInput
-                                    value={name}
-                                    onChangeText={(text) => {
-                                        setName(text);
-                                        setNameError(null);
-                                    }}
-                                    maxLength={255}
-                                    autoComplete="name"
-                                    autoCapitalize="words"
-                                    placeholder="Full name"
-                                    placeholderTextColor="#94a3b8"
-                                    accessibilityLabel="Name"
-                                    className="h-full font-sans-semibold text-[15px] text-slate-900"
-                                />
-                            </View>
-                        </Field>
-
-                        <Locked
-                            label="Email"
-                            value={user.email}
-                            hint={
-                                isBuyer
-                                    ? 'Contact the PROWARE office to change your email.'
-                                    : 'Contact the system administrator to change your email.'
-                            }
-                        />
-
-                        {isBuyer && (
-                            <Locked
-                                label={idName}
-                                value={user.buyer_id ?? 'Not recorded'}
-                                hint={`Contact the PROWARE office to change your ${idName}.`}
-                            />
-                        )}
-
-                        <BigButton label="Save Name" busyLabel="Saving…" icon={<Save size={17} color="#ffffff" />} busy={savingName} onPress={saveName} />
-                    </View>
+                    <LockedRow icon={<Mail size={17} color="#94a3b8" />} label="Email" value={user.email} />
+                    {isBuyer && (
+                        <LockedRow icon={<GraduationCap size={17} color="#94a3b8" />} label={idName} value={user.buyer_id ?? 'Not recorded'} />
+                    )}
+                    <Text className="px-4 pb-3 pt-1 font-sans text-xs text-slate-500">{lockedNote}</Text>
                 </View>
 
-                <View className="gap-3 rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-3.5">
-                    <View>
-                        <Text className="font-sans-bold text-[16.5px] text-slate-900">Change Password</Text>
-                        <Text className="font-sans text-[13px] text-slate-500">Use a password only you know.</Text>
-                    </View>
-
-                    <PasswordField
-                        label="Current password"
-                        placeholder="Current password"
-                        value={current}
-                        onChange={setCurrent}
-                        error={passwordErrors.current_password}
-                        autoComplete="current-password"
-                    />
-                    <PasswordField
-                        label="New password"
-                        placeholder="New password"
-                        value={next}
-                        onChange={setNext}
-                        error={passwordErrors.password}
-                        hint="At least 8 characters, with a letter, a number and a symbol (e.g. ! @ # $)."
-                        autoComplete="new-password"
-                    />
-                    <PasswordField
-                        label="Confirm new password"
-                        placeholder="Confirm your new password"
-                        value={confirm}
-                        onChange={setConfirm}
-                        error={passwordErrors.password_confirmation}
-                        autoComplete="new-password"
-                    />
-
-                    <BigButton
-                        label="Change Password"
-                        busyLabel="Changing…"
-                        icon={<KeyRound size={17} color="#ffffff" />}
-                        busy={savingPassword}
-                        onPress={changePassword}
+                <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    <ActionRow icon={<UserRound size={18} color={NAVY} />} title="Edit Name" line={role.short} onPress={() => open('name')} />
+                    <View className="h-px bg-slate-100" />
+                    <ActionRow
+                        icon={<KeyRound size={18} color={NAVY} />}
+                        title="Change Password"
+                        line="Use a password only you know"
+                        onPress={() => open('password')}
                     />
                 </View>
 
@@ -272,7 +226,129 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
                 </Text>
             </ScrollView>
 
-            {bar && <UndoBar bar={bar} onClose={() => setBar(null)} />}
+            <BottomSheet
+                plain
+                open={sheet === 'name'}
+                onClose={close}
+                title="Edit Name"
+                subtitle={`${role.short}.`}
+                unsaved={name.trim() !== user.name}
+                footer={
+                    <SheetFooter error={sheetError}>
+                        <BigButton label="Save Name" busyLabel="Saving…" icon={<Save size={17} color="#ffffff" />} busy={savingName} onPress={saveName} />
+                    </SheetFooter>
+                }
+            >
+                <Field label="Name" error={nameError} hint="Use your full name, e.g. Juan Dela Cruz.">
+                    <View
+                        className="h-12 justify-center rounded-[10px] border bg-white px-3.5"
+                        style={{ borderColor: nameError ? '#f87171' : '#cbd5e1' }}
+                    >
+                        <TextInput
+                            value={name}
+                            onChangeText={(text) => {
+                                setName(text);
+                                setNameError(null);
+                            }}
+                            maxLength={255}
+                            autoComplete="name"
+                            autoCapitalize="words"
+                            placeholder="Full name"
+                            placeholderTextColor="#94a3b8"
+                            accessibilityLabel="Name"
+                            className="h-full font-sans-semibold text-[15px] text-slate-900"
+                        />
+                    </View>
+                </Field>
+            </BottomSheet>
+
+            <BottomSheet
+                plain
+                open={sheet === 'password'}
+                onClose={close}
+                title="Change Password"
+                subtitle="Use a password only you know."
+                unsaved={current !== '' || next !== '' || confirm !== ''}
+                footer={
+                    <SheetFooter error={sheetError}>
+                        <BigButton
+                            label="Change Password"
+                            busyLabel="Changing…"
+                            icon={<KeyRound size={17} color="#ffffff" />}
+                            busy={savingPassword}
+                            onPress={changePassword}
+                        />
+                    </SheetFooter>
+                }
+            >
+                <PasswordField
+                    label="Current password"
+                    placeholder="Current password"
+                    value={current}
+                    onChange={setCurrent}
+                    error={passwordErrors.current_password}
+                    autoComplete="current-password"
+                />
+                <PasswordField
+                    label="New password"
+                    placeholder="New password"
+                    value={next}
+                    onChange={setNext}
+                    error={passwordErrors.password}
+                    hint="At least 8 characters, with a letter, a number and a symbol (e.g. ! @ # $)."
+                    autoComplete="new-password"
+                />
+                <PasswordField
+                    label="Confirm new password"
+                    placeholder="Confirm your new password"
+                    value={confirm}
+                    onChange={setConfirm}
+                    error={passwordErrors.password_confirmation}
+                    autoComplete="new-password"
+                />
+            </BottomSheet>
+        </View>
+    );
+}
+
+/** A value shown only (the email, the Student ID), with a lock. */
+function LockedRow({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+    return (
+        <View className="flex-row items-center gap-3 border-b border-slate-100 px-4 py-2.5">
+            {icon}
+            <View className="min-w-0 flex-1">
+                <Text className="font-sans text-xs text-slate-500">{label}</Text>
+                <Text className="font-sans-semibold text-[14.5px] text-slate-900" numberOfLines={1}>
+                    {value}
+                </Text>
+            </View>
+            <Lock size={15} color="#94a3b8" />
+        </View>
+    );
+}
+
+/** Edit Name / Change Password: a row that opens its sheet. */
+function ActionRow({ icon, title, line, onPress }: { icon: ReactNode; title: string; line: string; onPress: () => void }) {
+    return (
+        <Pressable onPress={onPress} accessibilityRole="button" className="flex-row items-center gap-3 px-4 py-3.5 active:bg-slate-50">
+            <View className="h-10 w-10 items-center justify-center rounded-[11px] bg-blue-50">{icon}</View>
+            <View className="min-w-0 flex-1">
+                <Text className="font-sans-bold text-[15px] text-slate-900">{title}</Text>
+                <Text className="font-sans text-[12.5px] text-slate-500" numberOfLines={1}>
+                    {line}
+                </Text>
+            </View>
+            <ChevronRight size={20} color="#94a3b8" />
+        </Pressable>
+    );
+}
+
+/** A sheet's button, with what went wrong above it (no internet, for example). */
+function SheetFooter({ error, children }: { error: string | null; children: ReactNode }) {
+    return (
+        <View className="gap-2">
+            {error && <Text className="text-center font-sans-semibold text-[13px] text-red-700">{error}</Text>}
+            {children}
         </View>
     );
 }
@@ -302,20 +378,6 @@ function Field({ label, error, hint, children }: { label: string; error?: string
                 hint && <Text className="font-sans text-xs leading-[17px] text-slate-500">{hint}</Text>
             )}
         </View>
-    );
-}
-
-/** A value shown only (the email, the Student ID), with a lock. */
-function Locked({ label, value, hint }: { label: string; value: string; hint: string }) {
-    return (
-        <Field label={label} hint={hint}>
-            <View className="h-12 flex-row items-center gap-2 rounded-[10px] border border-slate-200 bg-slate-50 px-3.5">
-                <Lock size={15} color="#94a3b8" />
-                <Text className="flex-1 font-sans-semibold text-[15px] text-slate-600" numberOfLines={1}>
-                    {value}
-                </Text>
-            </View>
-        </Field>
     );
 }
 
