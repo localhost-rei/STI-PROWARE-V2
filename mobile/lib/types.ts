@@ -208,6 +208,8 @@ export type StudentOrder = {
         quantity_short: number;
         unit_price_centavos: number;
         line_total_centavos: number;
+        /** The item's photo (the buyer's own orders only). */
+        photo_url?: string | null;
     }[];
     placed_at: string | null;
     /** When the cashier marked it Paid (null: not paid yet). */

@@ -84,16 +84,21 @@ final class OrderRow
 
     /**
      * The row on the student's own My Orders (website and phone app), with
-     * whether they may still cancel it and the first item's photo.
+     * whether they may still cancel it, each item's photo and the first
+     * item's photo.
      *
      * @return array<string, mixed>
      */
     public static function forStudent(Order $order): array
     {
+        $row = self::of($order);
+        $photos = $order->items->mapWithKeys(fn (OrderItem $item): array => [$item->id => $item->variant?->product?->mainPhoto?->url()]);
+        $row['items'] = array_map(fn (array $item): array => [...$item, 'photo_url' => $photos[$item['id']] ?? null], $row['items']);
+
         return [
-            ...self::of($order),
+            ...$row,
             'can_cancel' => CancelOrderByStudent::refusal($order) === null,
-            'preview_photo_url' => $order->items->first()?->variant?->product?->mainPhoto?->url(),
+            'preview_photo_url' => $row['items'][0]['photo_url'] ?? null,
         ];
     }
 

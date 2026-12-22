@@ -40,7 +40,7 @@ class OrderController extends Controller
         abort_unless($order->user_id === $request->user()->id, 404);
 
         return response()->json([
-            ...OrderRow::forStudent($order->load(['items', 'student'])),
+            ...OrderRow::forStudent($order->load(['items.variant.product.mainPhoto', 'student'])),
             'receipt' => CashierRecords::receiptLinkFor($order),
         ]);
     }
@@ -74,7 +74,7 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => PlaceOrder::message($order),
-            'order' => OrderRow::forStudent($order->load(['items', 'student'])),
+            'order' => OrderRow::forStudent($order->load(['items.variant.product.mainPhoto', 'student'])),
         ], 201);
     }
 
@@ -86,7 +86,7 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => CancelOrderByStudent::message($order),
-            'order' => OrderRow::forStudent($order->refresh()->load(['items', 'student'])),
+            'order' => OrderRow::forStudent($order->refresh()->load(['items.variant.product.mainPhoto', 'student'])),
         ]);
     }
 }
