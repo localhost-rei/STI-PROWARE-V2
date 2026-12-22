@@ -26,6 +26,7 @@ export default function QuantityStepper({
     showLeft = true,
     keepTyped = false,
     invalid = false,
+    compact = false,
 }: {
     /** The box's text, so the student can clear it while typing. */
     value: string;
@@ -38,6 +39,8 @@ export default function QuantityStepper({
     showLeft?: boolean;
     keepTyped?: boolean;
     invalid?: boolean;
+    /** The small joined − n + box (the cart's rows, 22 Dec 2026). */
+    compact?: boolean;
 }) {
     const quantity = typedQuantity(value) ?? 0;
     const cap = Math.max(most, 1);
@@ -54,6 +57,63 @@ export default function QuantityStepper({
         }
     };
 
+    const leaveBox = (): void => {
+        if (problem === null || (keepTyped && quantityProblem(value) === null)) {
+            commit(quantity, typedCap);
+        }
+    };
+
+    const notes = (
+        <>
+            {problem !== null && <Text className="font-sans-bold text-xs text-red-600">{problem}</Text>}
+            {showLeft && !wrong && most > 0 && quantity >= most && (
+                <Text className="font-sans-bold text-xs text-amber-700">Only {most} left</Text>
+            )}
+        </>
+    );
+
+    if (compact) {
+        return (
+            <View className="flex-row items-center gap-2">
+                <View
+                    className={`h-9 flex-row overflow-hidden rounded-lg border ${wrong ? 'border-red-300' : 'border-slate-200'} ${disabled ? 'opacity-60' : ''}`}
+                >
+                    <Pressable
+                        onPress={() => commit(quantity - 1)}
+                        disabled={disabled || quantity <= 1}
+                        accessibilityRole="button"
+                        accessibilityLabel="One less"
+                        className="h-9 w-9 items-center justify-center bg-white active:bg-slate-100"
+                    >
+                        <Minus size={16} color={quantity <= 1 ? '#cbd5e1' : '#334155'} />
+                    </Pressable>
+                    <TextInput
+                        value={value}
+                        onChangeText={(text) => onChange(text.slice(0, 12))}
+                        onEndEditing={leaveBox}
+                        editable={!disabled}
+                        keyboardType="numbers-and-punctuation"
+                        accessibilityLabel="How many"
+                        className={`h-9 w-11 border-x p-0 text-center font-sans-bold text-sm ${wrong ? 'border-red-300 bg-red-50 text-red-600' : 'border-slate-200 bg-white text-slate-900'}`}
+                    />
+                    <Pressable
+                        onPress={() => commit(quantity + 1)}
+                        disabled={disabled || quantity >= most}
+                        accessibilityRole="button"
+                        accessibilityLabel="One more"
+                        className="h-9 w-9 items-center justify-center bg-white active:bg-slate-100"
+                    >
+                        <Plus size={16} color={quantity >= most ? '#cbd5e1' : '#334155'} />
+                    </Pressable>
+                </View>
+                <View className="flex-1">
+                    {unitText !== '' && <Text className="font-sans text-xs text-slate-500">{unitText}</Text>}
+                    {notes}
+                </View>
+            </View>
+        );
+    }
+
     return (
         <View className="flex-row items-center gap-2">
             <StepButton
@@ -69,11 +129,7 @@ export default function QuantityStepper({
                 // Kept as typed: a wrong amount shows in red instead of changing.
                 onChangeText={(text) => onChange(text.slice(0, 12))}
                 // Only a right number is committed (e.g. saved in the cart).
-                onEndEditing={() => {
-                    if (problem === null || (keepTyped && quantityProblem(value) === null)) {
-                        commit(quantity, typedCap);
-                    }
-                }}
+                onEndEditing={leaveBox}
                 editable={!disabled}
                 keyboardType="numbers-and-punctuation"
                 accessibilityLabel="How many"
@@ -90,10 +146,7 @@ export default function QuantityStepper({
 
             <View className="flex-1">
                 <Text className="font-sans text-sm text-slate-500">{unitText}</Text>
-                {problem !== null && <Text className="font-sans-bold text-xs text-red-600">{problem}</Text>}
-                {showLeft && !wrong && most > 0 && quantity >= most && (
-                    <Text className="font-sans-bold text-xs text-amber-700">Only {most} left</Text>
-                )}
+                {notes}
             </View>
         </View>
     );
