@@ -485,6 +485,7 @@ export default function ProductScreen() {
                 <PreorderSheet
                     product={product}
                     open={picking}
+                    startVariantId={startVariantId ?? (Object.keys(tapped).length > 0 ? (pickedOne?.id ?? null) : null)}
                     onClose={() => setPicking(false)}
                     onPlaced={(message) => done(message, 'preorder')}
                 />
