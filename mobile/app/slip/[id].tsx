@@ -1,14 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SvgXml } from 'react-native-svg';
 
-import IssuanceSlipTicket, { SLIP_TONES } from '@/components/IssuanceSlipTicket';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
+import SlipTicket, { FullSlipButton, SlipQrCard, type SlipTone } from '@/components/SlipTicket';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatPeso } from '@/lib/format';
@@ -18,6 +17,13 @@ import { useBackFromOrder } from '@/lib/use-back-from-order';
 import { useLiveReload } from '@/lib/use-live-reload';
 
 const NAVY = '#0b1f4d';
+
+const TONES: Record<IssuanceSlipData['status'], SlipTone> = {
+    placed: 'amber',
+    paid: 'blue',
+    picked_up: 'green',
+    cancelled: 'red',
+};
 
 /**
  * The buyer's issuance slip for an order: first the big QR the PROWARE
@@ -96,60 +102,33 @@ export default function SlipScreen() {
                     <LoadingState />
                 ) : (
                     <>
-                        <QrCard slip={slip} />
+                        <SlipQrCard
+                            qrSvg={slip.qr_svg}
+                            number={slip.number}
+                            statusText={orderStatus(slip).text}
+                            tone={TONES[slip.status]}
+                            line={qrLine(slip)}
+                            faded={slip.status === 'cancelled'}
+                        />
 
-                        <Pressable
-                            onPress={() => setShowFull((shown) => !shown)}
-                            accessibilityRole="button"
-                            accessibilityState={{ expanded: showFull }}
-                            className="h-12 flex-row items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white active:bg-slate-100"
-                        >
-                            <ReceiptText size={18} color={NAVY} />
-                            <Text style={{ color: NAVY }} className="font-sans-bold text-[15px]">
-                                {showFull ? 'Hide the Full Slip' : 'Show the Full Slip'}
-                            </Text>
-                            {showFull ? <ChevronUp size={18} color={NAVY} /> : <ChevronDown size={18} color={NAVY} />}
-                        </Pressable>
+                        <FullSlipButton shown={showFull} onPress={() => setShowFull((shown) => !shown)} />
 
                         {showFull && (
-                            <IssuanceSlipTicket slip={slip} statusText={orderStatus(slip).text} receipt={slip.receipt ?? null} />
+                            <SlipTicket
+                                heading="ISSUANCE SLIP"
+                                number={slip.number}
+                                statusText={orderStatus(slip).text}
+                                tone={TONES[slip.status]}
+                                details={slipDetails(slip)}
+                                items={slip.items}
+                                totalCentavos={slip.total_centavos}
+                                note={nextStep(slip)}
+                                receipt={slip.receipt ?? null}
+                            />
                         )}
                     </>
                 )}
             </ScrollView>
-        </View>
-    );
-}
-
-/** The big QR the PROWARE office scans, the order number, status and one line. */
-function QrCard({ slip }: { slip: IssuanceSlipData }) {
-    const status = orderStatus(slip);
-    const tone = SLIP_TONES[slip.status];
-    const cancelled = slip.status === 'cancelled';
-
-    return (
-        <View className="items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-5">
-            {slip.qr_svg ? (
-                <View style={{ opacity: cancelled ? 0.15 : 1 }}>
-                    <SvgXml xml={slip.qr_svg} width={230} height={230} />
-                </View>
-            ) : (
-                <Text className="py-6 text-center font-sans text-sm text-slate-500">
-                    This older order has no QR. Show the order number at the PROWARE office.
-                </Text>
-            )}
-            <Text style={{ color: NAVY }} className="font-sans-bold text-2xl">
-                {slip.number}
-            </Text>
-            <View className={`rounded-full px-3 py-1 ${status.box}`}>
-                <Text className={`font-sans-bold text-xs ${status.word}`}>{status.text}</Text>
-            </View>
-            <Text
-                style={{ color: slip.status === 'paid' ? '#64748b' : tone.note }}
-                className="text-center font-sans-semibold text-[13px] leading-5"
-            >
-                {qrLine(slip)}
-            </Text>
         </View>
     );
 }
@@ -162,6 +141,34 @@ function qrLine(slip: IssuanceSlipData): string {
             return 'Scan at the PROWARE office';
         case 'picked_up':
             return `Released ${formatDate(slip.released_on)} · keep this as proof`;
+        default:
+            return 'This order was cancelled, so this slip can no longer be used.';
+    }
+}
+
+/** The buyer's details, like the website's slip. */
+function slipDetails(slip: IssuanceSlipData): [string, string | null][] {
+    const isOpen = slip.status === 'placed' || slip.status === 'paid';
+
+    return [
+        [slip.is_staff ? 'Employee' : 'Student', slip.student_name],
+        ['Section', slip.section],
+        [slip.is_staff ? 'Employee ID' : 'Student ID', slip.student_id],
+        ['Date', slip.date ? formatDate(slip.date) : null],
+        ['Pick up by', isOpen && slip.pick_up_by ? formatDate(slip.pick_up_by) : null],
+        ['Released by', slip.issued_by],
+    ];
+}
+
+/** What to do next, in one short line, like the website's slip. */
+function nextStep(slip: IssuanceSlipData): string {
+    switch (slip.status) {
+        case 'placed':
+            return `Pay ${formatPeso(slip.total_centavos)} at the cashier with this slip. First to pay, first served.`;
+        case 'paid':
+            return 'Paid. Claim your items at the PROWARE office.';
+        case 'picked_up':
+            return `Released on ${formatDate(slip.released_on)}${slip.issued_by ? ` by ${slip.issued_by}` : ''}. Keep this slip as proof.`;
         default:
             return 'This order was cancelled, so this slip can no longer be used.';
     }
