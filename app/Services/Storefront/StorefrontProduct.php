@@ -86,6 +86,8 @@ final class StorefrontProduct
             // more pieces this buyer can still get; null when it has none.
             'most_per_buyer' => $product->most_per_buyer,
             'per_buyer_left' => $buyer === null ? $product->most_per_buyer : ProductBuyerLimit::left($buyer, $product),
+            // The heart on the phone app's product page: filled when saved.
+            'wishlisted' => $buyer?->isBuyer() === true && $buyer->wishlistItems()->where('product_id', $product->id)->exists(),
         ];
     }
 

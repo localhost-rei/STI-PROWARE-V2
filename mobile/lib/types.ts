@@ -82,6 +82,8 @@ export type StorefrontProductDetails = StorefrontTileProduct & {
     most_per_buyer?: number | null;
     /** How many more pieces this buyer can still get of it; null: no limit. */
     per_buyer_left?: number | null;
+    /** In this buyer's wishlist (the heart on the product page). */
+    wishlisted?: boolean;
 };
 
 /** A page of a long list (Laravel's paginator). */
