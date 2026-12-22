@@ -592,7 +592,8 @@ function SwitchButton({
             onPress={onPress}
             accessibilityRole="tab"
             accessibilityState={{ selected: chosen }}
-            className={`h-9 flex-1 items-center justify-center rounded-[9px] ${chosen ? 'bg-white' : 'active:bg-white/10'}`}
+            className="h-9 flex-1 items-center justify-center rounded-[9px] active:opacity-80"
+            style={{ backgroundColor: chosen ? '#ffffff' : 'transparent' }}
         >
             <Text className="font-sans-bold text-[13.5px]" style={{ color: chosen ? NAVY : '#c7d2ea' }}>
                 {children}
