@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\OrderStatus;
+use App\Enums\PreorderStatus;
 use App\Enums\ProductStatus;
 use App\Models\CartItem;
 use App\Models\Order;
@@ -232,6 +233,32 @@ test('preordering and cancelling a preorder on the app', function () {
     $closed = Preorder::factory()->for($this->student, 'student')->for($shirt)->for($variant, 'variant')->create();
     $this->deleteJson(route('api.v1.preorders.destroy', $closed))
         ->assertJsonValidationErrors(['preorder' => 'Preorders for Anniversary Shirt are closed, so this preorder can no longer be cancelled here. Contact the PROWARE office.']);
+});
+
+test('the app splits My Preorders into Active and History by each press of Preorder', function () {
+    $shirt = Product::factory()->create(['name' => 'Anniversary Shirt', 'status' => ProductStatus::Preorder, 'preorders_close_on' => '2026-10-20']);
+    $variant = ProductVariant::factory()->for($shirt)->create();
+    $batch = function (PreorderStatus ...$statuses) use ($shirt, $variant): array {
+        $key = (string) Str::uuid();
+
+        return array_map(fn (PreorderStatus $status): int => Preorder::factory()->for($this->student, 'student')->for($shirt)
+            ->for($variant, 'variant')->create(['status' => $status, 'batch' => $key])->id, $statuses);
+    };
+    $waiting = $batch(PreorderStatus::Active, PreorderStatus::Cancelled);
+    $ready = $batch(PreorderStatus::Held);
+    $arrived = $batch(PreorderStatus::Arrived);
+    $ordered = $batch(PreorderStatus::Ordered, PreorderStatus::Cancelled);
+    $notPaid = $batch(PreorderStatus::NotPaid);
+    Preorder::factory()->create(); // another buyer's
+    Sanctum::actingAs($this->student);
+    $ids = fn (?string $show) => collect($this->getJson(route('api.v1.preorders.index', array_filter(['show' => $show])))
+        ->assertOk()->assertJsonPath('counts', ['active' => 3, 'history' => 2])->json('data'))->pluck('id')->sort()->values()->all();
+
+    expect($ids('active'))->toBe([...$waiting, ...$ready, ...$arrived])
+        ->and($ids('history'))->toBe([...$ordered, ...$notPaid])
+        ->and($ids(null))->toHaveCount(7);
+
+    $this->getJson(route('api.v1.preorders.index', ['show' => 'lost']))->assertJsonValidationErrors('show');
 });
 
 test('the app gets exactly the storefront the website shows', function () {
