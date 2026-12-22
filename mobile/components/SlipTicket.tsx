@@ -93,10 +93,11 @@ export default function SlipTicket({
     details,
     items,
     totalCentavos,
+    totalLabel = 'Total',
     note,
     receipt,
 }: {
-    /** "ISSUANCE SLIP" or "PREORDER SLIP". */
+    /** "ISSUANCE SLIP", "PREORDER SLIP" or "PAYMENT RECEIPT". */
     heading: string;
     number: string | null;
     statusText: string;
@@ -105,9 +106,12 @@ export default function SlipTicket({
     details: [string, string | null][];
     items: IssuanceSlipData['items'];
     totalCentavos: number;
+    totalLabel?: string;
     note: string;
     receipt: ReceiptLink | null;
 }) {
+    const shownDetails = details.filter((pair): pair is [string, string] => Boolean(pair[1]));
+
     return (
         <View
             className="overflow-hidden rounded-3xl border border-slate-200 bg-white"
@@ -128,21 +132,22 @@ export default function SlipTicket({
                 </View>
             </View>
 
-            <View className="flex-row flex-wrap px-5 pt-3.5">
-                {details
-                    .filter((pair): pair is [string, string] => Boolean(pair[1]))
-                    .map(([label, value]) => (
+            {/* The receipt has no details: its items follow the navy top. */}
+            {shownDetails.length > 0 && (
+                <View className="flex-row flex-wrap px-5 pt-3.5">
+                    {shownDetails.map(([label, value]) => (
                         <View key={label} className="mb-3 w-1/2 pr-2">
                             <Text className="font-sans-semibold text-[11px] text-slate-500">{label}</Text>
                             <Text className="font-sans-bold text-[13.5px] text-slate-900">{value}</Text>
                         </View>
                     ))}
-            </View>
+                </View>
+            )}
 
             {/* A dropped slip has nothing left on it: no empty items or zero total. */}
             {items.length > 0 && (
                 <>
-                    <TearLine />
+                    {shownDetails.length > 0 ? <TearLine /> : <View className="h-3" />}
 
                     <Text className="px-5 pt-1 font-sans-bold text-[10.5px] tracking-[1px] text-slate-500">ITEMS</Text>
                     <View className="px-5">
@@ -170,7 +175,7 @@ export default function SlipTicket({
 
                     <View style={{ backgroundColor: NAVY }} className="mx-5 mt-1 flex-row items-center justify-between rounded-2xl px-4 py-3.5">
                         <Text className="font-sans-bold text-[13px]" style={{ color: '#c7d2ea' }}>
-                            Total
+                            {totalLabel}
                         </Text>
                         <Text className="font-sans-bold text-2xl text-white">{formatPeso(totalCentavos)}</Text>
                     </View>

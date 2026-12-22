@@ -1,19 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
-import PaymentReceiptCard from '@/components/PaymentReceiptCard';
+import SlipTicket from '@/components/SlipTicket';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { formatDate } from '@/lib/format';
 import type { PaymentReceipt } from '@/lib/types';
 
+const NAVY = '#0b1f4d';
+
 /**
- * The buyer's own Payment Receipt, issued by the cashier: proof of what
- * they paid. Opened from the order or the preorder slip.
+ * The buyer's own Payment Receipt, issued by the cashier, in the slips'
+ * ticket look (22 Dec 2026): the OR# the cashier typed (the receipt number
+ * for payments before OR#s), Paid or Void, the items, the total paid and
+ * the day it was paid. Opened from the order or the slip.
  */
 export default function BuyerReceiptScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,6 +27,7 @@ export default function BuyerReceiptScreen() {
     const { request } = useAuth();
     const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async (): Promise<void> => {
         try {
@@ -39,36 +46,62 @@ export default function BuyerReceiptScreen() {
         void load();
     }, [load]);
 
+    const pullToRefresh = async (): Promise<void> => {
+        setRefreshing(true);
+        await load();
+        setRefreshing(false);
+    };
+
+    const row = receipt?.row;
+
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 16, gap: 16 }}
-        >
-            <Pressable
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/orders'))}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4 pb-4">
+                <Pressable
+                    onPress={() => (router.canGoBack() ? router.back() : router.replace('/orders'))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={6}
+                    className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                >
+                    <ArrowLeft size={20} color="#ffffff" />
+                </Pressable>
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-xl text-white">Payment Receipt</Text>
+                    {receipt && <Text className="font-sans text-xs text-slate-300">{receipt.for_label}</Text>}
+                </View>
+            </View>
+
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
-            </Pressable>
-
-            <Text className="font-sans-bold text-2xl text-slate-900">Payment Receipt</Text>
-
-            {error && receipt === null ? (
-                <LoadError message={error} onRetry={load} className="" />
-            ) : receipt === null ? (
-                <LoadingState />
-            ) : (
-                <>
-                    <Text className="font-sans text-sm text-slate-500">
-                        {receipt.row.void
-                            ? 'This receipt has been voided: the cashier undid the payment.'
-                            : 'Issued by the cashier. Keep it as proof of your payment.'}
-                    </Text>
-                    <PaymentReceiptCard receipt={receipt} />
-                </>
-            )}
-        </ScrollView>
+                {error && receipt === null ? (
+                    <LoadError message={error} onRetry={load} className="" />
+                ) : receipt === null || !row ? (
+                    <LoadingState />
+                ) : (
+                    <SlipTicket
+                        heading="PAYMENT RECEIPT"
+                        number={row.or_number ? `OR# ${row.or_number}` : row.receipt_number}
+                        statusText={row.void ? 'Void' : 'Paid'}
+                        tone={row.void ? 'red' : 'green'}
+                        details={[]}
+                        items={receipt.lines}
+                        totalCentavos={row.amount_centavos}
+                        totalLabel="Total paid"
+                        note={
+                            row.void
+                                ? `This payment was undone by the cashier${row.voided_at ? ` on ${formatDate(row.voided_at)}` : ''}.`
+                                : `✓ Paid on ${formatDate(row.paid_at)}`
+                        }
+                        receipt={null}
+                    />
+                )}
+            </ScrollView>
+        </View>
     );
 }
