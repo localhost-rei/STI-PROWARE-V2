@@ -1,33 +1,50 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, CircleCheck, CircleSlash, Clock, ReceiptText } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import IssuanceSlipCard from '@/components/IssuanceSlipCard';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
+import SlipTicket, { FullSlipButton, SlipQrCard, type SlipTone } from '@/components/SlipTicket';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatPeso } from '@/lib/format';
 import type { PreorderSlipData, ReceiptLink } from '@/lib/types';
+import { useLiveReload } from '@/lib/use-live-reload';
+
+const NAVY = '#0b1f4d';
+
+const TONES: Record<PreorderSlipData['status'], SlipTone> = {
+    waiting_payment: 'amber',
+    paid: 'blue',
+    released: 'green',
+    not_paid: 'red',
+    closed: 'red',
+};
+
+type SlipWithReceipt = PreorderSlipData & { receipt?: ReceiptLink | null };
 
 /**
- * A batch's preorder slip, like the website's: show it at the cashier to
- * pay, and the cashier records the payment. Once paid it is stamped PAID
- * and is the buyer's proof of payment. There is no refund after paying.
+ * A batch's preorder slip, in the same look as the issuance slip: first the
+ * big QR, the slip number, its status and what to do next; Show the Full
+ * Slip opens the slip itself under it (hidden each time the page opens).
+ * Paid at the cashier, with no refund after paying. Dropped (not paid in
+ * time) or nothing to pay: the QR is greyed out.
  */
 export default function PreorderSlipScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const insets = useSafeAreaInsets();
     const { request } = useAuth();
-    const [slip, setSlip] = useState<(PreorderSlipData & { receipt?: ReceiptLink | null }) | null>(null);
+    const [slip, setSlip] = useState<SlipWithReceipt | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [showFull, setShowFull] = useState(false);
 
     const load = useCallback(async (): Promise<void> => {
         try {
-            setSlip(await request<PreorderSlipData & { receipt?: ReceiptLink | null }>(`/preorders/slips/${id}`));
+            setSlip(await request<SlipWithReceipt>(`/preorders/slips/${id}`));
             setLoadError(null);
         } catch (caught) {
             setLoadError(
@@ -42,116 +59,121 @@ export default function PreorderSlipScreen() {
         void load();
     }, [load]);
 
-    // After the cashier records the payment, pulling down shows PAID.
+    // Up to date by itself: once the cashier records the payment, or the
+    // items are released, the slip changes without reloading.
+    useLiveReload(load, slip?.status === 'waiting_payment' || slip?.status === 'paid');
+
     const pullToRefresh = async (): Promise<void> => {
         setRefreshing(true);
         await load();
         setRefreshing(false);
     };
 
-    const released = slip?.status === 'released';
-    const paid = slip?.status === 'paid' || released;
-    // Dropped (not paid by the closing date) or all cancelled: nothing to pay.
     const dropped = slip?.status === 'not_paid' || slip?.status === 'closed';
-    const tone = paid ? 'green' : dropped ? 'red' : 'amber';
 
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{
-                paddingTop: insets.top + 12,
-                paddingBottom: insets.bottom + 32,
-                paddingHorizontal: 16,
-                gap: 16,
-            }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
-        >
-            <Pressable
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/orders?show=preorders'))}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
-            >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
-            </Pressable>
-
-            {loadError && slip === null ? (
-                <LoadError message={loadError} onRetry={load} className="" />
-            ) : slip === null ? (
-                <LoadingState />
-            ) : (
-                <>
-                    <View>
-                        <Text className="font-sans-bold text-2xl text-slate-900">Preorder Slip</Text>
-                        <Text className="font-sans text-sm text-slate-500">
-                            Slip {slip.number} for {slip.product_name}.
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4 pb-4">
+                <Pressable
+                    onPress={() => (router.canGoBack() ? router.back() : router.replace('/orders?show=preorders'))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={6}
+                    className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                >
+                    <ArrowLeft size={20} color="#ffffff" />
+                </Pressable>
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-xl text-white">Preorder Slip</Text>
+                    {slip && (
+                        <Text className="font-sans text-xs text-slate-300" numberOfLines={1}>
+                            {slip.product_name}
                         </Text>
-                    </View>
-
-                    <View
-                        style={{ borderLeftWidth: 5, borderLeftColor: tone === 'green' ? '#10b981' : tone === 'red' ? '#ef4444' : '#f59e0b' }}
-                        className={`flex-row items-start gap-3 rounded-2xl border px-4 py-3 ${tone === 'green' ? 'border-emerald-200 bg-emerald-50' : tone === 'red' ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}
-                    >
-                        {tone === 'green' ? (
-                            <CircleCheck size={20} color="#047857" />
-                        ) : tone === 'red' ? (
-                            <CircleSlash size={20} color="#b91c1c" />
-                        ) : (
-                            <Clock size={20} color="#b45309" />
-                        )}
-                        <Text
-                            className={`flex-1 font-sans text-sm leading-5 ${tone === 'green' ? 'text-emerald-900' : tone === 'red' ? 'text-red-900' : 'text-amber-900'}`}
-                        >
-                            {released ? (
-                                'Released. All the items were given to you. Keep this slip as proof that they were released to you; your Payment Receipt is your proof of payment.'
-                            ) : paid ? (
-                                <>
-                                    Paid <Text className="font-sans-bold">{formatPeso(slip.total_centavos)}</Text>
-                                    {slip.paid_on ? ` on ${formatDate(slip.paid_on)}` : ''}. Your Payment Receipt is your
-                                    proof of payment. Show this slip when you get your items.
-                                </>
-                            ) : slip.status === 'not_paid' ? (
-                                <>
-                                    <Text className="font-sans-bold">Not paid in time. </Text>
-                                    Preorders closed{slip.closed_on ? ` on ${formatDate(slip.closed_on)}` : ''} before this slip was paid, so
-                                    the preorder was dropped. There is nothing to pay.
-                                </>
-                            ) : slip.status === 'closed' ? (
-                                <>
-                                    <Text className="font-sans-bold">Nothing to pay. </Text>
-                                    The preorders on this slip were cancelled or became an order.
-                                </>
-                            ) : (
-                                <>
-                                    Pay <Text className="font-sans-bold">{formatPeso(slip.total_centavos)}</Text> at
-                                    the cashier: present this slip there. The cashier records your payment and the
-                                    slip is marked PAID. There is no refund after paying.
-                                </>
-                            )}
-                        </Text>
-                    </View>
-
-                    {slip.receipt && (
-                        <Pressable
-                            onPress={() => router.push(`/receipt/${slip.receipt?.id}`)}
-                            accessibilityRole="button"
-                            className="flex-row items-center justify-center gap-2 rounded-2xl border border-blue-300 bg-blue-50 py-3.5"
-                        >
-                            <ReceiptText size={18} color="#1d4ed8" />
-                            <Text className="font-sans-bold text-base text-blue-700">
-                                Payment Receipt {slip.receipt.receipt_number}
-                                {slip.receipt.void ? ' (VOID)' : ''}
-                            </Text>
-                        </Pressable>
                     )}
+                </View>
+            </View>
 
-                    <IssuanceSlipCard
-                        slip={{ ...slip, order_id: slip.slip_id, status: released ? 'picked_up' : 'placed', pick_up_by: null, released_on: null, issued_by: null }}
-                        title="PREORDER SLIP"
-                        paid={slip.status === 'paid'}
-                    />
-                </>
-            )}
-        </ScrollView>
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
+            >
+                {loadError && slip === null ? (
+                    <LoadError message={loadError} onRetry={load} className="" />
+                ) : slip === null ? (
+                    <LoadingState />
+                ) : (
+                    <>
+                        <SlipQrCard
+                            qrSvg={slip.qr_svg}
+                            number={slip.number}
+                            statusText={slip.status_label}
+                            tone={TONES[slip.status]}
+                            line={qrLine(slip)}
+                            faded={dropped}
+                        />
+
+                        <FullSlipButton shown={showFull} onPress={() => setShowFull((shown) => !shown)} />
+
+                        {showFull && (
+                            <SlipTicket
+                                heading="PREORDER SLIP"
+                                number={slip.number}
+                                statusText={slip.status_label}
+                                tone={TONES[slip.status]}
+                                details={slipDetails(slip)}
+                                items={slip.items}
+                                totalCentavos={slip.total_centavos}
+                                note={nextStep(slip)}
+                                receipt={slip.receipt ?? null}
+                            />
+                        )}
+                    </>
+                )}
+            </ScrollView>
+        </View>
     );
+}
+
+function qrLine(slip: PreorderSlipData): string {
+    switch (slip.status) {
+        case 'waiting_payment':
+            return `Pay ${formatPeso(slip.total_centavos)} at the cashier${slip.closed_on ? ` by ${formatDate(slip.closed_on)}` : ' with this slip'}.\nPayments are non-refundable.`;
+        case 'paid':
+            return `Paid${slip.paid_on ? ` ${formatDate(slip.paid_on)}` : ''} · you will be notified when your items arrive`;
+        case 'released':
+            return 'All the items were given to you · keep this as proof';
+        default:
+            return nextStep(slip);
+    }
+}
+
+/** The buyer's details, like the website's preorder slip. */
+function slipDetails(slip: PreorderSlipData): [string, string | null][] {
+    return [
+        [slip.is_staff ? 'Employee' : 'Student', slip.student_name],
+        ['Section', slip.section],
+        [slip.is_staff ? 'Employee ID' : 'Student ID', slip.student_id],
+        ['Date', slip.date ? formatDate(slip.date) : null],
+        ['Pay by', slip.status === 'waiting_payment' && slip.closed_on ? formatDate(slip.closed_on) : null],
+        ['Paid on', slip.paid_on ? formatDate(slip.paid_on) : null],
+    ];
+}
+
+/** What to do next, in one short line, like the website's preorder slip. */
+function nextStep(slip: PreorderSlipData): string {
+    switch (slip.status) {
+        case 'waiting_payment':
+            return `Pay ${formatPeso(slip.total_centavos)} at the cashier with this slip. Payments are non-refundable.`;
+        case 'paid':
+            return 'Paid. You will be notified when your items arrive.';
+        case 'released':
+            return 'All the items were given to you. Keep this slip as proof.';
+        case 'not_paid':
+            return `Preorders closed${slip.closed_on ? ` on ${formatDate(slip.closed_on)}` : ''} before this slip was paid, so the preorder was dropped. There is nothing to pay.`;
+        default:
+            return 'The preorders on this slip were cancelled or became an order, so there is nothing to pay.';
+    }
 }
