@@ -198,6 +198,7 @@ test('the app shows the student their own order\'s issuance slip with its QR', f
         ->assertJsonPath('student_name', 'Juan Dela Cruz')
         ->assertJsonPath('section', 'BSIT 1-A')
         ->assertJsonPath('school', 'STI COLLEGE-ORMOC, INC.')
+        ->assertJsonPath('receipt', null)
         ->assertJson(fn ($json) => $json->where('qr_svg', fn (string $svg) => str_starts_with($svg, '<svg'))->etc());
     $this->getJson(route('api.v1.orders.slip', $theirs))->assertNotFound();
 });

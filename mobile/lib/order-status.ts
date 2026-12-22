@@ -1,7 +1,7 @@
 import type { StudentOrder } from '@/lib/types';
 
 /** The short status words and V1 colors: amber waiting, blue paid, green released, red cancelled. */
-export function orderStatus(order: StudentOrder): { text: string; box: string; word: string } {
+export function orderStatus(order: Pick<StudentOrder, 'status'> & { expired?: boolean }): { text: string; box: string; word: string } {
     switch (order.status) {
         case 'placed':
             return { text: 'Waiting for payment', box: 'bg-amber-100', word: 'text-amber-700' };

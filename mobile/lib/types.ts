@@ -254,6 +254,8 @@ export type IssuanceSlipData = {
     issued_by: string | null;
     /** The QR (an SVG picture of the slip code); null for old orders. */
     qr_svg: string | null;
+    /** The order's Payment Receipt once paid (the buyer's own slip only). */
+    receipt?: ReceiptLink | null;
 };
 
 /** A buyer's preorder; its batch is paid at the cashier with a preorder slip. */

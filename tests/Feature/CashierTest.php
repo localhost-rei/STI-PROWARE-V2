@@ -311,6 +311,7 @@ test('the cashier pays on the phone too, with the OR#', function () {
     // The buyer reads their receipt on the phone; another buyer cannot.
     Sanctum::actingAs($this->juan);
     $this->getJson(route('api.v1.orders.show', $order))->assertJsonPath('receipt.receipt_number', Payment::sole()->receipt_number);
+    $this->getJson(route('api.v1.orders.slip', $order))->assertJsonPath('receipt.id', Payment::sole()->id);
     $this->getJson(route('api.v1.my-receipts.show', Payment::sole()))->assertOk()->assertJsonPath('row.buyer_name', 'Juan Dela Cruz');
     Sanctum::actingAs(User::factory()->student()->create());
     $this->getJson(route('api.v1.my-receipts.show', Payment::sole()))->assertNotFound();
