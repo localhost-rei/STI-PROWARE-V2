@@ -220,6 +220,8 @@ export type StudentOrder = {
     expired: boolean;
     cancel_reason: string | null;
     can_cancel: boolean;
+    /** The first item's photo, for the row on My Orders. */
+    preview_photo_url?: string | null;
 };
 
 /** An order's issuance slip, as on STI College-Ormoc's paper form. */
