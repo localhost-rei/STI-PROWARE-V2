@@ -11,7 +11,9 @@ use App\Services\Preorders\EarlyBird;
 use App\Services\Preorders\PreorderPayment;
 use App\Services\Stock\LowStockAlerts;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -72,22 +74,58 @@ class CancelPreorderByStudent
         EarlyBird::reallocate($preorder->product);
     }
 
+    /** The phone app's My Preorders tabs: still going, or done. */
+    public const STUDENT_SHOW = ['active', 'history'];
+
+    /**
+     * A batch is Active while one of its preorders is waiting, ready to pick
+     * up or arrived to buy; otherwise it is History (ordered, cancelled,
+     * not paid in time, not restocked or hold ended).
+     */
+    private const OPEN_BATCH = "max(case when status in ('active', 'held', 'arrived') then 1 else 0 end)";
+
+    /**
+     * Which tab of the phone app's My Preorders to show: Active or History,
+     * or every batch when none is asked for (older app versions).
+     */
+    public static function studentShow(Request $request): ?string
+    {
+        $validated = $request->validate(['show' => ['nullable', Rule::in(self::STUDENT_SHOW)]]);
+
+        return $validated['show'] ?? null;
+    }
+
+    /**
+     * How many batches are on each tab of the phone app's My Preorders.
+     *
+     * @return array{active: int, history: int}
+     */
+    public static function studentCounts(User $student): array
+    {
+        $open = $student->preorders()->toBase()->selectRaw(self::OPEN_BATCH.' as open')->groupBy('batch')->pluck('open');
+        $active = $open->filter(fn (mixed $flag): bool => (int) $flag === 1)->count();
+
+        return ['active' => $active, 'history' => $open->count() - $active];
+    }
+
     /**
      * A page of the student's My Preorders (website and phone app), 20
      * batches at a time (the preorders placed with one press of Preorder):
      * batches with held or waiting preorders first, then arrived, then
      * closed or cancelled, newest first. The rows of each batch come one
-     * after another, in the order they were placed.
+     * after another, in the order they were placed. $show keeps only the
+     * Active or History batches.
      *
      * @return LengthAwarePaginator<int, PreorderRow>
      */
-    public static function studentPage(User $student): LengthAwarePaginator
+    public static function studentPage(User $student, ?string $show = null): LengthAwarePaginator
     {
         $rank = "case when status = 'held' then 0 when status = 'active' then 1 when status in ('arrived', 'ordered') then 2 else 3 end";
 
         $batches = $student->preorders()
             ->select('batch')
             ->groupBy('batch')
+            ->when($show !== null, fn ($query) => $query->havingRaw(self::OPEN_BATCH.' = ?', [$show === 'active' ? 1 : 0]))
             ->orderByRaw("min({$rank})")
             ->orderByRaw('max(id) desc')
             ->paginate(20)

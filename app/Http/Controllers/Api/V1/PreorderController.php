@@ -24,11 +24,15 @@ use Illuminate\Http\Request;
 class PreorderController extends Controller
 {
     /**
-     * Active preorders first, newest first, 20 at a time.
+     * Active preorders first, newest first, 20 at a time: the Active or
+     * History tab when asked, with how many batches are on each.
      */
     public function index(Request $request): JsonResponse
     {
-        return response()->json(CancelPreorderByStudent::studentPage($request->user()));
+        return response()->json([
+            ...CancelPreorderByStudent::studentPage($request->user(), CancelPreorderByStudent::studentShow($request))->toArray(),
+            'counts' => CancelPreorderByStudent::studentCounts($request->user()),
+        ]);
     }
 
     /**
