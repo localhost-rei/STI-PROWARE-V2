@@ -1,4 +1,5 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { CalendarClock, ChevronRight, ImageIcon, Package, Pencil, Receipt, Store, XCircle } from 'lucide-react-native';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
@@ -13,10 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import OrderStatusPill, {
-    orderNote,
-    orderStripeColors,
-} from '@/components/OrderStatusPill';
+
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import CenteredToast, { type ToastMessage } from '@/components/CenteredToast';
@@ -29,6 +27,8 @@ import type { StudentOrder, StudentPreorder } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
 
 type Show = 'orders' | 'preorders';
+
+const NAVY = '#0b1f4d';
 
 /**
  * The Orders tab: the student's orders and preorders, or Sign in while
@@ -55,6 +55,7 @@ export default function OrdersTab() {
  */
 function OrdersScreen() {
     const insets = useSafeAreaInsets();
+    const isFocused = useIsFocused();
     // Kept in the address, so "See My Preorders" elsewhere opens that side.
     const params = useLocalSearchParams<{ show?: Show }>();
     const show: Show = params.show === 'preorders' ? 'preorders' : 'orders';
@@ -88,183 +89,232 @@ function OrdersScreen() {
         setRefreshing(false);
     };
 
-    const header = (
-        <View className="gap-4 pb-2">
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Orders</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    {show === 'orders'
-                        ? 'Pay at the cashier with your issuance slip, then claim your items at the PROWARE office.'
-                        : 'Reserved items. Pay at the cashier with the preorder slip. You are notified when it arrives.'}
-                </Text>
-            </View>
-
-            <View className="flex-row rounded-2xl border border-slate-200 bg-white p-1">
+    const top = (
+        <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-4">
+            {isFocused && <StatusBar style="light" />}
+            <Text className="font-sans-bold text-2xl text-white">Orders</Text>
+            <Text className="font-sans text-xs text-slate-300">
+                {show === 'orders'
+                    ? 'Pay at the cashier, then claim at PROWARE'
+                    : 'Pay with the preorder slip · notified when it arrives'}
+            </Text>
+            <View className="mt-3 flex-row rounded-xl border border-white/15 bg-white/10 p-1">
                 <SwitchButton chosen={show === 'orders'} onPress={() => setShow('orders')}>
                     My Orders
                 </SwitchButton>
-                <SwitchButton
-                    chosen={show === 'preorders'}
-                    onPress={() => setShow('preorders')}
-                >
+                <SwitchButton chosen={show === 'preorders'} onPress={() => setShow('preorders')}>
                     My Preorders
                 </SwitchButton>
             </View>
+        </View>
+    );
 
-            {show === 'orders' && (
-                <View className="flex-row gap-2">
-                    {(['waiting', 'past'] as const).map((tab) => {
-                        const chosen = ordersTab === tab;
-                        const count = counts?.[tab];
+    // Active Orders / Order History: underlined tabs right under the navy top.
+    const orderTabs = (
+        <View className="flex-row border-b border-slate-200 bg-white">
+            {(['waiting', 'past'] as const).map((tab) => {
+                const chosen = ordersTab === tab;
+                const count = counts?.[tab];
 
-                        return (
-                            <Pressable
-                                key={tab}
-                                onPress={() => setOrdersTab(tab)}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: chosen }}
-                                className={`flex-row items-center gap-1.5 rounded-full border px-4 py-2 ${chosen ? 'border-brand bg-brand' : 'border-slate-200 bg-white'}`}
+                return (
+                    <Pressable
+                        key={tab}
+                        onPress={() => setOrdersTab(tab)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: chosen }}
+                        className="h-[46px] flex-1 flex-row items-center justify-center gap-2 border-b-[3px] active:bg-slate-50"
+                        style={{ borderBottomColor: chosen ? NAVY : 'transparent' }}
+                    >
+                        <Text className="font-sans-bold text-[13.5px]" style={{ color: chosen ? NAVY : '#64748b' }}>
+                            {tab === 'waiting' ? 'Active Orders' : 'Order History'}
+                        </Text>
+                        {count != null && (
+                            <View
+                                className="h-5 min-w-[22px] items-center justify-center rounded-full px-1.5"
+                                style={{ backgroundColor: chosen ? NAVY : '#f1f5f9' }}
                             >
-                                <Text
-                                    className={`font-sans-bold text-xs ${chosen ? 'text-white' : 'text-slate-600'}`}
-                                >
-                                    {tab === 'waiting' ? 'Active Orders' : 'Order History'}
+                                <Text className={`font-sans-bold text-[11.5px] ${chosen ? 'text-white' : 'text-slate-600'}`}>
+                                    {count}
                                 </Text>
-                                {count != null && (
-                                    <View
-                                        className={`min-w-5 items-center rounded-full px-1.5 ${chosen ? 'bg-white/25' : 'bg-slate-100'}`}
-                                    >
-                                        <Text
-                                            className={`font-sans-bold text-[11px] ${chosen ? 'text-white' : 'text-slate-600'}`}
-                                        >
-                                            {count}
-                                        </Text>
-                                    </View>
-                                )}
-                            </Pressable>
-                        );
-                    })}
-                </View>
-            )}
-
-            {active.error && (
-                <LoadError message={active.error} onRetry={active.reload} className="" />
-            )}
+                            </View>
+                        )}
+                    </Pressable>
+                );
+            })}
         </View>
     );
 
     const common = {
-        className: 'flex-1 bg-page',
-        contentContainerStyle: {
-            paddingTop: insets.top + 16,
-            paddingBottom: 32,
-            paddingHorizontal: 16,
-            gap: 10,
-        },
-        ListHeaderComponent: header,
+        className: 'flex-1',
+        contentContainerStyle: { paddingTop: 12, paddingBottom: 32, paddingHorizontal: 16 },
+        ListHeaderComponent: active.error ? (
+            <LoadError message={active.error} onRetry={active.reload} className="mb-3" />
+        ) : null,
         onEndReachedThreshold: 0.5,
         refreshControl: <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />,
-        ListFooterComponent: active.loadingMore ? (
-            <ActivityIndicator color="#0D6EFD" className="py-4" />
-        ) : null,
+        ListFooterComponent: active.loadingMore ? <ActivityIndicator color={NAVY} className="py-4" /> : null,
     };
 
-    return show === 'orders' ? (
-        <FlatList
-            {...common}
-            key="orders"
-            data={orders.items ?? []}
-            keyExtractor={(order) => String(order.id)}
-            renderItem={({ item }) => <OrderRow order={item} />}
-            onEndReached={orders.loadMore}
-            ListEmptyComponent={
-                orders.error || orders.items === null ? (
-                    orders.error ? null : <LoadingState />
-                ) : (
-                    <EmptyBox
-                        icon={<Package size={40} color="#cbd5e1" />}
-                        title={ordersTab === 'waiting' ? 'No active orders' : 'No order history yet'}
-                        text={
-                            ordersTab === 'waiting'
-                                ? 'Add items to your cart, then tap Place Order.'
-                                : 'Released and cancelled orders show here.'
+    return (
+        <View className="flex-1 bg-page">
+            {top}
+            {show === 'orders' ? (
+                <>
+                    {orderTabs}
+                    <FlatList
+                        {...common}
+                        key={`orders-${ordersTab}`}
+                        data={orders.items ?? []}
+                        keyExtractor={(order) => String(order.id)}
+                        renderItem={({ item, index }) => (
+                            <OrderRow
+                                order={item}
+                                first={index === 0}
+                                last={index === (orders.items?.length ?? 0) - 1}
+                            />
+                        )}
+                        onEndReached={orders.loadMore}
+                        ListEmptyComponent={
+                            orders.error || orders.items === null ? (
+                                orders.error ? null : <LoadingState />
+                            ) : (
+                                <EmptyBox
+                                    icon={<Package size={28} color={NAVY} />}
+                                    title={ordersTab === 'waiting' ? 'No active orders' : 'No order history yet'}
+                                    text={
+                                        ordersTab === 'waiting'
+                                            ? 'Add items to your cart, then tap Place Order.'
+                                            : 'Released and cancelled orders show here.'
+                                    }
+                                />
+                            )
                         }
                     />
-                )
-            }
-        />
-    ) : (
-        <View className="flex-1">
-            <FlatList
-                {...common}
-                key="preorders"
-                data={batchesOf(preorders.items ?? [])}
-                keyExtractor={(batch) => batch.key}
-                renderItem={({ item }) => (
-                    <PreorderBatch rows={item.rows} onChanged={preorders.replaceItem} onEdit={setEditing} />
-                )}
-                onEndReached={preorders.loadMore}
-                ListEmptyComponent={
-                    preorders.error || preorders.items === null ? (
-                        preorders.error ? null : <LoadingState />
-                    ) : (
-                        <EmptyBox
-                            icon={<CalendarClock size={40} color="#cbd5e1" />}
-                            title="No preorders yet"
-                            text="Tap Preorder on an item under Coming Soon to reserve it."
-                        />
-                    )
-                }
-            />
-            <EditPreorderSheet
-                preorder={editing}
-                onClose={() => setEditing(null)}
-                onSaved={(message, changed) => {
-                    setEditing(null);
-                    preorders.replaceItem(changed);
-                    setToast({ type: 'success', message });
-                    // Early-bird pieces of the other preorders may have moved too.
-                    void preorders.reload();
-                }}
-            />
-            <CenteredToast toast={toast} onClose={closeToast} />
+                </>
+            ) : (
+                <>
+                    <FlatList
+                        {...common}
+                        contentContainerStyle={{ ...common.contentContainerStyle, gap: 10 }}
+                        key="preorders"
+                        data={batchesOf(preorders.items ?? [])}
+                        keyExtractor={(batch) => batch.key}
+                        renderItem={({ item }) => (
+                            <PreorderBatch rows={item.rows} onChanged={preorders.replaceItem} onEdit={setEditing} />
+                        )}
+                        onEndReached={preorders.loadMore}
+                        ListEmptyComponent={
+                            preorders.error || preorders.items === null ? (
+                                preorders.error ? null : <LoadingState />
+                            ) : (
+                                <EmptyBox
+                                    icon={<CalendarClock size={28} color={NAVY} />}
+                                    title="No preorders yet"
+                                    text="Tap Preorder on an item under Coming Soon to reserve it."
+                                />
+                            )
+                        }
+                    />
+                    <EditPreorderSheet
+                        preorder={editing}
+                        onClose={() => setEditing(null)}
+                        onSaved={(message, changed) => {
+                            setEditing(null);
+                            preorders.replaceItem(changed);
+                            setToast({ type: 'success', message });
+                            // Early-bird pieces of the other preorders may have moved too.
+                            void preorders.reload();
+                        }}
+                    />
+                    <CenteredToast toast={toast} onClose={closeToast} />
+                </>
+            )}
         </View>
     );
 }
 
-function OrderRow({ order }: { order: StudentOrder }) {
-    const isOpen = order.status === 'placed' || order.status === 'paid';
-    const note = orderNote(order);
-    const itemCount = order.items.length;
+/** The short status words and V1 colors: amber waiting, blue paid, green released, red cancelled. */
+function orderStatus(order: StudentOrder): { text: string; box: string; word: string } {
+    switch (order.status) {
+        case 'placed':
+            return { text: 'Waiting for payment', box: 'bg-amber-100', word: 'text-amber-700' };
+        case 'paid':
+            return { text: 'Ready for pickup', box: 'bg-blue-100', word: 'text-blue-700' };
+        case 'picked_up':
+            return { text: 'Released', box: 'bg-emerald-100', word: 'text-emerald-700' };
+        default:
+            return { text: order.expired ? 'Expired' : 'Cancelled', box: 'bg-red-100', word: 'text-red-700' };
+    }
+}
+
+/**
+ * "STI Backpack", or "STI PE T-Shirt + 1 more"; the items of one uniform
+ * set count as one.
+ */
+function orderItemsText(order: StudentOrder): { name: string; more: number } {
+    const groups: string[] = [];
+
+    for (const item of order.items) {
+        const key = item.set_name ?? `item-${item.id}`;
+
+        if (!groups.includes(key)) {
+            groups.push(key);
+        }
+    }
+
+    const first = order.items[0];
+    const name = first ? (first.set_name ?? first.product_name) : '';
+    const more = Math.max(0, groups.length - 1);
+
+    return { name: more > 0 ? `${name} + ${more} more` : name, more };
+}
+
+/**
+ * One order in the list (the user's design B, 22 Dec 2026): the first item's
+ * photo, the number and item name, the total and status on the right. The
+ * rows share one white box, like the Cart; tapping opens the order.
+ */
+function OrderRow({ order, first, last }: { order: StudentOrder; first: boolean; last: boolean }) {
+    const status = orderStatus(order);
+    const { name, more } = orderItemsText(order);
 
     return (
         <Pressable
             onPress={() => router.push(`/order/${order.id}`)}
             accessibilityRole="button"
-            accessibilityLabel={`Order ${order.number}, ${order.status_label}`}
-            style={{ borderLeftWidth: 5, borderLeftColor: orderStripeColors[order.status] }}
-            className={`flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 ${isOpen ? '' : 'opacity-70'}`}
+            accessibilityLabel={`Order ${order.number}, ${status.text}`}
+            className={`flex-row items-center gap-3 border-x border-slate-200 bg-white px-3 py-3 active:bg-slate-50 ${first ? 'rounded-t-xl border-t' : 'border-t border-t-slate-100'} ${last ? 'rounded-b-xl border-b' : ''}`}
         >
-            <View className="flex-1 gap-1">
-                <View className="flex-row items-center justify-between gap-2">
-                    <Text className="font-sans-bold text-base text-slate-900">
-                        {order.number}
-                    </Text>
-                    <OrderStatusPill order={order} />
-                </View>
-                <Text className="font-sans text-sm text-slate-600">
-                    {itemCount} {itemCount === 1 ? 'item' : 'items'} ·{' '}
-                    <Text className="font-sans-bold text-slate-900">
-                        {formatPeso(order.total_centavos)}
-                    </Text>
-                </Text>
-                <Text className={`text-xs ${note.className}`}>{note.text}</Text>
+            <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-[10px] bg-slate-100">
+                {order.preview_photo_url ? (
+                    <Image source={{ uri: order.preview_photo_url }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+                ) : (
+                    <ImageIcon size={20} color="#cbd5e1" />
+                )}
+                {more > 0 && (
+                    <View className="absolute bottom-1 right-1 rounded-md px-1.5" style={{ backgroundColor: 'rgba(15,23,42,0.72)' }}>
+                        <Text className="font-sans-bold text-[10px] text-white">+{more}</Text>
+                    </View>
+                )}
             </View>
-            <ChevronRight size={18} color="#94a3b8" />
+            <View className="flex-1">
+                <Text className="font-sans-bold text-[14.5px] text-slate-900">{order.number}</Text>
+                <Text className="font-sans text-[12.5px] text-slate-500" numberOfLines={1}>
+                    {name}
+                </Text>
+            </View>
+            <View className="items-end gap-1.5">
+                <Text className="font-sans-bold text-[14.5px]" style={{ color: NAVY }}>
+                    {formatPeso(order.total_centavos)}
+                </Text>
+                <View className={`h-6 justify-center rounded-full px-2.5 ${status.box}`}>
+                    <Text className={`font-sans-bold text-[11.5px] ${status.word}`}>{status.text}</Text>
+                </View>
+            </View>
+            <ChevronRight size={18} color="#cbd5e1" />
         </Pressable>
     );
 }
-
 /** Preorders placed with one press of Preorder, one after another in the list. */
 function batchesOf(preorders: StudentPreorder[]): { key: string; rows: StudentPreorder[] }[] {
     const batches: { key: string; rows: StudentPreorder[] }[] = [];
@@ -527,6 +577,7 @@ function PreorderRow({
 
 /** Every button on a preorder line: they share the width, the same height and text size. */
 const PREORDER_BUTTON = 'flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border px-3 py-2';
+/** My Orders / My Preorders inside the navy top: the chosen one is white. */
 function SwitchButton({
     chosen,
     onPress,
@@ -539,31 +590,33 @@ function SwitchButton({
     return (
         <Pressable
             onPress={onPress}
-            accessibilityRole="button"
+            accessibilityRole="tab"
             accessibilityState={{ selected: chosen }}
-            className={`flex-1 items-center rounded-xl py-2.5 ${chosen ? 'bg-brand' : ''}`}
+            className="h-9 flex-1 items-center justify-center rounded-[9px] active:opacity-80"
+            style={{ backgroundColor: chosen ? '#ffffff' : 'transparent' }}
         >
-            <Text
-                className={`font-sans-bold text-sm ${chosen ? 'text-white' : 'text-slate-600'}`}
-            >
+            <Text className="font-sans-bold text-[13.5px]" style={{ color: chosen ? NAVY : '#c7d2ea' }}>
                 {children}
             </Text>
         </Pressable>
     );
 }
 
+/** Nothing to show yet, in the Cart's look, with a way to the store. */
 function EmptyBox({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
     return (
-        <View className="items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12">
-            {icon}
-            <Text className="mt-3 font-sans-bold text-lg text-slate-800">{title}</Text>
-            <Text className="mt-1 text-center font-sans text-sm text-slate-500">{text}</Text>
+        <View className="items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10">
+            <View className="mb-1 h-14 w-14 items-center justify-center rounded-2xl bg-blue-50">{icon}</View>
+            <Text className="self-stretch text-center font-sans-bold text-lg text-slate-900">{title}</Text>
+            <Text className="self-stretch text-center font-sans text-sm text-slate-500">{text}</Text>
             <Pressable
                 onPress={() => router.navigate('/')}
                 accessibilityRole="button"
-                className="mt-5 rounded-2xl bg-brand px-6 py-3"
+                className="mt-3 h-11 flex-row items-center justify-center gap-2 rounded-xl px-6 active:opacity-90"
+                style={{ backgroundColor: NAVY }}
             >
-                <Text className="font-sans-bold text-sm text-white">Go to the store</Text>
+                <Store size={17} color="#ffffff" />
+                <Text className="font-sans-bold text-sm text-white">Browse the Store</Text>
             </Pressable>
         </View>
     );
