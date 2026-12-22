@@ -24,6 +24,8 @@ export type SessionUser = {
     email: string;
     /** Decides whether the app shows the shop or the Specialist's screens. */
     role: 'student' | 'employee' | 'specialist' | 'cashier' | 'school_admin';
+    /** A buyer's Student ID or Employee ID (null when not recorded, and for the staff). */
+    buyer_id?: string | null;
 };
 
 type LoginResponse = { token: string; user: SessionUser };
@@ -56,6 +58,8 @@ type AuthContextValue = {
         remember: boolean,
     ) => Promise<void>;
     signOut: () => Promise<void>;
+    /** Shows what the server saved (e.g. a new name) without signing in again. */
+    updateUser: (user: SessionUser) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -173,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     const value = useMemo(
-        () => ({ user, signInNotice, request, restoring, signIn, signOut }),
+        () => ({ user, signInNotice, request, restoring, signIn, signOut, updateUser: setUser }),
         [user, signInNotice, request, restoring, signIn, signOut],
     );
 

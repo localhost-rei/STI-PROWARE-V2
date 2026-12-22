@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\OrderReleased;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
@@ -69,6 +70,44 @@ test('signing in on the app explains what is wrong', function (Closure $makeUser
     'wrong password' => [fn () => User::query()->where('email', 'delacruz.123456@sti.edu.ph')->sole(), 'wrong', 'These credentials do not match our records. Check the email and password.'],
     'email not verified' => [fn () => User::factory()->student()->unverified()->create(['password' => 'Demo@2026!']), 'Demo@2026!', 'Verify your email on the PROWARE website first, then sign in here.'],
 ]);
+
+test('a buyer changes their name on the app with the website rules, and sees their Student ID', function () {
+    $this->student->forceFill(['student_id' => '02000123456'])->save();
+    $token = $this->student->createToken('phone')->plainTextToken;
+
+    $this->withToken($token)->getJson(route('api.v1.auth.me'))->assertJsonPath('user.buyer_id', '02000123456');
+
+    $this->withToken($token)->patchJson(route('api.v1.auth.profile'), ['name' => ''])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['name' => 'Enter your name.']);
+
+    $this->withToken($token)->patchJson(route('api.v1.auth.profile'), ['name' => 'Juan P. Dela Cruz'])
+        ->assertOk()
+        ->assertJsonPath('message', 'Your profile has been updated.')
+        ->assertJsonPath('user.name', 'Juan P. Dela Cruz');
+
+    expect($this->student->refresh()->name)->toBe('Juan P. Dela Cruz');
+});
+
+test('a password changed on the app signs out the other phones but keeps this one', function () {
+    $thisPhone = $this->student->createToken('this phone')->plainTextToken;
+    $this->student->createToken('other phone');
+
+    $this->withToken($thisPhone)->putJson(route('api.v1.auth.password'), [
+        'current_password' => 'wrong',
+        'password' => 'New@2026!',
+        'password_confirmation' => 'New@2026!',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['current_password' => 'The current password is incorrect.']);
+
+    $this->withToken($thisPhone)->putJson(route('api.v1.auth.password'), [
+        'current_password' => 'Demo@2026!',
+        'password' => 'New@2026!',
+        'password_confirmation' => 'New@2026!',
+    ])->assertOk()->assertJsonPath('message', 'Your password has been changed. You were signed out on every other device and phone.');
+
+    expect(Hash::check('New@2026!', $this->student->refresh()->password))->toBeTrue()
+        ->and($this->student->tokens()->pluck('name')->all())->toBe(['this phone']);
+});
 
 test('the cart, orders and preorders need a signed-in student', function () {
     $this->getJson(route('api.v1.cart.index'))->assertUnauthorized();
