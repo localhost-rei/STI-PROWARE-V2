@@ -56,7 +56,7 @@ export default function ScanSlipScreen() {
         opening.current = true;
         setTyped('');
         // The cashier collects the payment; the Specialist releases.
-        router.push({ pathname: isCashier ? '/cashier-slip' : '/slip-check', params: { code: trimmed } });
+        router.push({ pathname: isCashier ? '/cashier-slip' : '/slip-check', params: { code: trimmed, from: 'scan' } });
     };
 
     const ready = typed.trim() !== '';
