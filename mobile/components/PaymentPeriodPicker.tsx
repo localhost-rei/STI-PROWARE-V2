@@ -11,14 +11,14 @@ const PERIODS: { value: PaymentFilters['period']; label: string }[] = [
 ];
 
 /** Today as "YYYY-MM-DD" on this phone. */
-function todayIso(): string {
+export function todayIso(): string {
     const now = new Date();
 
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 /** A real calendar day written as YYYY-MM-DD (not 2026-02-30). */
-function isRealDay(value: string): boolean {
+export function isRealDay(value: string): boolean {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return false;
     }
@@ -29,6 +29,27 @@ function isRealDay(value: string): boolean {
     return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
+/**
+ * What is wrong with typed From / To days, or null: a real day, not after
+ * today, To not before From, at most one year (the server checks again).
+ */
+export function datesProblem(from: string, to: string): string | null {
+    const today = todayIso();
+
+    return !isRealDay(from)
+        ? 'Enter the "From" date as YYYY-MM-DD, e.g. 2026-11-01.'
+        : !isRealDay(to)
+          ? 'Enter the "To" date as YYYY-MM-DD, e.g. 2026-11-30.'
+          : from > today
+            ? 'The "From" date cannot be after today.'
+            : to > today
+              ? 'The "To" date cannot be after today.'
+              : to < from
+                ? 'The "To" date cannot be before the "From" date.'
+                : (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000 + 1 > 366
+                  ? 'Choose a period of at most one year.'
+                  : null;
+}
 /**
  * The period of the cashier's Payment History and Collections on the
  * phone, like the website's: Today, This week, This month, or Custom From /
@@ -49,20 +70,7 @@ export default function PaymentPeriodPicker({
     const [error, setError] = useState<string | null>(null);
 
     const apply = (): void => {
-        const today = todayIso();
-        const problem = !isRealDay(from)
-            ? 'Enter the "From" date as YYYY-MM-DD, e.g. 2026-11-01.'
-            : !isRealDay(to)
-              ? 'Enter the "To" date as YYYY-MM-DD, e.g. 2026-11-30.'
-              : from > today
-                ? 'The "From" date cannot be after today.'
-                : to > today
-                  ? 'The "To" date cannot be after today.'
-                  : to < from
-                    ? 'The "To" date cannot be before the "From" date.'
-                    : (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000 + 1 > 366
-                      ? 'Choose a period of at most one year.'
-                      : null;
+        const problem = datesProblem(from, to);
 
         setError(problem);
 
@@ -174,7 +182,7 @@ export function filtersFromLink(
 
     return {
         ...start,
-        period: PERIODS.some((option) => option.value === period) && (period !== 'custom' || custom) ? (period as PaymentFilters['period']) : start.period,
+        period: (period === 'all' || PERIODS.some((option) => option.value === period)) && (period !== 'custom' || custom) ? (period as PaymentFilters['period']) : start.period,
         date_from: custom ? read(params.date_from) : '',
         date_to: custom ? read(params.date_to) : '',
         method: method === 'cash' || method === 'gcash' ? method : '',

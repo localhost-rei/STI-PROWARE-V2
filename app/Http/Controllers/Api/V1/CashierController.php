@@ -107,11 +107,21 @@ class CashierController extends Controller
         ]);
     }
 
+    /**
+     * Payment History, as on the website: the list, the four cards (they keep
+     * the period's amounts whichever card is chosen) and the All slips /
+     * Orders / Preorders counts; plus the totals of exactly what is listed,
+     * for the phone's pop-up lists.
+     */
     public function history(FilterPaymentsRequest $request): JsonResponse
     {
         $filters = $request->filters();
 
-        return response()->json([...CashierRecords::history($filters), 'filters' => $filters]);
+        return response()->json([
+            ...CashierRecords::historyPage($filters),
+            'totals' => CashierRecords::totals(CashierRecords::query($filters)),
+            'filters' => $filters,
+        ]);
     }
 
     public function collections(FilterPaymentsRequest $request): JsonResponse
