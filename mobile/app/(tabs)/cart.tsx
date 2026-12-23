@@ -50,9 +50,12 @@ export default function CartTab() {
     return user ? (
         <CartScreen />
     ) : (
-        <SignInPrompt title="Cart" icon={<ShoppingCart size={28} color="#2563eb" />}>
-            Sign in with your STI email to add items to your cart and order.
-        </SignInPrompt>
+        <SignInPrompt
+            title="My Cart"
+            subtitle="Today's prices · kept once you order"
+            heading="Sign in to see your cart"
+            icon={<ShoppingCart size={30} color={NAVY} />}
+        />
     );
 }
 

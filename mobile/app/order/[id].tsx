@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Check, ChevronRight, CircleCheck, ImageIcon, QrCode, ReceiptText, X, XCircle } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, ImageIcon, QrCode, ReceiptText, X, XCircle } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,9 +9,11 @@ import BottomSheet from '@/components/BottomSheet';
 import CancelReasonList from '@/components/CancelReasonList';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
+import SheetButton from '@/components/SheetButton';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { STUDENT_CANCEL_REASONS, cancelReasonReady } from '@/lib/cancel-reasons';
 import { useAuth } from '@/lib/auth';
+import { showDone } from '@/lib/done';
 import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
 import { orderStatus } from '@/lib/order-status';
 import type { ReceiptLink, StudentOrder } from '@/lib/types';
@@ -34,7 +36,6 @@ export default function OrderScreen() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [done, setDone] = useState<string | null>(null);
 
     const load = useCallback(
         () =>
@@ -84,8 +85,8 @@ export default function OrderScreen() {
             });
 
             setOrder(result.order);
-            setDone(result.message);
             setSheetOpen(false);
+            showDone('Order cancelled');
         } catch (caught) {
             setError(caught instanceof ApiError ? caught.message : 'The order could not be cancelled. Try again.');
         } finally {
@@ -137,13 +138,6 @@ export default function OrderScreen() {
                     <LoadingState />
                 ) : (
                     <>
-                        {done && (
-                            <View className="flex-row items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                                <CircleCheck size={18} color="#047857" />
-                                <Text className="flex-1 font-sans-semibold text-sm text-emerald-800">{done}</Text>
-                            </View>
-                        )}
-
                         <ProgressCard order={order} />
                         <ItemsCard order={order} />
 
@@ -193,21 +187,22 @@ export default function OrderScreen() {
                             open={sheetOpen}
                             onClose={() => setSheetOpen(false)}
                             unsaved={note.trim() !== '' && !cancelling}
-                            title={`Cancel order ${order.number}?`}
-                            subtitle={`Why are you cancelling? ${formatPeso(order.total_centavos)} · the items go back on sale`}
-                            icon={<XCircle size={20} color="#b91c1c" />}
+                            plain
+                            title={`Cancel Order ${order.number}?`}
+                            subtitle="The items go back on sale."
                             footer={
-                                <Pressable
-                                    onPress={() => cancel(order)}
-                                    disabled={cancelling || !cancelReasonReady(reason, note)}
-                                    accessibilityRole="button"
-                                    className={`flex-row items-center justify-center gap-2 rounded-2xl bg-red-600 py-4 ${cancelling || !cancelReasonReady(reason, note) ? 'opacity-50' : ''}`}
-                                >
-                                    {cancelling && <ActivityIndicator color="#ffffff" />}
-                                    <Text className="font-sans-bold text-base text-white">Cancel order</Text>
-                                </Pressable>
+                                <SheetButton
+                                    tone="red"
+                                    label="Cancel Order"
+                                    icon={<XCircle size={19} color="#ffffff" />}
+                                    enabled={cancelReasonReady(reason, note)}
+                                    busy={cancelling}
+                                    error={error}
+                                    onPress={() => void cancel(order)}
+                                />
                             }
                         >
+                            <Text className="font-sans-bold text-[13.5px] text-slate-700">Why are you cancelling?</Text>
                             <CancelReasonList
                                 reasons={STUDENT_CANCEL_REASONS}
                                 reason={reason}
@@ -216,7 +211,6 @@ export default function OrderScreen() {
                                 onNote={setNote}
                                 notePlaceholder="e.g. I will order together with my classmates instead."
                             />
-                            {error && <Text className="font-sans-semibold text-sm text-red-600">{error}</Text>}
                         </BottomSheet>
                     </>
                 )}

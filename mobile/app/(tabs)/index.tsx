@@ -3,7 +3,6 @@ import { StatusBar } from 'expo-status-bar';
 import {
     Bell,
     CalendarClock,
-    CircleCheck,
     Clock,
     Flame,
     House,
@@ -91,10 +90,10 @@ export default function HomeScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [buyingSet, setBuyingSet] = useState<StorefrontUniformSet | null>(null);
-    const [setNotice, setSetNotice] = useState<string | null>(null);
     const [saved, setSaved] = useState<number[]>([]);
     const [saving, setSaving] = useState<number[]>([]);
-    const [bar, setBar] = useState<BarMessage | null>(null);
+    // toCart: a set was added, so the bar offers View Cart (like the product page).
+    const [bar, setBar] = useState<(BarMessage & { toCart?: boolean }) | null>(null);
     // The countdowns move on every minute.
     const [now, setNow] = useState(() => Date.now());
     const latestRequest = useRef(0);
@@ -111,13 +110,14 @@ export default function HomeScreen() {
 
     const closeBar = useCallback(() => setBar(null), []);
 
-    // A heart's message goes after 3 s; a failure stays until closed.
+    // A heart's message goes after 3 s, Added to cart (with View Cart) after
+    // 6 s like the product page's; a failure stays until closed.
     useEffect(() => {
         if (bar?.type !== 'success') {
             return;
         }
 
-        const timer = setTimeout(() => setBar(null), 3000);
+        const timer = setTimeout(() => setBar(null), bar.toCart ? 6000 : 3000);
 
         return () => clearTimeout(timer);
     }, [bar]);
@@ -526,21 +526,6 @@ export default function HomeScreen() {
                         description="The whole uniform in one go, in your sizes"
                         flush
                     />
-                    {setNotice && (
-                        <View className="mb-3 gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                            <View className="flex-row items-start gap-2">
-                                <CircleCheck size={18} color="#047857" />
-                                <Text className="flex-1 font-sans-semibold text-sm text-emerald-800">{setNotice}</Text>
-                            </View>
-                            <Pressable
-                                onPress={() => router.navigate('/cart')}
-                                accessibilityRole="button"
-                                className="self-start rounded-lg border border-emerald-300 bg-white px-4 py-2 active:bg-emerald-100"
-                            >
-                                <Text className="font-sans-bold text-sm text-emerald-800">View Cart</Text>
-                            </Pressable>
-                        </View>
-                    )}
                     <View className="gap-2.5">
                         {home.uniform_sets.map((set) => (
                             <View key={set.id} className="flex-row items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -572,7 +557,6 @@ export default function HomeScreen() {
                                             return;
                                         }
 
-                                        setSetNotice(null);
                                         setBuyingSet(set);
                                     }}
                                     accessibilityRole="button"
@@ -769,14 +753,30 @@ export default function HomeScreen() {
                 set={buyingSet}
                 mostPerItem={home?.most_per_item}
                 onClose={() => setBuyingSet(null)}
-                onAdded={(message) => {
+                onAdded={() => {
                     setBuyingSet(null);
-                    setSetNotice(message);
+                    setBar({ type: 'success', message: 'Added to cart', toCart: true });
                     // The stock may have changed since the page opened.
                     void loadAll();
                 }}
             />
-            {bar && <UndoBar bar={bar} onClose={closeBar} />}
+            {bar && (
+                <UndoBar
+                    bar={bar}
+                    action={
+                        bar.toCart
+                            ? {
+                                  label: 'View Cart',
+                                  onPress: () => {
+                                      setBar(null);
+                                      router.navigate('/cart');
+                                  },
+                              }
+                            : undefined
+                    }
+                    onClose={closeBar}
+                />
+            )}
         </View>
     );
 }

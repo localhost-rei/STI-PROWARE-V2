@@ -1,23 +1,25 @@
-import { Shirt } from 'lucide-react-native';
+import { ShoppingCart } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import BottomSheet from '@/components/BottomSheet';
 import ChoiceChip from '@/components/ChoiceChip';
 import QuantityStepper from '@/components/QuantityStepper';
+import SheetButton from '@/components/SheetButton';
 import { typedQuantity } from '@/lib/quantity';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { mostPerItem } from '@/lib/buyer-limit';
+import { buyerLimitMessage, mostPerItem } from '@/lib/buyer-limit';
 import { useCart } from '@/lib/cart';
-import { formatPeso } from '@/lib/format';
 import type { CartView, StorefrontSetPiece, StorefrontUniformSet } from '@/lib/types';
 
 /**
  * Buy the Set, like the website's picker: for boys or girls, the top's
  * size, the bottom (for girls: ladies' pants or skirt) and its size, and
- * how many sets. Sold-out sizes are crossed out; they are preordered on
- * the item itself. The server checks it all again and answers in words.
+ * how many sets. In the Add to Cart sheet's look (23 Dec 2026): navy sizes,
+ * the Quantity row and one Add to Cart button. Sold-out sizes are crossed
+ * out; they are preordered on the item itself. The server checks it all
+ * again and answers in words.
  */
 export default function UniformSetSheet({
     set,
@@ -63,21 +65,17 @@ export default function UniformSetSheet({
     const limit = mostPerItem(mostFromServer);
     const most = Math.min(limit, topSize?.stock_pieces ?? limit, bottomSize?.stock_pieces ?? limit);
     const quantity = typedQuantity(quantityText) ?? 0;
-    // A set costs what its top and bottom cost (less while one is on sale).
-    const setPrice =
-        topSize?.price_centavos != null && bottomSize?.price_centavos != null
-            ? topSize.price_centavos + bottomSize.price_centavos
-            : null;
+    const tooMany = quantity > most;
     const missing = [
         !option && 'who it is for',
         option && !topSize && `the ${option.top.kind.toLowerCase()} size`,
         option && !bottom && 'the bottom',
         bottom && !bottomSize && `the ${bottom.kind.toLowerCase()} size`,
     ].filter(Boolean);
-    const canAdd = !saving && missing.length === 0 && quantity >= 1 && quantity <= most;
+    const canAdd = missing.length === 0 && quantity >= 1 && !tooMany;
 
     const add = async (): Promise<void> => {
-        if (!canAdd || set === null || topSize === undefined || bottomSize === undefined) {
+        if (!canAdd || saving || set === null || topSize === undefined || bottomSize === undefined) {
             return;
         }
 
@@ -104,27 +102,27 @@ export default function UniformSetSheet({
         }
     };
 
+    const pickAgain = (): void => {
+        setQuantityText('1');
+        setError(null);
+    };
+
     return (
         <BottomSheet
             open={set !== null}
             onClose={onClose}
+            plain
             title="Buy the Set"
             subtitle={set?.name ?? ''}
-            icon={<Shirt size={20} color="#1d4ed8" />}
             footer={
-                <Pressable
-                    onPress={add}
-                    disabled={!canAdd}
-                    accessibilityRole="button"
-                    className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand py-4 ${canAdd ? '' : 'opacity-50'}`}
-                >
-                    {saving ? <ActivityIndicator color="#ffffff" /> : <Shirt size={18} color="#ffffff" />}
-                    <Text className="font-sans-bold text-base text-white">
-                        {missing.length === 0 && quantity > 0 && setPrice !== null
-                            ? `Add Set to Cart · ${formatPeso(setPrice * quantity)}`
-                            : 'Add Set to Cart'}
-                    </Text>
-                </Pressable>
+                <SheetButton
+                    label="Add to Cart"
+                    icon={<ShoppingCart size={19} color="#ffffff" />}
+                    enabled={canAdd}
+                    busy={saving}
+                    error={error}
+                    onPress={() => void add()}
+                />
             }
         >
             {set && set.options.length > 1 && (
@@ -134,12 +132,13 @@ export default function UniformSetSheet({
                             key={item.for}
                             label={item.label}
                             chosen={forWho === item.for}
+                            navy
                             onPress={() => {
                                 setForWho(item.for);
                                 setTopId(null);
                                 setBottomProductId(null);
                                 setBottomId(null);
-                                setQuantityText('1');
+                                pickAgain();
                             }}
                         />
                     ))}
@@ -152,7 +151,7 @@ export default function UniformSetSheet({
                     chosen={topId}
                     onPick={(id) => {
                         setTopId(id);
-                        setQuantityText('1');
+                        pickAgain();
                     }}
                 />
             )}
@@ -164,9 +163,11 @@ export default function UniformSetSheet({
                             key={item.product_id}
                             label={item.kind}
                             chosen={bottom?.product_id === item.product_id}
+                            navy
                             onPress={() => {
                                 setBottomProductId(item.product_id);
                                 setBottomId(null);
+                                pickAgain();
                             }}
                         />
                     ))}
@@ -179,47 +180,39 @@ export default function UniformSetSheet({
                     chosen={bottomId}
                     onPick={(id) => {
                         setBottomId(id);
-                        setQuantityText('1');
+                        pickAgain();
                     }}
                 />
             )}
 
-            {option && (
-                <View className="rounded-xl bg-slate-50 px-4 py-3">
-                    <Text className="font-sans text-xs leading-5 text-slate-600">
-                        A crossed-out size is out of stock. You can preorder it on the item itself,
-                        and you will be notified when it is back in stock.
-                    </Text>
+            <View className="gap-1.5">
+                <View className="flex-row items-center">
+                    <Text className="font-sans-bold text-[13.5px] text-slate-700">Quantity</Text>
+                    <View className="-mr-2 ml-auto">
+                        <QuantityStepper
+                            compact
+                            value={quantityText}
+                            onChange={(text) => {
+                                setQuantityText(text);
+                                setError(null);
+                            }}
+                            keepTyped
+                            invalid={tooMany}
+                            showLeft={false}
+                            most={Math.max(most, 1)}
+                            unitText=""
+                        />
+                    </View>
                 </View>
-            )}
-
-            <View className="gap-2">
-                <Text className="font-sans-bold text-sm text-slate-700">How many sets?</Text>
-                <QuantityStepper
-                    value={quantityText}
-                    onChange={setQuantityText}
-                    most={Math.max(most, 1)}
-                    // "Only N left" only when the stock, not the buyer's limit, stops it.
-                    showLeft={most < limit}
-                    unitText={quantity === 1 ? 'set' : 'sets'}
-                />
+                {tooMany && (
+                    <Text className="font-sans-semibold text-[13px] text-red-600">
+                        {most < limit ? `Only ${most} left. Enter ${most} or fewer.` : buyerLimitMessage(limit)}
+                    </Text>
+                )}
                 {missing.length > 0 && (
-                    <Text className="font-sans text-sm text-slate-500">Choose {missing.join(' and ')} first.</Text>
+                    <Text className="font-sans text-[13px] text-slate-500">Choose {missing.join(' and ')} first.</Text>
                 )}
             </View>
-
-            {setPrice !== null && option && bottom && (
-                <Text className="font-sans text-xs text-slate-500">
-                    {option.top.kind} {formatPeso(topSize?.price_centavos ?? 0)} + {bottom.kind}{' '}
-                    {formatPeso(bottomSize?.price_centavos ?? 0)} a set
-                </Text>
-            )}
-
-            {error && (
-                <View className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                    <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                </View>
-            )}
         </BottomSheet>
     );
 }
@@ -227,7 +220,7 @@ export default function UniformSetSheet({
 function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <View className="gap-2">
-            <Text className="font-sans-bold text-sm text-slate-700">{label}</Text>
+            <Text className="font-sans-bold text-[13.5px] text-slate-700">{label}</Text>
             <View className="flex-row flex-wrap gap-2">{children}</View>
         </View>
     );
@@ -251,6 +244,7 @@ function SizeRow({
                     label={size.label}
                     chosen={chosen === size.variant_id}
                     disabled={size.stock_pieces === 0}
+                    navy
                     onPress={() => onPick(size.variant_id)}
                 />
             ))}

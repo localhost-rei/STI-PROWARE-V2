@@ -69,9 +69,12 @@ export default function WishlistTab() {
     return user ? (
         <WishlistScreen />
     ) : (
-        <SignInPrompt title="Wishlist" icon={<Heart size={28} color="#2563eb" />}>
-            Sign in with your STI email to save items to buy later.
-        </SignInPrompt>
+        <SignInPrompt
+            title="My Wishlist"
+            subtitle="Saved to buy later · not held for you"
+            heading="Sign in to see your wishlist"
+            icon={<Heart size={30} color={NAVY} />}
+        />
     );
 }
 
