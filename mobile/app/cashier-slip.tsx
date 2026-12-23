@@ -43,7 +43,7 @@ function toCentavos(typed: string): number | null {
  * reason.
  */
 export default function CashierSlipScreen() {
-    const { code } = useLocalSearchParams<{ code: string }>();
+    const { code, from } = useLocalSearchParams<{ code: string; from?: string }>();
     const { request } = useAuth();
     const [result, setResult] = useState<CashierLookup | null>(null);
     const [notFound, setNotFound] = useState(false);
@@ -78,7 +78,8 @@ export default function CashierSlipScreen() {
     }, [load]);
 
     const scanNext = (): void => {
-        if (router.canGoBack()) {
+        // Back to the camera only when the slip was opened from it; a typed or listed slip opens the camera.
+        if (from === 'scan' && router.canGoBack()) {
             router.back();
         } else {
             router.replace('/scan-slip');
