@@ -1,62 +1,105 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Banknote, ReceiptText, Search, Smartphone, XCircle } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowLeft, Banknote, CalendarDays, ChevronRight, ReceiptText, Search, SearchX, Smartphone, Undo2, X } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import BottomSheet from '@/components/BottomSheet';
 import LoadError from '@/components/LoadError';
-import PaymentPeriodPicker, { filtersFromLink, paymentQuery } from '@/components/PaymentPeriodPicker';
-import PaymentListSheet from '@/components/PaymentListSheet';
-import type { PaymentListRequest } from '@/components/PaymentListSheet';
-import PaymentRowItem from '@/components/PaymentRowItem';
+import { SkeletonCards } from '@/components/PageState';
+import { datesProblem, filtersFromLink, paymentQuery } from '@/components/PaymentPeriodPicker';
+import SheetButton from '@/components/SheetButton';
+import StaffTag from '@/components/StaffTag';
+import UnderlineTabs from '@/components/UnderlineTabs';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatPeso, receiptCount } from '@/lib/format';
+import { formatClock, formatDate, formatDateTime, formatPeso, isoDate, paymentReference, receiptCount } from '@/lib/format';
 import type { Page, PaymentFilters, PaymentRow, PaymentTotals } from '@/lib/types';
 
-type HistoryPage = { payments: Page<PaymentRow>; totals: PaymentTotals; filters: PaymentFilters };
+const NAVY = '#0b1f4d';
 
-const START: PaymentFilters = { period: 'today', date_from: '', date_to: '', method: '', type: '', status: '', search: '', group: 'day' };
+type HistoryAnswer = {
+    payments: Page<PaymentRow>;
+    cards: PaymentTotals;
+    types: { all: number; order: number; preorder: number };
+    filters: PaymentFilters;
+};
+type Card = 'total' | 'cash' | 'gcash' | 'void';
+
+const START: PaymentFilters = { period: 'all', date_from: '', date_to: '', method: '', type: '', status: '', search: '', group: 'day' };
+
+const PERIODS: { value: PaymentFilters['period']; label: string }[] = [
+    { value: 'today', label: 'Today' },
+    { value: 'week', label: 'This Week' },
+    { value: 'month', label: 'This Month' },
+    { value: 'all', label: 'All Time' },
+];
+
+/** What each figure lists when tapped. */
+const CARD_FILTERS: Record<Card, Pick<PaymentFilters, 'method' | 'status'>> = {
+    total: { method: '', status: '' },
+    cash: { method: 'cash', status: 'paid' },
+    gcash: { method: 'gcash', status: 'paid' },
+    void: { method: '', status: 'void' },
+};
+
+function chosenCard(filters: PaymentFilters): Card {
+    if (filters.status === 'void') {
+        return 'void';
+    }
+
+    return filters.method === 'cash' ? 'cash' : filters.method === 'gcash' ? 'gcash' : 'total';
+}
 
 /**
- * Payment History on the phone, like the website's: every payment with its
- * OR#, today first by default. Filter by period, method, Order or Preorder,
- * Paid or Voided, and search by OR#, slip number, buyer name or ID, or GCash
- * reference. The totals are of everything that matches; tapping a total
- * opens its payments in a pop-up, and a dashboard or Collections card
- * opens it already filtered.
+ * Payment History on the phone (new look, 23 Dec 2026, the user's choice
+ * "A, tabs like Pending", enhanced): every payment with its OR#, All Time
+ * first like the website. All slips | Orders | Preorders tabs with their
+ * counts; Today / This Week / This Month / All Time and a calendar button
+ * for chosen days; four figures (Total collected, Cash, GCash, Voided) that
+ * list only their payments when tapped; the payments under each day.
+ * Tapping a payment opens its receipt. The School Admin views it too,
+ * without Open the Slip.
  */
 export default function CashierHistoryScreen() {
     const insets = useSafeAreaInsets();
     const { request, user } = useAuth();
+    const isCashier = user?.role === 'cashier';
     const params = useLocalSearchParams<{ period?: string; date_from?: string; date_to?: string; method?: string; status?: string }>();
     const [first] = useState<PaymentFilters>(() => filtersFromLink(START, params));
     const [filters, setFilters] = useState<PaymentFilters>(first);
     const [search, setSearch] = useState('');
+    const [answer, setAnswer] = useState<HistoryAnswer | null>(null);
     const [rows, setRows] = useState<PaymentRow[] | null>(null);
-    const [totals, setTotals] = useState<PaymentTotals | null>(null);
-    const [page, setPage] = useState(1);
-    const [lastPage, setLastPage] = useState(1);
     const [loading, setLoading] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [viewing, setViewing] = useState<PaymentRow | null>(null);
+    const [choosingDates, setChoosingDates] = useState(false);
     const latest = useRef(0);
 
     const load = useCallback(
-        async (next: PaymentFilters, pageNumber: number): Promise<void> => {
+        async (next: PaymentFilters, pageNumber = 1): Promise<void> => {
             const requestNumber = ++latest.current;
-            setLoading(true);
-            setError(null);
+            setFilters(next);
+
+            if (pageNumber === 1) {
+                setLoading(true);
+            } else {
+                setLoadingMore(true);
+            }
 
             try {
-                const answer = await request<HistoryPage>(`/cashier/payments?${paymentQuery(next, pageNumber)}`);
+                const result = await request<HistoryAnswer>(`/cashier/payments?${paymentQuery(next, pageNumber)}`);
 
                 if (requestNumber === latest.current) {
-                    setFilters(answer.filters);
-                    setTotals(answer.totals);
-                    setRows((current) => (pageNumber === 1 ? answer.payments.data : [...(current ?? []), ...answer.payments.data]));
-                    setPage(answer.payments.current_page);
-                    setLastPage(answer.payments.last_page);
+                    setAnswer(result);
+                    setFilters(result.filters);
+                    setRows((current) => (pageNumber === 1 ? result.payments.data : [...(current ?? []), ...result.payments.data]));
+                    setError(null);
                 }
             } catch (caught) {
                 if (requestNumber === latest.current) {
@@ -65,6 +108,7 @@ export default function CashierHistoryScreen() {
             } finally {
                 if (requestNumber === latest.current) {
                     setLoading(false);
+                    setLoadingMore(false);
                 }
             }
         },
@@ -72,219 +116,494 @@ export default function CashierHistoryScreen() {
     );
 
     useEffect(() => {
-        void load(first, 1);
+        void load(first);
     }, [load, first]);
 
-    // Search as the cashier types, after a short pause.
+    // A new search waits for the typing to stop.
+    const typed = search.trim();
     useEffect(() => {
-        if (search.trim() === filters.search) {
+        if (typed === filters.search) {
             return;
         }
 
-        const timer = setTimeout(() => void load({ ...filters, search: search.trim() }, 1), 400);
+        const timer = setTimeout(() => void load({ ...filters, search: typed }), typed === '' ? 0 : 400);
 
         return () => clearTimeout(timer);
         // Only the typed search starts a new search.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [search]);
+    }, [typed]);
 
-    const show = (next: Partial<PaymentFilters>): void => void load({ ...filters, ...next, search: search.trim() }, 1);
+    const show = (next: Partial<PaymentFilters>): void => void load({ ...filters, ...next, search: typed });
 
-    const [sheet, setSheet] = useState<PaymentListRequest | null>(null);
-
-    /**
-     * A total opens its receipts in a pop-up: those of this list (same
-     * period, type and search) that it counts. The pop-up's button shows
-     * only them in the list, or all again when the total is the chosen one.
-     * A total the list's own filter rules out (GCash while the list shows
-     * Cash only) counts nothing, so it does not open.
-     */
-    const totalFilter = (
-        method: PaymentFilters['method'],
-        status: PaymentFilters['status'],
-        title: string,
-        icon: ReactNode,
-        empty: string,
-        extra: Partial<PaymentListRequest> = {},
-    ): { active: boolean; onPress?: () => void } => {
-        const active = filters.method === method && filters.status === status;
-        const ruledOut = (method !== '' && filters.method !== '' && filters.method !== method) || (filters.status !== '' && filters.status !== status);
-
-        if (ruledOut) {
-            return { active };
-        }
-
-        const card = { method: method || filters.method, status };
-
-        return {
-            active,
-            onPress: () =>
-                setSheet({
-                    title,
-                    icon,
-                    query: paymentQuery({ ...filters, ...card, search: search.trim() }),
-                    empty,
-                    action: {
-                        label: active ? 'Show all payments in the list' : 'Show only these in the list',
-                        onPress: () => show(active ? { method: '', status: '' } : card),
-                    },
-                    ...extra,
-                }),
-        };
+    const pullToRefresh = async (): Promise<void> => {
+        setRefreshing(true);
+        await load(filters);
+        setRefreshing(false);
     };
-    const voidTotal = totalFilter('', 'void', 'Voided Payments', <XCircle size={20} color="#b91c1c" />, 'No voided payments match this list.', { voided: true });
+
+    const card = chosenCard(filters);
+    const cards = answer?.cards ?? null;
+    const payments = answer?.payments ?? null;
+    const onlyLabel = card === 'cash' ? 'cash' : card === 'gcash' ? 'GCash' : card === 'void' ? 'voided' : null;
 
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 16, gap: 14 }}
-            keyboardShouldPersistTaps="handled"
-        >
-            <Pressable
-                onPress={() => (router.canGoBack() ? router.back() : router.replace(user?.role === 'school_admin' ? '/admin-payments' : '/cashier'))}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            {/* The navy top: Back, the title and the search. */}
+            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="px-4 pb-3.5">
+                <View className="flex-row items-center gap-3">
+                    <Pressable
+                        onPress={() => (router.canGoBack() ? router.back() : router.replace(isCashier ? '/cashier' : '/admin-payments'))}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back"
+                        hitSlop={6}
+                        className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                    >
+                        <ArrowLeft size={20} color="#ffffff" />
+                    </Pressable>
+                    <View className="flex-1">
+                        <Text className="font-sans-bold text-xl text-white">Payment History</Text>
+                        <Text className="font-sans text-xs text-slate-300">Every payment recorded, with its OR#</Text>
+                    </View>
+                </View>
+                <View className="mt-3.5 h-12 flex-row items-center gap-2.5 rounded-xl bg-white px-3.5">
+                    <Search size={19} color="#94a3b8" />
+                    <TextInput
+                        value={search}
+                        onChangeText={setSearch}
+                        maxLength={100}
+                        placeholder="OR#, slip, buyer or GCash ref."
+                        placeholderTextColor="#94a3b8"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        returnKeyType="search"
+                        accessibilityLabel="Search payments"
+                        className="h-12 flex-1 font-sans-semibold text-[15px] text-slate-900"
+                    />
+                    {search !== '' && (
+                        <Pressable
+                            onPress={() => setSearch('')}
+                            accessibilityRole="button"
+                            accessibilityLabel="Clear the search"
+                            hitSlop={8}
+                            className="h-[26px] w-[26px] items-center justify-center rounded-full bg-slate-200 active:bg-slate-300"
+                        >
+                            <X size={15} color="#475569" />
+                        </Pressable>
+                    )}
+                </View>
+            </View>
+
+            <UnderlineTabs
+                tabs={[
+                    { key: '', label: 'All slips', count: answer?.types.all },
+                    { key: 'order', label: 'Orders', count: answer?.types.order },
+                    { key: 'preorder', label: 'Preorders', count: answer?.types.preorder },
+                ]}
+                chosen={filters.type}
+                onChoose={(type) => show({ type })}
+            />
+
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 32, gap: 12 }}
+                keyboardShouldPersistTaps="handled"
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
-            </Pressable>
+                {/* The periods and the calendar button for chosen days. */}
+                <View className="gap-2">
+                    <View className="flex-row gap-1.5">
+                        {PERIODS.map((period) => {
+                            const chosen = filters.period === period.value;
 
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Payment History</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">Every payment recorded, with its OR#.</Text>
-            </View>
-
-            <PaymentPeriodPicker filters={filters} onChange={show} />
-
-            <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
-                <Search size={17} color="#94a3b8" />
-                <TextInput
-                    value={search}
-                    onChangeText={setSearch}
-                    maxLength={100}
-                    placeholder="OR#, slip, buyer name or ID, GCash ref."
-                    placeholderTextColor="#94a3b8"
-                    autoCapitalize="none"
-                    className="h-11 flex-1 font-sans-medium text-sm text-slate-900"
-                />
-            </View>
-
-            <ChipRow
-                options={[
-                    ['', 'All methods'],
-                    ['cash', 'Cash'],
-                    ['gcash', 'GCash'],
-                ]}
-                value={filters.method}
-                onPick={(value) => show({ method: value as PaymentFilters['method'] })}
-            />
-            <ChipRow
-                options={[
-                    ['', 'Orders and preorders'],
-                    ['order', 'Orders'],
-                    ['preorder', 'Preorders'],
-                ]}
-                value={filters.type}
-                onPick={(value) => show({ type: value as PaymentFilters['type'] })}
-            />
-            <ChipRow
-                options={[
-                    ['', 'Paid and voided'],
-                    ['paid', 'Paid'],
-                    ['void', 'Voided'],
-                ]}
-                value={filters.status}
-                onPick={(value) => show({ status: value as PaymentFilters['status'] })}
-            />
-
-            {totals && (
-                <View className="flex-row gap-2">
-                    <Total label="Total" value={formatPeso(totals.total_centavos)} detail={receiptCount(totals.count)} {...totalFilter('', 'paid', 'Total Collected', <ReceiptText size={20} color="#1d4ed8" />, 'No payments match this list.', { split: true })} />
-                    <Total label="Cash" value={formatPeso(totals.cash_centavos)} detail={receiptCount(totals.cash_count)} {...totalFilter('cash', 'paid', 'Cash Payments', <Banknote size={20} color="#1d4ed8" />, 'No cash payments match this list.')} />
-                    <Total label="GCash" value={formatPeso(totals.gcash_centavos)} detail={receiptCount(totals.gcash_count)} {...totalFilter('gcash', 'paid', 'GCash Payments', <Smartphone size={20} color="#1d4ed8" />, 'No GCash payments match this list.')} />
+                            return (
+                                <Pressable
+                                    key={period.value}
+                                    onPress={() => show({ period: period.value, date_from: '', date_to: '' })}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: chosen }}
+                                    className="h-[34px] flex-1 items-center justify-center rounded-full border active:opacity-80"
+                                    style={{ backgroundColor: chosen ? NAVY : '#ffffff', borderColor: chosen ? NAVY : '#e2e8f0' }}
+                                >
+                                    <Text numberOfLines={1} className="font-sans-bold text-[12.5px]" style={{ color: chosen ? '#ffffff' : '#475569' }}>
+                                        {period.label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                        <Pressable
+                            onPress={() => setChoosingDates(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Choose dates"
+                            accessibilityState={{ selected: filters.period === 'custom' }}
+                            className="h-[34px] w-[34px] items-center justify-center rounded-full border active:opacity-80"
+                            style={{ backgroundColor: filters.period === 'custom' ? NAVY : '#ffffff', borderColor: filters.period === 'custom' ? NAVY : '#e2e8f0' }}
+                        >
+                            <CalendarDays size={15} color={filters.period === 'custom' ? '#ffffff' : '#475569'} />
+                        </Pressable>
+                    </View>
+                    {filters.period === 'custom' && (
+                        <Text className="font-sans-semibold text-[12.5px] text-slate-600">
+                            {formatDate(filters.date_from)} – {formatDate(filters.date_to)}
+                        </Text>
+                    )}
                 </View>
-            )}
-            {totals && totals.void_count > 0 && (
-                <Pressable
-                    onPress={voidTotal.onPress}
-                    disabled={voidTotal.onPress === undefined}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: voidTotal.active }}
-                    className={`flex-row items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 ${voidTotal.active ? 'border-red-400 bg-red-100' : 'border-red-200 bg-red-50'}`}
-                >
-                    <Text className="flex-1 font-sans-semibold text-xs text-red-700">
-                        {totals.void_count} {totals.void_count === 1 ? 'voided payment' : 'voided payments'} ({formatPeso(totals.void_centavos)}), not counted in the total.
-                    </Text>
-                    <Text className="font-sans-bold text-xs text-red-700">View</Text>
-                </Pressable>
-            )}
 
-            {error ? (
-                <LoadError message={error} onRetry={() => load(filters, 1)} className="" />
-            ) : rows === null ? (
-                <ActivityIndicator color="#0D6EFD" />
-            ) : rows.length === 0 ? (
-                <Text className="rounded-3xl border border-slate-200 bg-white px-4 py-8 text-center font-sans text-sm text-slate-500">
-                    {filters.search !== ''
-                        ? `No payment in this period matches "${filters.search}".`
-                        : filters.method !== '' || filters.type !== '' || filters.status !== ''
-                          ? 'No payments in this period match the chosen filters.'
-                          : 'No payments were recorded in this period.'}
-                </Text>
-            ) : (
-                <View className={`overflow-hidden rounded-3xl border border-slate-200 bg-white ${loading ? 'opacity-60' : ''}`}>
-                    {rows.map((row, index) => (
-                        <PaymentRowItem key={row.id} row={row} first={index === 0} />
-                    ))}
+                {/* The four figures: each lists only its payments when tapped. */}
+                <View className="flex-row flex-wrap overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    <Figure label="Total collected" amount={cards?.total_centavos} detail={cards ? receiptCount(cards.count) : ''} chosen={card === 'total'} onPress={() => show(CARD_FILTERS.total)} />
+                    <Figure label="Cash" amount={cards?.cash_centavos} detail={cards ? receiptCount(cards.cash_count) : ''} chosen={card === 'cash'} onPress={() => show(card === 'cash' ? CARD_FILTERS.total : CARD_FILTERS.cash)} left />
+                    <Figure label="GCash" amount={cards?.gcash_centavos} detail={cards ? receiptCount(cards.gcash_count) : ''} chosen={card === 'gcash'} onPress={() => show(card === 'gcash' ? CARD_FILTERS.total : CARD_FILTERS.gcash)} top />
+                    <Figure
+                        label="Voided"
+                        amount={cards?.void_centavos}
+                        detail={cards ? (cards.void_count > 0 ? `${cards.void_count}, not counted` : 'None') : ''}
+                        chosen={card === 'void'}
+                        onPress={() => show(card === 'void' ? CARD_FILTERS.total : CARD_FILTERS.void)}
+                        red
+                        left
+                        top
+                    />
                 </View>
-            )}
 
-            {rows !== null && page < lastPage && (
-                <Pressable
-                    onPress={() => void load(filters, page + 1)}
-                    disabled={loading}
-                    accessibilityRole="button"
-                    className="items-center rounded-2xl border border-slate-200 bg-white py-3"
-                >
-                    <Text className="font-sans-bold text-sm text-blue-700">{loading ? 'Loading…' : 'Show more'}</Text>
-                </Pressable>
-            )}
-            <PaymentListSheet request={sheet} onClose={() => setSheet(null)} />
-        </ScrollView>
-    );
-}
+                {error ? <LoadError message={error} onRetry={() => load(filters)} compact={rows !== null} /> : null}
 
-function ChipRow({ options, value, onPick }: { options: [string, string][]; value: string; onPick: (value: string) => void }) {
-    return (
-        <View className="flex-row flex-wrap gap-2">
-            {options.map(([option, label]) => (
-                <Pressable
-                    key={option || 'all'}
-                    onPress={() => onPick(option)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: value === option }}
-                    className={`rounded-xl border px-3 py-1.5 ${value === option ? 'border-slate-900 bg-slate-900' : 'border-slate-200 bg-white'}`}
-                >
-                    <Text className={`font-sans-bold text-xs ${value === option ? 'text-white' : 'text-slate-600'}`}>{label}</Text>
-                </Pressable>
-            ))}
+                {rows === null ? (
+                    error ? null : <SkeletonCards />
+                ) : rows.length === 0 ? (
+                    typed !== '' ? (
+                        <Empty
+                            icon={SearchX}
+                            title={`No payments match “${typed}”`}
+                            line="Check the OR#, slip number, buyer or GCash reference."
+                            action={{ label: 'Clear Search', onPress: () => setSearch('') }}
+                        />
+                    ) : onlyLabel !== null || filters.type !== '' ? (
+                        <Empty icon={ReceiptText} title="No payments to show" line={`No ${onlyLabel ?? ''}${onlyLabel ? ' ' : ''}payments ${filters.type === 'order' ? 'for orders ' : filters.type === 'preorder' ? 'for preorders ' : ''}in this period.`} />
+                    ) : filters.period === 'today' ? (
+                        <Empty icon={ReceiptText} title="No payments today" line="Payments recorded today appear here." />
+                    ) : (
+                        <Empty icon={ReceiptText} title="No payments in this period" line="Choose another period, or All Time." />
+                    )
+                ) : (
+                    <View className="gap-2" style={{ opacity: loading ? 0.6 : 1 }}>
+                        {rows.map((row, index) => {
+                            const day = isoDate(new Date(row.paid_at));
+                            const newDay = index === 0 || isoDate(new Date(rows[index - 1].paid_at)) !== day;
+
+                            return (
+                                <Fragment key={row.id}>
+                                    {newDay && <Text className="mt-1 px-0.5 font-sans-bold text-[12.5px] tracking-wide text-slate-500">{formatDate(day).toUpperCase()}</Text>}
+                                    <PaymentCard row={row} onPress={() => setViewing(row)} />
+                                </Fragment>
+                            );
+                        })}
+                        {onlyLabel !== null && (
+                            <Text className="mt-1 text-center font-sans text-[12.5px] text-slate-500">Showing only {onlyLabel} payments. Tap Total collected for all.</Text>
+                        )}
+                        {payments !== null && payments.current_page < payments.last_page && (
+                            <Pressable
+                                onPress={() => void load(filters, payments.current_page + 1)}
+                                disabled={loadingMore}
+                                accessibilityRole="button"
+                                className="mt-1 h-11 flex-row items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white active:bg-slate-50"
+                            >
+                                {loadingMore ? <ActivityIndicator size="small" color={NAVY} /> : null}
+                                <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
+                                    {loadingMore ? 'Loading…' : `Show More (${rows.length} of ${payments.total})`}
+                                </Text>
+                            </Pressable>
+                        )}
+                    </View>
+                )}
+            </ScrollView>
+
+            <ReceiptSheet row={viewing} canOpenSlip={isCashier} onClose={() => setViewing(null)} />
+            <DatesSheet
+                open={choosingDates}
+                filters={filters}
+                onClose={() => setChoosingDates(false)}
+                onShow={(from, to) => {
+                    setChoosingDates(false);
+                    show({ period: 'custom', date_from: from, date_to: to });
+                }}
+            />
         </View>
     );
 }
 
-function Total({ label, value, detail, active, onPress }: { label: string; value: string; detail?: string; active: boolean; onPress?: () => void }) {
+/** One of the four figures; the chosen one is light blue (light red for Voided). */
+function Figure({
+    label,
+    amount,
+    detail,
+    chosen,
+    onPress,
+    red = false,
+    left = false,
+    top = false,
+}: {
+    label: string;
+    amount: number | undefined;
+    detail: string;
+    chosen: boolean;
+    onPress: () => void;
+    red?: boolean;
+    left?: boolean;
+    top?: boolean;
+}) {
     return (
         <Pressable
             onPress={onPress}
-            disabled={onPress === undefined}
             accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            className={`flex-1 rounded-2xl border p-3 ${active ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white'}`}
+            accessibilityState={{ selected: chosen }}
+            accessibilityLabel={`${label}${amount === undefined ? '' : `, ${formatPeso(amount)}`}. ${chosen ? 'Shown.' : 'Show only these.'}`}
+            className="w-1/2 px-3 py-2.5 active:opacity-80"
+            style={{
+                backgroundColor: chosen ? (red ? '#fef2f2' : '#eff6ff') : '#ffffff',
+                borderLeftWidth: left ? 1 : 0,
+                borderTopWidth: top ? 1 : 0,
+                borderColor: '#e2e8f0',
+            }}
         >
-            <Text className="font-sans-bold text-[11px] text-slate-500">{label}</Text>
-            <Text className="font-sans-bold text-sm text-slate-900">{value}</Text>
-            {detail ? <Text className="font-sans text-[11px] text-slate-500">{detail}</Text> : null}
-            {onPress ? <Text className="mt-1 font-sans-bold text-[11px] text-blue-700">View</Text> : null}
+            <Text className="font-sans-bold text-xs" style={{ color: red ? '#b91c1c' : chosen ? '#1d4ed8' : '#64748b' }}>
+                {label}
+            </Text>
+            <Text className="mt-0.5 font-sans-bold text-[16.5px]" style={{ color: red ? '#b91c1c' : '#0f172a' }}>
+                {amount === undefined ? '—' : formatPeso(amount)}
+            </Text>
+            <Text className="font-sans text-[11.5px] text-slate-500">{detail || ' '}</Text>
         </Pressable>
+    );
+}
+
+/** One payment: Cash / GCash (or undo) icon, the OR#, buyer and slip, the time, the amount. */
+function PaymentCard({ row, onPress }: { row: PaymentRow; onPress: () => void }) {
+    const Icon = row.void ? Undo2 : row.method === 'cash' ? Banknote : Smartphone;
+
+    return (
+        <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`${paymentReference(row)}, ${row.buyer_name}, ${formatPeso(row.amount_centavos)}${row.void ? ', voided' : ''}. View the receipt.`}
+            className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 active:bg-slate-50"
+        >
+            <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: row.void ? '#fee2e2' : '#eef2ff' }}>
+                <Icon size={17} color={row.void ? '#b91c1c' : '#1d4ed8'} />
+            </View>
+            <View className="flex-1">
+                <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
+                    {paymentReference(row)}
+                </Text>
+                <View className="mt-0.5 flex-row flex-wrap items-center gap-1.5">
+                    <Text numberOfLines={1} className="shrink font-sans text-[12.5px] text-slate-600">
+                        {row.buyer_name} · {row.number}
+                    </Text>
+                    {row.is_staff && <StaffTag />}
+                </View>
+                <Text className="mt-px font-sans text-xs text-slate-500">
+                    {formatClock(row.paid_at)} · {row.method_label}
+                    {row.void ? <Text className="font-sans-bold text-red-700"> · Voided</Text> : null}
+                </Text>
+            </View>
+            <Text className="font-sans-bold text-sm" style={row.void ? { color: '#94a3b8', textDecorationLine: 'line-through' } : { color: '#0f172a' }}>
+                {formatPeso(row.amount_centavos)}
+            </Text>
+            <ChevronRight size={18} color="#94a3b8" />
+        </Pressable>
+    );
+}
+
+/** A payment's receipt: the status, the amount and its details; Open the Slip for the cashier. */
+function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; canOpenSlip: boolean; onClose: () => void }) {
+    // Keep the last payment while the panel slides away.
+    const [shown, setShown] = useState<PaymentRow | null>(row);
+
+    if (row !== null && row !== shown) {
+        setShown(row);
+    }
+
+    const payment = row ?? shown;
+    const tag = payment?.void
+        ? { label: 'Voided', color: '#b91c1c', background: '#fee2e2' }
+        : payment?.released
+          ? { label: 'Released', color: '#047857', background: '#d1fae5' }
+          : { label: 'Paid', color: '#1d4ed8', background: '#dbeafe' };
+    const details: [string, string, boolean?][] = payment
+        ? [
+              ['Buyer', payment.buyer_name],
+              ['Slip', `${payment.number ?? '—'} · ${payment.kind === 'order' ? 'Order' : 'Preorder'}`],
+              ['Method', payment.method_label],
+              ...(payment.method === 'cash'
+                  ? ([
+                        ['Amount received', formatPeso(payment.amount_received_centavos)],
+                        ['Change', formatPeso(payment.change_centavos)],
+                    ] as [string, string][])
+                  : ([['GCash reference', payment.gcash_reference ?? '—']] as [string, string][])),
+              ['Recorded by', payment.cashier ?? '—'],
+              ['Date', formatDateTime(payment.paid_at)],
+              ...(payment.void
+                  ? ([
+                        ['Voided by', `${payment.voided_by ?? '—'} · ${formatDateTime(payment.voided_at)}`, true],
+                        ['Reason', payment.void_reason ?? '—', true],
+                    ] as [string, string, boolean][])
+                  : []),
+          ]
+        : [];
+    const canOpen = canOpenSlip && payment !== null && !payment.void && payment.number !== null;
+
+    return (
+        <BottomSheet
+            plain
+            open={row !== null}
+            onClose={onClose}
+            title={payment ? paymentReference(payment) : ''}
+            footer={
+                canOpen ? (
+                    <Pressable
+                        onPress={() => {
+                            const code = payment?.number ?? '';
+                            onClose();
+                            // Open the slip once the panel has slid away: opening it while the panel
+                            // closes left this page not answering taps on the way back.
+                            setTimeout(() => router.push({ pathname: '/cashier-slip', params: { code } }), 350);
+                        }}
+                        accessibilityRole="button"
+                        className="h-12 flex-row items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white active:bg-slate-50"
+                    >
+                        <ReceiptText size={18} color={NAVY} />
+                        <Text className="font-sans-bold text-[15px]" style={{ color: NAVY }}>
+                            Open the Slip
+                        </Text>
+                    </Pressable>
+                ) : (
+                    <Text className="pb-1 text-center font-sans text-[12.5px] text-slate-500">
+                        {payment?.void ? 'Not counted in the totals.' : 'The buyer has the official receipt.'}
+                    </Text>
+                )
+            }
+        >
+            {payment && (
+                <View>
+                    <View className="flex-row items-center gap-2">
+                        <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: tag.background }}>
+                            <Text className="font-sans-bold text-xs" style={{ color: tag.color }}>
+                                {tag.label}
+                            </Text>
+                        </View>
+                        {payment.is_staff && <StaffTag />}
+                    </View>
+                    <Text className="mt-2 font-sans-bold text-[30px]" style={payment.void ? { color: '#94a3b8', textDecorationLine: 'line-through' } : { color: '#0f172a' }}>
+                        {formatPeso(payment.amount_centavos)}
+                    </Text>
+                    <View className="mt-3 rounded-2xl border border-slate-200">
+                        {details.map(([label, value, red], index) => (
+                            <View key={label} className={`flex-row justify-between gap-4 px-3.5 py-2.5 ${index === 0 ? '' : 'border-t border-slate-100'}`}>
+                                <Text className="font-sans text-[13.5px] text-slate-500">{label}</Text>
+                                <Text className="flex-1 text-right font-sans-bold text-[13.5px]" style={{ color: red ? '#b91c1c' : '#0f172a' }}>
+                                    {value}
+                                </Text>
+                            </View>
+                        ))}
+                    </View>
+                </View>
+            )}
+        </BottomSheet>
+    );
+}
+
+/** Choose Dates: From and To (YYYY-MM-DD), at most one year, not after today. */
+function DatesSheet({ open, filters, onClose, onShow }: { open: boolean; filters: PaymentFilters; onClose: () => void; onShow: (from: string, to: string) => void }) {
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [wasOpen, setWasOpen] = useState(open);
+
+    // Each opening starts from the days shown, if any.
+    if (open !== wasOpen) {
+        setWasOpen(open);
+
+        if (open) {
+            setFrom(filters.period === 'custom' ? filters.date_from : '');
+            setTo(filters.period === 'custom' ? filters.date_to : '');
+            setError(null);
+        }
+    }
+
+    const submit = (): void => {
+        const problem = datesProblem(from.trim(), to.trim());
+        setError(problem);
+
+        if (problem === null) {
+            onShow(from.trim(), to.trim());
+        }
+    };
+
+    return (
+        <BottomSheet
+            plain
+            open={open}
+            onClose={onClose}
+            title="Choose Dates"
+            subtitle="Up to one year, not after today."
+            footer={<SheetButton label="Show These Dates" enabled={from.trim().length === 10 && to.trim().length === 10} error={error} onPress={submit} />}
+        >
+            <View className="flex-row gap-2.5">
+                <DateField label="From" value={from} onChange={(value) => {
+                    setFrom(value);
+                    setError(null);
+                }} example="2026-11-01" />
+                <DateField label="To" value={to} onChange={(value) => {
+                    setTo(value);
+                    setError(null);
+                }} example="2026-11-30" />
+            </View>
+        </BottomSheet>
+    );
+}
+
+function DateField({ label, value, onChange, example }: { label: string; value: string; onChange: (value: string) => void; example: string }) {
+    return (
+        <View className="flex-1">
+            <Text className="mb-1.5 font-sans-bold text-[12.5px] text-slate-700">{label}</Text>
+            <View className="h-12 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white" style={{ paddingHorizontal: 12 }}>
+                <CalendarDays size={16} color="#94a3b8" />
+                <TextInput
+                    value={value}
+                    onChangeText={onChange}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor="#94a3b8"
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={10}
+                    accessibilityLabel={`${label} date, for example ${example}`}
+                    className="h-12 flex-1 font-sans-semibold text-[15px] text-slate-900"
+                />
+            </View>
+            <Text className="mt-1 font-sans text-[11.5px] text-slate-400">e.g. {example}</Text>
+        </View>
+    );
+}
+
+/** Nothing to list: a soft circle, the title, one line and maybe a button. */
+function Empty({ icon: Icon, title, line, action }: { icon: LucideIcon; title: string; line: string; action?: { label: string; onPress: () => void } }) {
+    return (
+        <View className="items-center px-6 pt-8">
+            <View className="h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: '#e0e7ff' }}>
+                <Icon size={28} color={NAVY} strokeWidth={2.2} />
+            </View>
+            <Text className="mt-3 text-center font-sans-bold text-[17px] text-slate-900">{title}</Text>
+            <Text className="mt-1.5 text-center font-sans text-sm leading-5 text-slate-500">{line}</Text>
+            {action && (
+                <Pressable
+                    onPress={action.onPress}
+                    accessibilityRole="button"
+                    className="mt-4 h-[44px] w-[190px] items-center justify-center rounded-2xl active:opacity-90"
+                    style={{ backgroundColor: NAVY }}
+                >
+                    <Text className="font-sans-bold text-[15px] text-white">{action.label}</Text>
+                </Pressable>
+            )}
+        </View>
     );
 }

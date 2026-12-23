@@ -602,6 +602,36 @@ test('Payment History filters by period, card (method, Paid or Void), Order or P
         ->assertJsonPath('errors', ['date_from' => ['Choose a valid "From" date.']]);
 });
 
+test('Payment History on the phone sends the website cards and the All slips / Orders / Preorders counts, and the totals of what is listed', function () {
+    $cash = lanyardOrder($this->juan, 1);
+    $gcash = lanyardOrder(User::factory()->student()->create(['name' => 'Bea Villareal']), 1);
+    $voided = lanyardOrder($this->juan, 1);
+    $this->actingAs($this->cashier)->post(route('cashier.orders.paid', $cash), paidInCash('100'));
+    $this->post(route('cashier.orders.paid', $gcash), ['method' => 'gcash', 'gcash_reference' => '9876543210123', 'or_number' => nextOrNumber()]);
+    $this->post(route('cashier.orders.paid', $voided), paidInCash('80'));
+    $this->post(route('cashier.orders.undo-payment', $voided), ['reason' => 'Recorded by mistake.']);
+
+    // The Voided card chosen: only the void payment is listed, the cards keep every amount.
+    $this->getJson(route('api.v1.cashier.payments', ['period' => 'all', 'status' => 'void']))
+        ->assertOk()
+        ->assertJsonPath('payments.total', 1)
+        ->assertJsonPath('payments.data.0.void', true)
+        ->assertJsonPath('cards.count', 2)
+        ->assertJsonPath('cards.cash_centavos', 8000)
+        ->assertJsonPath('cards.gcash_centavos', 8000)
+        ->assertJsonPath('cards.void_count', 1)
+        ->assertJsonPath('types', ['all' => 1, 'order' => 1, 'preorder' => 0])
+        ->assertJsonPath('totals.count', 0)
+        ->assertJsonPath('totals.void_count', 1);
+    // A search narrows the cards and the counts too.
+    $this->getJson(route('api.v1.cashier.payments', ['period' => 'all', 'search' => 'bea']))
+        ->assertOk()
+        ->assertJsonPath('payments.total', 1)
+        ->assertJsonPath('cards.total_centavos', 8000)
+        ->assertJsonPath('cards.void_count', 0)
+        ->assertJsonPath('types', ['all' => 1, 'order' => 1, 'preorder' => 0]);
+});
+
 test('All Time on Payment History shows every payment since the first one, even older than a year; the From / To days stay at most a year', function () {
     $this->travelTo(CarbonImmutable::parse('2025-06-02 10:00', 'Asia/Manila'));
     $old = lanyardOrder($this->juan, 1);

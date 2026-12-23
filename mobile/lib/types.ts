@@ -938,7 +938,7 @@ export type CashierDashboard = {
 };
 
 export type PaymentFilters = {
-    period: 'today' | 'week' | 'month' | 'custom';
+    period: 'today' | 'week' | 'month' | 'all' | 'custom';
     date_from: string;
     date_to: string;
     method: '' | 'cash' | 'gcash';
