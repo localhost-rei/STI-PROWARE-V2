@@ -128,6 +128,11 @@ class CashierController extends Controller
     {
         $filters = $request->filters('month');
 
-        return response()->json([...CashierRecords::collections($filters), 'filters' => $filters]);
+        return response()->json([
+            ...CashierRecords::collections($filters),
+            // As on the website: the cards keep the whole period's totals; a chosen card keeps only its payments in the rows.
+            'cards' => CashierRecords::totals(CashierRecords::query([...$filters, 'method' => '', 'status' => ''])),
+            'filters' => $filters,
+        ]);
     }
 }

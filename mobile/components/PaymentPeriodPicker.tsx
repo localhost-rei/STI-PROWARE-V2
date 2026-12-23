@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-
 import type { PaymentFilters } from '@/lib/types';
 
+/**
+ * The period helpers of Payment History and Collections on the phone: the
+ * days checked before they are used (the server checks them again), the
+ * filters a link carries, and the query the server reads. The chips and the
+ * Choose Dates sheet are in PaymentFilterParts.
+ */
 const PERIODS: { value: PaymentFilters['period']; label: string }[] = [
     { value: 'today', label: 'Today' },
     { value: 'week', label: 'This week' },
@@ -50,124 +53,6 @@ export function datesProblem(from: string, to: string): string | null {
                   ? 'Choose a period of at most one year.'
                   : null;
 }
-/**
- * The period of the cashier's Payment History and Collections on the
- * phone, like the website's: Today, This week, This month, or Custom From /
- * To days typed as YYYY-MM-DD (e.g. 2027-01-01 to 2027-02-28). The days are
- * checked before they are used (a real day, not after today, To not before
- * From, at most one year); the server checks them again.
- */
-export default function PaymentPeriodPicker({
-    filters,
-    onChange,
-}: {
-    filters: PaymentFilters;
-    onChange: (next: Partial<PaymentFilters>) => void;
-}) {
-    const [custom, setCustom] = useState(filters.period === 'custom');
-    const [from, setFrom] = useState(filters.period === 'custom' ? filters.date_from : '');
-    const [to, setTo] = useState(filters.period === 'custom' ? filters.date_to : '');
-    const [error, setError] = useState<string | null>(null);
-
-    const apply = (): void => {
-        const problem = datesProblem(from, to);
-
-        setError(problem);
-
-        if (problem === null) {
-            onChange({ period: 'custom', date_from: from, date_to: to });
-        }
-    };
-
-    return (
-        <View className="gap-2">
-            <View className="flex-row flex-wrap gap-2">
-                {PERIODS.map((period) => {
-                    const chosen = period.value === 'custom' ? custom : !custom && filters.period === period.value;
-
-                    return (
-                        <Pressable
-                            key={period.value}
-                            onPress={() => {
-                                setError(null);
-
-                                if (period.value === 'custom') {
-                                    setCustom(true);
-                                    setFrom(from || filters.date_from);
-                                    setTo(to || filters.date_to);
-                                } else {
-                                    setCustom(false);
-                                    onChange({ period: period.value });
-                                }
-                            }}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected: chosen }}
-                            className={`rounded-xl px-3.5 py-2 ${chosen ? 'bg-brand' : 'bg-slate-100'}`}
-                        >
-                            <Text numberOfLines={1} className={`font-sans-bold text-sm ${chosen ? 'text-white' : 'text-slate-600'}`}>
-                                {period.label}
-                            </Text>
-                        </Pressable>
-                    );
-                })}
-            </View>
-            {custom && (
-                <View className="gap-2 rounded-2xl border border-slate-200 bg-white p-3">
-                    <View className="flex-row gap-2">
-                        <View className="flex-1 gap-1">
-                            <Text className="font-sans-bold text-xs uppercase text-slate-400">From</Text>
-                            <TextInput
-                                value={from}
-                                onChangeText={setFrom}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor="#94a3b8"
-                                keyboardType="numbers-and-punctuation"
-                                maxLength={10}
-                                className="h-11 rounded-xl border border-slate-200 px-3 font-sans-bold text-sm text-slate-900"
-                            />
-                        </View>
-                        <View className="flex-1 gap-1">
-                            <Text className="font-sans-bold text-xs uppercase text-slate-400">To</Text>
-                            <TextInput
-                                value={to}
-                                onChangeText={setTo}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor="#94a3b8"
-                                keyboardType="numbers-and-punctuation"
-                                maxLength={10}
-                                className="h-11 rounded-xl border border-slate-200 px-3 font-sans-bold text-sm text-slate-900"
-                            />
-                        </View>
-                    </View>
-                    {error && <Text className="font-sans-semibold text-sm text-red-600">{error}</Text>}
-                    <Pressable onPress={apply} accessibilityRole="button" className="items-center rounded-xl bg-brand py-2.5">
-                        <Text className="font-sans-bold text-sm text-white">Show this period</Text>
-                    </Pressable>
-                </View>
-            )}
-        </View>
-    );
-}
-
-/** The filters as the address query the server reads. */
-/**
- * What a summary card opens: Payment History for a period, showing only
- * Cash, GCash, paid or voided receipts (the receipts behind the card).
- */
-export function receiptsLink(
-    period: Pick<PaymentFilters, 'period' | 'date_from' | 'date_to'>,
-    method: PaymentFilters['method'],
-    status: PaymentFilters['status'],
-): { pathname: '/cashier-history'; params: Record<string, string> } {
-    const params: Record<string, string> = { period: period.period, method, status };
-
-    if (period.period === 'custom') {
-        params.date_from = period.date_from;
-        params.date_to = period.date_to;
-    }
-
-    return { pathname: '/cashier-history', params };
-}
 
 /** The filters a card sent to Payment History; anything unknown is left out. */
 export function filtersFromLink(
@@ -190,6 +75,7 @@ export function filtersFromLink(
     };
 }
 
+/** The filters as the address query the server reads. */
 export function paymentQuery(filters: PaymentFilters, page = 1): string {
     const query = new URLSearchParams({ period: filters.period });
 
