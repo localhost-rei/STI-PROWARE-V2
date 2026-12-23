@@ -1,16 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Banknote, CircleCheck, ReceiptText, ScanLine, SearchX, ShieldAlert, Smartphone, Undo2 } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowLeft, Ban, Banknote, Check, ScanLine, SearchX, Smartphone, Undo2 } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BottomSheet from '@/components/BottomSheet';
-import PaymentTicket from '@/components/PaymentTicket';
+import LoadError from '@/components/LoadError';
+import { SkeletonCards } from '@/components/PageState';
+import SheetButton from '@/components/SheetButton';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
-import { formatPeso, paymentReference } from '@/lib/format';
-import type { CashierLookup } from '@/lib/types';
+import { showDone } from '@/lib/done';
+import { formatClock, formatDate, formatDateTime, formatPeso, waitingText } from '@/lib/format';
+import type { CashierLookup, PaymentRow } from '@/lib/types';
+
+const NAVY = '#0b1f4d';
+const YELLOW = '#FFD400';
 
 /** Up to ₱100,000.00, as the server allows. */
 const MAX_RECEIVED_CENTAVOS = 10_000_000;
@@ -23,24 +32,23 @@ function toCentavos(typed: string): number | null {
 }
 
 /**
- * A slip the cashier scanned (or typed), like the website's Record Payment:
- * first the answer (Amount due, Payment already recorded, or Payment cannot
- * be accepted), then the amount, what is not charged (sold before the buyer
- * paid), the payment method (Cash with the amount received and the change,
- * or GCash with its 13-digit reference), the OR# of the official receipt
- * and Mark as Paid (asked first; no system receipt for the cashier since
- * 25 Nov 2026). A payment recorded by mistake can be undone the same day,
- * before release, with a reason.
+ * A slip the cashier scanned (or typed), like the website's Record Payment.
+ * New look (23 Dec 2026, the user's choice): the navy top with the slip
+ * number and the buyer, then the items, then the Amount due, then Cash
+ * (amount received, Exact amount, the change) or GCash (its 13-digit
+ * reference), the OR# of the official receipt, and Mark as Paid fixed at
+ * the bottom (asked first). Once paid, the page is the receipt: Payment
+ * Successful, the OR#, how it was paid, and Scan the Next Slip. A payment
+ * recorded by mistake can be undone the same day, before release, with a
+ * reason.
  */
 export default function CashierSlipScreen() {
     const { code } = useLocalSearchParams<{ code: string }>();
-    const insets = useSafeAreaInsets();
     const { request } = useAuth();
     const [result, setResult] = useState<CashierLookup | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [done, setDone] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [method, setMethod] = useState<'' | 'cash' | 'gcash'>('');
     const [received, setReceived] = useState('');
@@ -65,7 +73,6 @@ export default function CashierSlipScreen() {
 
     useEffect(() => {
         setResult(null);
-        setDone(null);
         setError(null);
         void load();
     }, [load]);
@@ -80,42 +87,35 @@ export default function CashierSlipScreen() {
 
     if (notFound) {
         return (
-            <Screen insets={insets}>
-                <View
-                    style={{ borderLeftWidth: 5, borderLeftColor: '#ef4444' }}
-                    className="items-center gap-2 rounded-3xl border border-slate-200 bg-white px-6 py-10"
-                >
-                    <SearchX size={40} color="#f87171" />
-                    <Text className="font-sans-bold text-lg text-slate-900">Slip not found</Text>
-                    <Text className="text-center font-sans text-sm leading-5 text-slate-500">
-                        No PROWARE slip matches <Text className="font-sans-bold text-slate-700">{code}</Text>. Check the
-                        number or scan the QR code again.
-                    </Text>
-                </View>
-                <ScanButton main onPress={scanNext} label="Scan again" />
-            </Screen>
+            <Page top={<Top title={code} sub="Slip not found" />}>
+                <CenterState
+                    icon={SearchX}
+                    circle="#e0e7ff"
+                    color={NAVY}
+                    title="Slip not found"
+                    line={`No PROWARE slip matches ${code}. Check the number or scan the QR code again.`}
+                    action={<CenterButton label="Scan Again" onPress={scanNext} />}
+                />
+            </Page>
         );
     }
 
     if (result === null) {
         return (
-            <Screen insets={insets}>
-                {loadError ? (
-                    <Text className="font-sans-semibold text-sm text-red-600">{loadError}</Text>
-                ) : (
-                    <ActivityIndicator color="#0D6EFD" className="mt-10" />
-                )}
-            </Screen>
+            <Page top={<Top title={code} sub={loadError ? 'Could not open the slip' : 'Opening the slip…'} />}>
+                {loadError ? <LoadError message={loadError} onRetry={load} className="mx-3.5 mt-6" /> : <View className="p-3.5"><SkeletonCards /></View>}
+            </Page>
         );
     }
 
     const isOrder = result.kind === 'order';
-    const number = isOrder ? result.order?.number : result.slip.number;
+    const number = (isOrder ? result.order?.number : result.slip.number) ?? code;
     const buyer = result.slip.student_name;
     const amount = result.to_collect_centavos ?? 0;
     const alreadyPaid = isOrder
         ? result.order?.status === 'paid' || result.order?.status === 'picked_up'
-        : (result.slip.status === 'paid' || result.slip.status === 'released');
+        : result.slip.status === 'paid' || result.slip.status === 'released';
+    const sub = `${buyer} · ${alreadyPaid ? 'Paid' : result.can_mark_paid ? (isOrder ? 'Order' : 'Preorder') : (result.slip.status_label ?? '')}`;
 
     // What the cashier entered, checked as it is typed (the server checks it again).
     const receivedCentavos = toCentavos(received);
@@ -139,9 +139,9 @@ export default function CashierSlipScreen() {
     const orProblem =
         or === '' || /^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(or) ? null : 'The OR# can have only letters, numbers and dashes, e.g. 0012345 or A-0012345.';
     const orReady = or !== '' && orProblem === null;
-    const ready =
-        orReady &&
-        ((method === 'cash' && receivedCentavos !== null && cashProblem === null) || (method === 'gcash' && /^\d{13}$/.test(digits)));
+    const paymentReady =
+        (method === 'cash' && receivedCentavos !== null && cashProblem === null) || (method === 'gcash' && /^\d{13}$/.test(digits));
+    const ready = paymentReady && orReady;
     const change = receivedCentavos === null ? null : receivedCentavos - amount;
 
     const markPaid = async (): Promise<void> => {
@@ -162,11 +162,16 @@ export default function CashierSlipScreen() {
                 },
             );
 
-            setDone(answer.message);
+            showDone('Payment recorded');
+            setMethod('');
+            setReceived('');
+            setReference('');
             setOrNumber('');
 
             if (answer.result) {
                 setResult(answer.result);
+            } else {
+                await load();
             }
         } catch (caught) {
             const message = caught instanceof ApiError ? caught.message : 'The payment could not be recorded. Try again.';
@@ -188,127 +193,157 @@ export default function CashierSlipScreen() {
 
     const confirmPaid = async (): Promise<void> => {
         const paidBy =
-            method === 'cash'
-                ? `${formatPeso(amount)} cash · ${formatPeso(change)} change`
-                : `${formatPeso(amount)} GCash · Ref ${digits}`;
+            method === 'cash' ? `${formatPeso(amount)} cash · ${formatPeso(change)} change` : `${formatPeso(amount)} GCash · Ref ${digits}`;
 
-        if (await confirm({ title: `Mark ${number ?? 'this slip'} as paid?`, message: `${paidBy} · OR# ${or}`, confirmLabel: 'Mark as Paid' })) {
+        if (await confirm({ title: `Record the payment for ${number}?`, message: `${paidBy}\nOR# ${or}`, confirmLabel: 'Mark as Paid' })) {
             void markPaid();
         }
     };
+
+    // Neither waiting nor paid (cancelled, or nothing left): why it cannot be accepted.
+    if (!result.can_mark_paid && !alreadyPaid) {
+        return (
+            <Page top={<Top title={number} sub={sub} />}>
+                <CenterState
+                    icon={Ban}
+                    circle="#fee2e2"
+                    color="#b91c1c"
+                    title="Cannot be accepted"
+                    line={result.refusal ?? ''}
+                    action={<CenterButton label="Scan the Next Slip" onPress={scanNext} />}
+                />
+            </Page>
+        );
+    }
+
+    if (alreadyPaid) {
+        return (
+            <Page
+                top={<Top title={number} sub={sub} />}
+                bottom={<BottomButton label="Scan the Next Slip" icon={<ScanLine size={20} color="#ffffff" />} enabled onPress={scanNext} />}
+            >
+                <View className="gap-3.5 p-3.5">
+                    {error && <Text className="font-sans-semibold text-sm text-red-600">{error}</Text>}
+                    <Receipt payment={result.payment} fallbackCentavos={result.slip.total_centavos} />
+                    {result.can_undo && (
+                        <UndoPayment
+                            path={isOrder ? `/cashier/orders/${result.order?.id}/undo-payment` : `/cashier/preorder-slips/${result.slip.slip_id}/undo-payment`}
+                            number={number}
+                            buyer={buyer}
+                            isOrder={isOrder}
+                            onUndone={(next) => {
+                                setError(null);
+
+                                if (next) {
+                                    setResult(next);
+                                } else {
+                                    void load();
+                                }
+                            }}
+                        />
+                    )}
+                </View>
+            </Page>
+        );
+    }
+
+    const hint =
+        method === ''
+            ? 'Choose Cash or GCash first.'
+            : !paymentReady
+              ? method === 'cash'
+                  ? 'Enter the amount received first.'
+                  : 'Enter the GCash reference number first.'
+              : !orReady
+                ? 'Enter the OR# of the official receipt first.'
+                : isOrder
+                  ? 'The items will be reserved for the buyer.'
+                  : 'The preorder can no longer be changed or cancelled.';
+
     return (
-        <Screen insets={insets}>
-            {done ? (
-                <View className="gap-3 rounded-3xl bg-emerald-600 p-5">
-                    <View className="flex-row items-start gap-3">
-                        <CircleCheck size={26} color="#ffffff" />
-                        <Text className="flex-1 font-sans-bold text-base leading-6 text-white">{done}</Text>
-                    </View>
-                    <Pressable
-                        onPress={scanNext}
-                        accessibilityRole="button"
-                        className="flex-row items-center justify-center gap-2 rounded-2xl bg-white py-3.5"
-                    >
-                        <ScanLine size={18} color="#047857" />
-                        <Text className="font-sans-bold text-base text-emerald-700">Scan the next slip</Text>
-                    </Pressable>
-                </View>
-            ) : (
-                <View
-                    className={`flex-row items-center gap-4 rounded-3xl p-5 ${result.can_mark_paid ? 'bg-amber-500' : alreadyPaid ? 'bg-emerald-600' : 'bg-red-600'}`}
-                >
-                    <View className="h-14 w-14 items-center justify-center rounded-2xl bg-white/20">
-                        {result.can_mark_paid ? (
-                            <Banknote size={30} color="#ffffff" />
-                        ) : alreadyPaid ? (
-                            <CircleCheck size={30} color="#ffffff" />
-                        ) : (
-                            <ShieldAlert size={30} color="#ffffff" />
-                        )}
-                    </View>
-                    <View className="flex-1 gap-0.5">
-                        <Text className="font-sans-bold text-lg uppercase tracking-wide text-white">
-                            {result.can_mark_paid
-                                ? `Amount due: ${formatPeso(amount)}`
-                                : alreadyPaid
-                                  ? 'Payment already recorded'
-                                  : 'Payment cannot be accepted'}
-                        </Text>
-                        <Text className="font-sans text-sm leading-5 text-white/90">
-                            {result.can_mark_paid
-                                ? `${isOrder ? 'Order' : 'Preorder'} ${number} · ${buyer}. Collect this amount, choose the payment method, then tap Mark as Paid.`
-                                : result.refusal}
-                        </Text>
-                    </View>
-                </View>
-            )}
-
-            {error && (
-                <View className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-                    <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                </View>
-            )}
-
-            {/* A small order ticket, like at a fast-food counter: the full issuance slip is not needed to take a payment. */}
-            <PaymentTicket
-                kind={result.kind}
-                number={number ?? null}
-                date={result.slip.date}
-                buyerName={buyer}
-                buyerId={result.slip.student_id}
-                section={result.slip.section}
-                isStaff={result.slip.is_staff}
-                items={result.slip.items}
-                totalCentavos={result.slip.total_centavos}
-                amountDueCentavos={result.can_mark_paid ? amount : null}
-                paid={alreadyPaid}
-            />
-
-            {result.can_mark_paid && !done && (
-                <View className="gap-3 rounded-3xl border border-slate-200 bg-white p-4">
-                    <View className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-                        <Text className="font-sans-bold text-xs uppercase tracking-wide text-amber-800">Amount due</Text>
-                        <Text className="font-sans-bold text-3xl text-slate-900">{formatPeso(amount)}</Text>
-                    </View>
-                    {result.short.length > 0 && (
-                        <Text className="rounded-xl bg-amber-50 px-3 py-2 font-sans-semibold text-sm leading-5 text-amber-900">
-                            Not charged (sold out before payment): {result.short.join(', ')}.
+        <Page
+            top={<Top title={number} sub={sub} />}
+            bottom={
+                <BottomButton
+                    label="Mark as Paid"
+                    icon={<Check size={20} color="#ffffff" strokeWidth={2.6} />}
+                    enabled={ready}
+                    busy={busy}
+                    error={error}
+                    hint={hint}
+                    onPress={() => void confirmPaid()}
+                />
+            }
+        >
+            <View className="gap-3.5 p-3.5">
+                {/* The items first, then what to collect. */}
+                <View className="gap-1.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-3">
+                    {result.slip.items.map((line, index) => (
+                        <View key={index} className="flex-row items-start justify-between gap-3">
+                            <Text className="flex-1 font-sans-bold text-sm text-slate-900">
+                                {line.item} × {line.quantity}
+                            </Text>
+                            <Text className="font-sans-bold text-sm text-slate-900">{formatPeso(line.amount_centavos)}</Text>
+                        </View>
+                    ))}
+                    {result.slip.date && (
+                        <Text className="font-sans text-[12.5px] text-slate-500">
+                            Placed {formatDate(result.slip.date)} · <Text className="font-sans-semibold text-amber-700">{waitingText(result.slip.date)}</Text>
                         </Text>
                     )}
+                </View>
 
-                    <Text className="font-sans-bold text-sm text-slate-700">
-                        Payment method <Text className="text-red-600">*</Text>
+                <View className="flex-row items-center justify-between rounded-2xl px-4 py-3" style={{ backgroundColor: NAVY }}>
+                    <Text className="font-sans-semibold text-sm text-slate-200">Amount due</Text>
+                    <Text className="font-sans-bold text-[26px]" style={{ color: YELLOW }}>
+                        {formatPeso(amount)}
                     </Text>
-                    <View className="flex-row gap-2">
+                </View>
+                {result.short.length > 0 && (
+                    <Text className="rounded-xl bg-amber-50 px-3 py-2 font-sans-semibold text-sm leading-5 text-amber-900">
+                        Not charged (sold out before payment): {result.short.join(', ')}.
+                    </Text>
+                )}
+
+                <View>
+                    <Label text="Payment method" />
+                    <View className="flex-row rounded-xl bg-slate-200 p-[3px]">
                         {(
                             [
                                 ['cash', 'Cash', Banknote],
                                 ['gcash', 'GCash', Smartphone],
                             ] as const
-                        ).map(([value, label, Icon]) => (
-                            <Pressable
-                                key={value}
-                                onPress={() => {
-                                    setMethod(value);
-                                    setFieldError(null);
-                                }}
-                                accessibilityRole="radio"
-                                accessibilityState={{ selected: method === value }}
-                                className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl border py-3 ${method === value ? 'border-brand bg-brand' : 'border-slate-200 bg-white'}`}
-                            >
-                                <Icon size={17} color={method === value ? '#ffffff' : '#334155'} />
-                                <Text className={`font-sans-bold text-sm ${method === value ? 'text-white' : 'text-slate-700'}`}>{label}</Text>
-                            </Pressable>
-                        ))}
-                    </View>
+                        ).map(([value, label, Icon]) => {
+                            const on = method === value;
 
-                    {method === 'cash' && (
-                        <View className="gap-1.5">
-                            <View className="flex-row flex-wrap items-center justify-between gap-2">
-                                <Text className="font-sans-bold text-sm text-slate-700">
-                                    Amount received <Text className="text-red-600">*</Text>
-                                </Text>
-                                {/* The buyer handed over exactly the amount due: no typing, no change. */}
+                            return (
+                                <Pressable
+                                    key={value}
+                                    onPress={() => {
+                                        setMethod(value);
+                                        setFieldError(null);
+                                    }}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: on }}
+                                    className="h-10 flex-1 flex-row items-center justify-center gap-2 rounded-[9px]"
+                                    style={on ? { backgroundColor: '#ffffff', elevation: 1 } : undefined}
+                                >
+                                    <Icon size={17} color={on ? '#0f172a' : '#64748b'} />
+                                    <Text className="font-sans-bold text-sm" style={{ color: on ? '#0f172a' : '#64748b' }}>
+                                        {label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </View>
+                </View>
+
+                {method === 'cash' && (
+                    <View>
+                        <Label
+                            text="Amount received"
+                            right={
+                                /* The buyer handed over exactly the amount due: no typing, no change. */
                                 <Pressable
                                     onPress={() => {
                                         setReceived((amount / 100).toFixed(2));
@@ -316,142 +351,143 @@ export default function CashierSlipScreen() {
                                     }}
                                     accessibilityRole="button"
                                     accessibilityLabel={`Exact amount, ${formatPeso(amount)}`}
-                                    className="flex-row items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 active:bg-emerald-100"
+                                    className="h-8 flex-row items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 active:bg-slate-100"
                                 >
-                                    <Banknote size={15} color="#065f46" />
-                                    <Text className="font-sans-bold text-sm text-emerald-800">Exact amount · {formatPeso(amount)}</Text>
+                                    <Banknote size={14} color="#0f172a" />
+                                    <Text className="font-sans-bold text-[12.5px] text-slate-900">Exact amount</Text>
                                 </Pressable>
-                            </View>
-                            <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
-                                <Text className="font-sans-bold text-base text-slate-500">₱</Text>
-                                <TextInput
-                                    value={received}
-                                    onChangeText={(value) => {
-                                        setReceived(value);
-                                        setFieldError(null);
-                                    }}
-                                    keyboardType="decimal-pad"
-                                    maxLength={12}
-                                    placeholder={(amount / 100).toFixed(2)}
-                                    placeholderTextColor="#cbd5e1"
-                                    className="h-12 flex-1 font-sans-bold text-lg text-slate-900"
-                                />
-                            </View>
-                            {(cashProblem ?? fieldError) && (
-                                <Text className="font-sans-semibold text-sm text-red-600">{cashProblem ?? fieldError}</Text>
-                            )}
-                            {receivedCentavos !== null && cashProblem === null && (
-                                <View className="flex-row items-center justify-between rounded-xl bg-emerald-50 px-3 py-2">
-                                    <Text className="font-sans-bold text-sm text-emerald-800">Change</Text>
-                                    <Text className="font-sans-bold text-lg text-emerald-800">{formatPeso(change)}</Text>
-                                </View>
-                            )}
-                        </View>
-                    )}
-
-                    {method === 'gcash' && (
-                        <View className="gap-1.5">
-                            <Text className="font-sans-bold text-sm text-slate-700">
-                                GCash reference number <Text className="text-red-600">*</Text>
-                            </Text>
+                            }
+                        />
+                        <View
+                            className="h-12 flex-row items-center gap-1.5 rounded-xl border bg-white px-3.5"
+                            style={{ borderColor: cashProblem ?? fieldError ? '#f87171' : '#cbd5e1' }}
+                        >
+                            <Text className="font-sans-semibold text-base text-slate-500">₱</Text>
                             <TextInput
-                                value={reference}
+                                value={received}
                                 onChangeText={(value) => {
-                                    setReference(value);
+                                    setReceived(value);
                                     setFieldError(null);
                                 }}
-                                keyboardType="number-pad"
-                                maxLength={17}
-                                placeholder="13 digits, e.g. 1004 123 456789"
+                                keyboardType="decimal-pad"
+                                maxLength={12}
+                                placeholder={(amount / 100).toFixed(2)}
                                 placeholderTextColor="#94a3b8"
-                                className="h-12 rounded-xl border border-slate-200 bg-white px-3 font-sans-bold text-base tracking-wider text-slate-900"
+                                accessibilityLabel="Amount received"
+                                className="h-12 flex-1 font-sans-bold text-base text-slate-900"
                             />
-                            <Text className="font-sans text-xs text-slate-500">
-                                {digits.replace(/\D/g, '').length} of 13 digits. Copy it from the buyer&apos;s GCash receipt.
-                            </Text>
-                            {(gcashProblem ?? fieldError) && (
-                                <Text className="font-sans-semibold text-sm text-red-600">{gcashProblem ?? fieldError}</Text>
-                            )}
                         </View>
-                    )}
+                        {(cashProblem ?? fieldError) && <FieldError text={(cashProblem ?? fieldError) as string} />}
+                        {receivedCentavos !== null && cashProblem === null && (
+                            <View className="mt-2 h-[42px] flex-row items-center justify-between rounded-xl bg-emerald-50 px-3.5">
+                                <Text className="font-sans-bold text-sm text-emerald-700">Change</Text>
+                                <Text className="font-sans-bold text-[17px] text-emerald-700">{formatPeso(change)}</Text>
+                            </View>
+                        )}
+                    </View>
+                )}
 
-                    {method !== '' && (
-                        <View className="gap-1.5">
-                            <Text className="font-sans-bold text-sm text-slate-700">
-                                OR# <Text className="text-red-600">*</Text>
-                            </Text>
-                            <TextInput
-                                value={orNumber}
-                                onChangeText={(value) => {
-                                    setOrNumber(value.toUpperCase());
-                                    // A refusal is about what was typed before.
-                                    setOrError(null);
-                                }}
-                                autoCapitalize="characters"
-                                autoCorrect={false}
-                                maxLength={20}
-                                placeholder="e.g. 0012345"
-                                placeholderTextColor="#94a3b8"
-                                className="h-12 rounded-xl border border-slate-200 bg-white px-3 font-sans-bold text-base tracking-wider text-slate-900"
-                            />
-                            <Text className="font-sans text-xs text-slate-500">The number printed on the official receipt you give the buyer.</Text>
-                            {(orProblem ?? orError) && (
-                                <Text className="font-sans-semibold text-sm text-red-600">{orProblem ?? orError}</Text>
-                            )}
-                        </View>
-                    )}
+                {method === 'gcash' && (
+                    <View>
+                        <Label
+                            text="GCash reference number"
+                            right={<Text className="font-sans text-[12.5px] text-slate-500">{digits.replace(/\D/g, '').length} of 13 digits</Text>}
+                        />
+                        <TextInput
+                            value={reference}
+                            onChangeText={(value) => {
+                                setReference(value);
+                                setFieldError(null);
+                            }}
+                            keyboardType="number-pad"
+                            maxLength={17}
+                            placeholder="13 digits"
+                            placeholderTextColor="#94a3b8"
+                            accessibilityLabel="GCash reference number"
+                            className="h-12 rounded-xl border bg-white px-3.5 font-sans-bold text-base tracking-wider text-slate-900"
+                            style={{ borderColor: gcashProblem ?? fieldError ? '#f87171' : '#cbd5e1', paddingHorizontal: 14 }}
+                        />
+                        {(gcashProblem ?? fieldError) ? (
+                            <FieldError text={(gcashProblem ?? fieldError) as string} />
+                        ) : (
+                            <Text className="mt-1.5 font-sans text-[12.5px] text-slate-500">Copy it from the buyer&apos;s GCash receipt.</Text>
+                        )}
+                    </View>
+                )}
 
-                    <Pressable
-                        onPress={() => void confirmPaid()}
-                        disabled={busy || !ready}
-                        accessibilityRole="button"
-                        className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand py-4 ${busy || !ready ? 'opacity-50' : ''}`}
-                    >
-                        {busy ? <ActivityIndicator color="#ffffff" /> : <Banknote size={18} color="#ffffff" />}
-                        <Text className="font-sans-bold text-base text-white">Mark as Paid · {formatPeso(amount)}</Text>
-                    </Pressable>
-                    <Text className="text-center font-sans-semibold text-xs text-slate-500">
-                        {method === ''
-                            ? 'Choose the payment method first.'
-                            : !orReady
-                              ? 'Enter the OR# of the official receipt first.'
-                              : isOrder
-                                ? 'The items will be reserved for the buyer.'
-                                : 'The preorder can no longer be changed or cancelled.'}
-                    </Text>
+                {method !== '' && (
+                    <View>
+                        <Label text="OR#" right={<Text className="font-sans text-[12.5px] text-slate-500">From the official receipt</Text>} />
+                        <TextInput
+                            value={orNumber}
+                            onChangeText={(value) => {
+                                setOrNumber(value.toUpperCase());
+                                // A refusal is about what was typed before.
+                                setOrError(null);
+                            }}
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            maxLength={20}
+                            placeholder="e.g. 0012345"
+                            placeholderTextColor="#94a3b8"
+                            accessibilityLabel="OR#"
+                            className="h-12 rounded-xl border bg-white px-3.5 font-sans-bold text-base tracking-wider text-slate-900"
+                            style={{ borderColor: orProblem ?? orError ? '#f87171' : '#cbd5e1', paddingHorizontal: 14 }}
+                        />
+                        {(orProblem ?? orError) && <FieldError text={(orProblem ?? orError) as string} />}
+                    </View>
+                )}
+            </View>
+        </Page>
+    );
+}
+
+/** Once paid: Payment Successful, the amount, the OR#, how it was paid, who recorded it and when. */
+function Receipt({ payment, fallbackCentavos }: { payment: PaymentRow | null; fallbackCentavos: number }) {
+    const recordedToday = payment !== null && new Date(payment.paid_at).toDateString() === new Date().toDateString();
+
+    return (
+        <View className="rounded-2xl border border-slate-200 bg-white px-4 pb-1.5 pt-4">
+            <View className="items-center">
+                <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-emerald-500">
+                    <Check size={28} color="#ffffff" strokeWidth={3} />
                 </View>
+                <Text accessibilityRole="header" className="mt-2 font-sans-bold text-[15px] text-emerald-700">
+                    Payment Successful
+                </Text>
+                <Text className="mb-2.5 mt-0.5 font-sans-bold text-[30px] text-slate-900">{formatPeso(payment?.amount_centavos ?? fallbackCentavos)}</Text>
+            </View>
+            {payment && (
+                <>
+                    {/* Payments from before OR#s were typed keep their old receipt number. */}
+                    <ReceiptRow label={payment.or_number ? 'OR#' : 'Receipt'} value={payment.or_number ?? payment.receipt_number ?? '—'} />
+                    <ReceiptRow label="Method" value={payment.method_label} />
+                    {payment.method === 'cash' ? (
+                        <>
+                            <ReceiptRow label="Amount received" value={formatPeso(payment.amount_received_centavos)} />
+                            <ReceiptRow label="Change" value={formatPeso(payment.change_centavos)} />
+                        </>
+                    ) : (
+                        <ReceiptRow label="GCash reference" value={payment.gcash_reference ?? '—'} />
+                    )}
+                    <ReceiptRow
+                        label="Recorded by"
+                        value={`${payment.cashier ?? '—'} · ${recordedToday ? formatClock(payment.paid_at) : formatDateTime(payment.paid_at)}`}
+                    />
+                </>
             )}
+        </View>
+    );
+}
 
-            {result.receipt && (
-                <View className="flex-row items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 py-3.5">
-                    <ReceiptText size={18} color="#065f46" />
-                    <Text className="font-sans-bold text-base text-emerald-800">Recorded with {paymentReference(result.receipt)}</Text>
-                </View>
-            )}
-
-            {result.can_undo && (
-                <UndoPayment
-                    path={
-                        isOrder
-                            ? `/cashier/orders/${result.order?.id}/undo-payment`
-                            : `/cashier/preorder-slips/${result.slip.slip_id}/undo-payment`
-                    }
-                    number={number ?? ''}
-                    buyer={buyer}
-                    isOrder={isOrder}
-                    onUndone={(message, next) => {
-                        setDone(message);
-                        setError(null);
-
-                        if (next) {
-                            setResult(next);
-                        }
-                    }}
-                />
-            )}
-
-            {!done && !result.can_mark_paid && <ScanButton main onPress={scanNext} label="Scan the next slip" />}
-        </Screen>
+function ReceiptRow({ label, value }: { label: string; value: string }) {
+    return (
+        <View className="flex-row items-center justify-between gap-3 border-t border-slate-100 py-2.5">
+            <Text className="font-sans text-sm text-slate-500">{label}</Text>
+            <Text numberOfLines={1} className="flex-shrink font-sans-bold text-sm text-slate-900">
+                {value}
+            </Text>
+        </View>
     );
 }
 
@@ -470,7 +506,7 @@ function UndoPayment({
     number: string;
     buyer: string;
     isOrder: boolean;
-    onUndone: (message: string, next: CashierLookup | null) => void;
+    onUndone: (next: CashierLookup | null) => void;
 }) {
     const { request } = useAuth();
     const [open, setOpen] = useState(false);
@@ -478,6 +514,7 @@ function UndoPayment({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const ready = reason.trim().length >= 5;
+    const firstName = buyer.split(' ')[0];
 
     const close = (): void => {
         setOpen(false);
@@ -495,7 +532,8 @@ function UndoPayment({
                 body: { reason: reason.trim() },
             });
             close();
-            onUndone(answer.message, answer.result);
+            showDone('Payment undone');
+            onUndone(answer.result);
         } catch (caught) {
             setError(caught instanceof ApiError ? caught.message : 'The payment could not be undone. Try again.');
         } finally {
@@ -504,53 +542,40 @@ function UndoPayment({
     };
 
     return (
-        <>
+        <View>
             <Pressable
                 onPress={() => setOpen(true)}
                 accessibilityRole="button"
-                className="flex-row items-center justify-center gap-2 rounded-2xl border border-red-300 bg-red-50 py-3.5"
+                className="h-11 flex-row items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white active:bg-red-50"
             >
-                <Undo2 size={18} color="#b91c1c" />
-                <Text className="font-sans-bold text-base text-red-700">Undo payment</Text>
+                <Undo2 size={17} color="#b91c1c" />
+                <Text className="font-sans-bold text-sm text-red-700">Undo Payment</Text>
             </Pressable>
-            <Text className="-mt-2 text-center font-sans-semibold text-xs text-slate-500">
+            <Text className="mt-1.5 text-center font-sans text-[12.5px] text-slate-500">
                 Recorded by mistake? It can be undone today, before {isOrder ? 'release' : 'the items arrive'}.
             </Text>
 
             <BottomSheet
+                plain
                 open={open}
                 onClose={close}
                 unsaved={reason.trim() !== '' && !busy}
-                title={`Undo the payment for ${number}?`}
-                subtitle={
-                    isOrder
-                        ? `The payment will be marked voided, the order goes back to waiting for payment, and its reserved items are for sale again. ${buyer} and the Specialist are notified.`
-                        : `The payment will be marked voided and the slip goes back to waiting for payment. ${buyer} and the Specialist are notified.`
-                }
-                icon={<Undo2 size={20} color="#b91c1c" />}
+                title={`Undo the Payment for ${number}?`}
+                subtitle={`${isOrder ? 'The order' : 'The slip'} goes back to waiting for payment. ${firstName} and the Specialist are told.`}
                 footer={
-                    <View className="flex-row gap-3">
-                        <Pressable
-                            onPress={close}
-                            accessibilityRole="button"
-                            className="flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white py-3.5"
-                        >
-                            <Text className="font-sans-bold text-base text-slate-700">Keep payment</Text>
-                        </Pressable>
-                        <Pressable
-                            onPress={() => void undo()}
-                            disabled={busy || !ready}
-                            accessibilityRole="button"
-                            className={`flex-1 flex-row items-center justify-center gap-2 rounded-2xl bg-red-600 py-3.5 ${busy || !ready ? 'opacity-50' : ''}`}
-                        >
-                            {busy && <ActivityIndicator color="#ffffff" />}
-                            <Text className="font-sans-bold text-base text-white">Undo payment</Text>
-                        </Pressable>
-                    </View>
+                    <SheetButton
+                        tone="red"
+                        label="Undo Payment"
+                        icon={<Undo2 size={19} color="#ffffff" />}
+                        enabled={ready}
+                        busy={busy}
+                        error={error}
+                        onPress={() => void undo()}
+                    />
                 }
             >
-                <View className="gap-2">
-                    <Text className="font-sans-bold text-sm text-slate-700">Reason</Text>
+                <View>
+                    <Text className="mb-1.5 font-sans-bold text-sm text-slate-900">Reason</Text>
                     <TextInput
                         value={reason}
                         onChangeText={setReason}
@@ -558,45 +583,142 @@ function UndoPayment({
                         multiline
                         placeholder="e.g. Scanned the wrong slip."
                         placeholderTextColor="#94a3b8"
-                        className="min-h-[80px] rounded-xl border border-slate-200 bg-white px-3 py-3 font-sans-medium text-sm text-slate-900"
+                        accessibilityLabel="Reason"
+                        className="min-h-[86px] rounded-xl border border-slate-300 bg-white px-3.5 py-3 font-sans text-sm text-slate-900"
                         style={{ textAlignVertical: 'top' }}
                     />
-                    <Text className="font-sans text-xs text-slate-500">At least 5 characters. Kept on record with the payment.</Text>
-                    {error && <Text className="font-sans-semibold text-sm text-red-600">{error}</Text>}
+                    <Text className={`mt-1.5 font-sans text-[12.5px] ${reason.trim() !== '' && !ready ? 'text-amber-700' : 'text-slate-500'}`}>
+                        {reason.trim() !== '' && !ready ? `Write at least 5 characters (${reason.trim().length} of 5).` : 'At least 5 characters.'}
+                    </Text>
                 </View>
             </BottomSheet>
-        </>
+        </View>
     );
 }
 
-function Screen({ insets, children }: { insets: { top: number; bottom: number }; children: React.ReactNode }) {
+/** The navy top: Back, the slip number and one line under it. */
+function Top({ title, sub }: { title: string; sub: string }) {
+    const insets = useSafeAreaInsets();
+
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 16, gap: 16 }}
-        >
+        <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4 pb-4">
             <Pressable
                 onPress={() => router.back()}
                 accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
+                accessibilityLabel="Back"
+                hitSlop={6}
+                className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
             >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
+                <ArrowLeft size={20} color="#ffffff" />
             </Pressable>
-            {children}
-        </ScrollView>
+            <View className="flex-1">
+                <Text numberOfLines={1} className="font-sans-bold text-xl text-white">
+                    {title}
+                </Text>
+                <Text numberOfLines={1} className="font-sans text-xs text-slate-300">
+                    {sub}
+                </Text>
+            </View>
+        </View>
     );
 }
 
-function ScanButton({ main, onPress, label }: { main: boolean; onPress: () => void; label: string }) {
+/** The page: the navy top, what scrolls, and a button fixed at the bottom. */
+function Page({ top, bottom, children }: { top: ReactNode; bottom?: ReactNode; children: ReactNode }) {
+    const insets = useSafeAreaInsets();
+
+    return (
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            {top}
+            <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: bottom ? 24 : insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+                {children}
+            </ScrollView>
+            {bottom && (
+                <View className="border-t border-slate-100 bg-white px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+                    {bottom}
+                </View>
+            )}
+        </View>
+    );
+}
+
+function BottomButton({
+    label,
+    icon,
+    enabled,
+    busy = false,
+    error = null,
+    hint,
+    onPress,
+}: {
+    label: string;
+    icon: ReactNode;
+    enabled: boolean;
+    busy?: boolean;
+    error?: string | null;
+    hint?: string;
+    onPress: () => void;
+}) {
+    return (
+        <View>
+            {error && <Text className="mb-2 font-sans-semibold text-[13px] text-red-600">{error}</Text>}
+            <Pressable
+                onPress={onPress}
+                disabled={!enabled || busy}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !enabled || busy, busy }}
+                className="h-[52px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
+                style={{ backgroundColor: NAVY, opacity: enabled ? 1 : 0.4 }}
+            >
+                {busy ? <ActivityIndicator color="#ffffff" /> : icon}
+                <Text className="font-sans-bold text-base text-white">{label}</Text>
+            </Pressable>
+            {hint && <Text className="mt-2 text-center font-sans text-[12.5px] text-slate-500">{hint}</Text>}
+        </View>
+    );
+}
+
+/** Not found / cannot be accepted: a soft circle, the title, one line and a button, in the middle. */
+function CenterState({ icon: Icon, circle, color, title, line, action }: { icon: LucideIcon; circle: string; color: string; title: string; line: string; action: ReactNode }) {
+    return (
+        <View className="items-center px-8 pt-24" accessibilityRole="alert">
+            <View className="h-[72px] w-[72px] items-center justify-center rounded-full" style={{ backgroundColor: circle }}>
+                <Icon size={32} color={color} strokeWidth={2.2} />
+            </View>
+            <Text className="mt-3.5 text-center font-sans-bold text-lg text-slate-900">{title}</Text>
+            <Text className="mt-1.5 text-center font-sans text-sm leading-5 text-slate-500">{line}</Text>
+            {action}
+        </View>
+    );
+}
+
+function CenterButton({ label, onPress }: { label: string; onPress: () => void }) {
     return (
         <Pressable
             onPress={onPress}
             accessibilityRole="button"
-            className={`flex-row items-center justify-center gap-2 rounded-2xl py-4 ${main ? 'bg-brand' : 'border border-slate-200 bg-white'}`}
+            className="mt-5 h-12 w-[220px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
+            style={{ backgroundColor: NAVY }}
         >
-            <ScanLine size={18} color={main ? '#ffffff' : '#334155'} />
-            <Text className={`font-sans-bold text-base ${main ? 'text-white' : 'text-slate-700'}`}>{label}</Text>
+            <ScanLine size={19} color="#ffffff" />
+            <Text className="font-sans-bold text-[15px] text-white">{label}</Text>
         </Pressable>
     );
+}
+
+function Label({ text, right }: { text: string; right?: ReactNode }) {
+    return (
+        <View className="min-h-[30px] flex-row items-center justify-between pb-1.5">
+            <Text className="font-sans-bold text-sm text-slate-900">
+                {text} <Text className="text-red-600">*</Text>
+            </Text>
+            {right}
+        </View>
+    );
+}
+
+function FieldError({ text }: { text: string }) {
+    return <Text className="mt-1.5 font-sans-semibold text-[13px] leading-[18px] text-red-600">{text}</Text>;
 }

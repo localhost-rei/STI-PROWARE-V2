@@ -1,17 +1,30 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowLeft, Camera, Search } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Camera, Search, X } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
 
+const NAVY = '#0b1f4d';
+
+/** The four white corners of the scanning frame. */
+const CORNERS = [
+    { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 18 },
+    { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 18 },
+    { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 18 },
+    { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 18 },
+] as const;
+
 /**
  * The Specialist (or the cashier) scans a buyer's issuance slip or preorder
  * slip with the phone's camera (on the buyer's phone or printed), or types
- * its number when there is nothing to scan. The Specialist gets the slip
- * with Release; the cashier gets what to collect and Mark as paid.
+ * its number when there is no QR code. The Specialist gets the slip with
+ * Release; the cashier gets what to collect and Mark as Paid. New look
+ * (23 Dec 2026): the camera fills the screen with a white frame, and the
+ * slip number box sits in a white panel at the bottom.
  */
 export default function ScanSlipScreen() {
     const insets = useSafeAreaInsets();
@@ -41,101 +54,105 @@ export default function ScanSlipScreen() {
         }
 
         opening.current = true;
+        setTyped('');
         // The cashier collects the payment; the Specialist releases.
         router.push({ pathname: isCashier ? '/cashier-slip' : '/slip-check', params: { code: trimmed } });
     };
 
+    const ready = typed.trim() !== '';
+
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{
-                paddingTop: insets.top + 12,
-                paddingBottom: insets.bottom + 32,
-                paddingHorizontal: 16,
-                gap: 16,
-            }}
-            keyboardShouldPersistTaps="handled"
-        >
-            <Pressable
-                onPress={() => router.back()}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
-            >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
-            </Pressable>
-
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">{isCashier ? 'Scan a Slip' : 'Scan Issuance Slip'}</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    Point the camera at the QR on the buyer&apos;s slip.
-                </Text>
-            </View>
-
-            <View className="aspect-square w-full overflow-hidden rounded-3xl bg-slate-900">
-                {permission === null ? (
-                    <ActivityIndicator color="#ffffff" className="flex-1" />
-                ) : !permission.granted ? (
-                    <View className="flex-1 items-center justify-center gap-3 px-6">
-                        <Camera size={40} color="#cbd5e1" />
-                        <Text className="text-center font-sans-semibold text-sm leading-5 text-white">
-                            PROWARE needs the camera to scan issuance slips.
-                        </Text>
-                        <Pressable
-                            onPress={() =>
-                                permission.canAskAgain ? void requestPermission() : void Linking.openSettings()
-                            }
-                            accessibilityRole="button"
-                            className="rounded-2xl bg-brand px-6 py-3"
-                        >
-                            <Text className="font-sans-bold text-sm text-white">
-                                {permission.canAskAgain ? 'Allow the camera' : 'Open phone settings'}
-                            </Text>
-                        </Pressable>
-                    </View>
-                ) : focused ? (
-                    <>
-                        <CameraView
-                            style={{ flex: 1 }}
-                            facing="back"
-                            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                            onBarcodeScanned={(result) => open(result.data)}
-                        />
-                        <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
-                            <View className="h-3/5 w-3/5 rounded-3xl border-4 border-white/80" />
-                        </View>
-                    </>
-                ) : null}
-            </View>
-
-            <View className="gap-2 rounded-3xl border border-slate-200 bg-white p-4">
-                <Text className="font-sans-bold text-sm text-slate-700">Nothing to scan?</Text>
-                <Text className="font-sans text-xs text-slate-500">
-                    Type the order number from the slip, or find the buyer under Orders.
-                </Text>
-                <View className="flex-row items-center gap-2">
-                    <TextInput
-                        value={typed}
-                        onChangeText={setTyped} maxLength={120}
-                        placeholder="e.g. PW-0042"
-                        placeholderTextColor="#94a3b8"
-                        autoCapitalize="characters"
-                        autoCorrect={false}
-                        returnKeyType="search"
-                        onSubmitEditing={() => open(typed)}
-                        className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-3 font-sans-semibold text-sm text-slate-900"
+        <KeyboardAvoidingView className="flex-1 bg-[#111827]" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <StatusBar style="light" />
+            <View className="flex-1">
+                {permission?.granted && focused && (
+                    <CameraView
+                        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                        facing="back"
+                        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                        onBarcodeScanned={(result) => open(result.data)}
                     />
+                )}
+
+                <View style={{ paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4">
+                    <Pressable
+                        onPress={() => router.back()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Close"
+                        hitSlop={6}
+                        className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
+                    >
+                        <X size={20} color="#ffffff" />
+                    </Pressable>
+                    <Text className="flex-1 font-sans-bold text-xl text-white">{isCashier ? 'Scan a Slip' : 'Scan Issuance Slip'}</Text>
+                </View>
+
+                <View className="flex-1 items-center justify-center px-8">
+                    {permission === null ? (
+                        <ActivityIndicator color="#ffffff" />
+                    ) : !permission.granted ? (
+                        <View className="items-center gap-3">
+                            <View className="h-[72px] w-[72px] items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}>
+                                <Camera size={32} color="#ffffff" />
+                            </View>
+                            <Text className="text-center font-sans-bold text-lg text-white">The camera is off</Text>
+                            <Text className="text-center font-sans text-sm leading-5 text-slate-300">PROWARE needs the camera to scan slips.</Text>
+                            <Pressable
+                                onPress={() => (permission.canAskAgain ? void requestPermission() : void Linking.openSettings())}
+                                accessibilityRole="button"
+                                className="mt-1 h-11 items-center justify-center rounded-xl bg-white px-6 active:opacity-85"
+                            >
+                                <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
+                                    {permission.canAskAgain ? 'Allow the Camera' : 'Open Phone Settings'}
+                                </Text>
+                            </Pressable>
+                        </View>
+                    ) : (
+                        <View pointerEvents="none" className="items-center">
+                            <View style={{ width: 250, height: 250 }}>
+                                {CORNERS.map((corner, index) => (
+                                    <View key={index} style={{ position: 'absolute', width: 56, height: 56, borderColor: '#ffffff', ...corner }} />
+                                ))}
+                            </View>
+                            <Text className="mt-6 text-center font-sans-semibold text-[15px] text-white">Point the camera at the slip&apos;s QR code</Text>
+                        </View>
+                    )}
+                </View>
+            </View>
+
+            {/* No QR code: type the number. */}
+            <View className="rounded-t-[22px] bg-white px-4 pt-4" style={{ paddingBottom: insets.bottom + 16 }}>
+                <Text className="mb-2 font-sans-bold text-sm text-slate-900">No QR code?</Text>
+                <View className="flex-row gap-2">
+                    <View className="h-12 flex-1 flex-row items-center gap-2 rounded-xl border border-slate-300 bg-white px-3">
+                        <Search size={17} color="#94a3b8" />
+                        <TextInput
+                            value={typed}
+                            onChangeText={setTyped}
+                            maxLength={120}
+                            placeholder="Type the slip number"
+                            placeholderTextColor="#94a3b8"
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            returnKeyType="search"
+                            onSubmitEditing={() => open(typed)}
+                            accessibilityLabel="Type the slip number"
+                            className="h-12 flex-1 font-sans-semibold text-[15px] text-slate-900"
+                        />
+                    </View>
                     <Pressable
                         onPress={() => open(typed)}
-                        disabled={typed.trim() === ''}
+                        disabled={!ready}
                         accessibilityRole="button"
-                        className={`flex-row items-center gap-2 rounded-xl bg-brand px-4 py-3 ${typed.trim() === '' ? 'opacity-50' : ''}`}
+                        accessibilityState={{ disabled: !ready }}
+                        className="h-12 items-center justify-center rounded-xl px-5 active:opacity-85"
+                        style={{ backgroundColor: NAVY, opacity: ready ? 1 : 0.4 }}
                     >
-                        <Search size={16} color="#ffffff" />
-                        <Text className="font-sans-bold text-sm text-white">Find</Text>
+                        <Text className="font-sans-bold text-sm text-white">Open</Text>
                     </Pressable>
                 </View>
             </View>
-        </ScrollView>
+        </KeyboardAvoidingView>
     );
 }

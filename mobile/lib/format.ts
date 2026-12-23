@@ -29,6 +29,39 @@ const MONTHS = [
     'Dec',
 ];
 
+/**
+ * How long a slip has waited for payment, by calendar day on this phone,
+ * like the website's: "waiting 1 day", "waiting 3 days", or "came in today".
+ */
+export function waitingText(since: string | null, now: Date = new Date()): string {
+    if (!since) {
+        return '';
+    }
+
+    const placed = since.length > 10 ? new Date(since) : new Date(`${since}T00:00:00`);
+    const days = Math.max(
+        0,
+        Math.round(
+            (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
+                new Date(placed.getFullYear(), placed.getMonth(), placed.getDate()).getTime()) /
+                86_400_000,
+        ),
+    );
+
+    return days === 0 ? 'came in today' : `waiting ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** "2026-12-23T16:32:00+08:00" -> "4:32 PM", in the phone's time. */
+export function formatClock(value: string | null): string {
+    if (!value) {
+        return '';
+    }
+
+    const date = new Date(value);
+
+    return `${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')} ${date.getHours() < 12 ? 'AM' : 'PM'}`;
+}
+
 /** "2026-10-06" (or a longer value starting with it) -> "Oct 6, 2026". */
 export function formatDate(value: string | null): string {
     if (!value) {
