@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Banknote, CalendarDays, ChevronRight, ReceiptText, Search, SearchX, Smartphone, Undo2, X } from 'lucide-react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import { ArrowLeft, Banknote, ChevronRight, ReceiptText, Search, SearchX, Smartphone, Undo2, X } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,8 +9,8 @@ import BottomSheet from '@/components/BottomSheet';
 import { BigFigure, SmallFigure } from '@/components/FigureCards';
 import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
-import { datesProblem, filtersFromLink, paymentQuery } from '@/components/PaymentPeriodPicker';
-import SheetButton from '@/components/SheetButton';
+import { CARD_FILTERS, chosenCard, DatesSheet, EmptyState, onlyWords, PeriodChips } from '@/components/PaymentFilterParts';
+import { filtersFromLink, paymentQuery } from '@/components/PaymentPeriodPicker';
 import StaffTag from '@/components/StaffTag';
 import UnderlineTabs from '@/components/UnderlineTabs';
 import { loadErrorMessage } from '@/lib/api';
@@ -27,32 +26,7 @@ type HistoryAnswer = {
     types: { all: number; order: number; preorder: number };
     filters: PaymentFilters;
 };
-type Card = 'total' | 'cash' | 'gcash' | 'void';
-
 const START: PaymentFilters = { period: 'all', date_from: '', date_to: '', method: '', type: '', status: '', search: '', group: 'day' };
-
-const PERIODS: { value: PaymentFilters['period']; label: string }[] = [
-    { value: 'today', label: 'Today' },
-    { value: 'week', label: 'This Week' },
-    { value: 'month', label: 'This Month' },
-    { value: 'all', label: 'All Time' },
-];
-
-/** What each figure lists when tapped. */
-const CARD_FILTERS: Record<Card, Pick<PaymentFilters, 'method' | 'status'>> = {
-    total: { method: '', status: '' },
-    cash: { method: 'cash', status: 'paid' },
-    gcash: { method: 'gcash', status: 'paid' },
-    void: { method: '', status: 'void' },
-};
-
-function chosenCard(filters: PaymentFilters): Card {
-    if (filters.status === 'void') {
-        return 'void';
-    }
-
-    return filters.method === 'cash' ? 'cash' : filters.method === 'gcash' ? 'gcash' : 'total';
-}
 
 /**
  * Payment History on the phone (new look, 23 Dec 2026, the user's choice
@@ -145,7 +119,7 @@ export default function CashierHistoryScreen() {
     const card = chosenCard(filters);
     const cards = answer?.cards ?? null;
     const payments = answer?.payments ?? null;
-    const onlyLabel = card === 'cash' ? 'cash' : card === 'gcash' ? 'GCash' : card === 'void' ? 'voided' : null;
+    const onlyLabel = onlyWords(card);
 
     return (
         <View className="flex-1 bg-page">
@@ -213,43 +187,7 @@ export default function CashierHistoryScreen() {
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
                 {/* The periods and the calendar button for chosen days. */}
-                <View className="gap-2">
-                    <View className="flex-row gap-1.5">
-                        {PERIODS.map((period) => {
-                            const chosen = filters.period === period.value;
-
-                            return (
-                                <Pressable
-                                    key={period.value}
-                                    onPress={() => show({ period: period.value, date_from: '', date_to: '' })}
-                                    accessibilityRole="radio"
-                                    accessibilityState={{ selected: chosen }}
-                                    className="h-[34px] flex-1 items-center justify-center rounded-full border active:opacity-80"
-                                    style={{ backgroundColor: chosen ? NAVY : '#ffffff', borderColor: chosen ? NAVY : '#e2e8f0' }}
-                                >
-                                    <Text numberOfLines={1} className="font-sans-bold text-[12.5px]" style={{ color: chosen ? '#ffffff' : '#475569' }}>
-                                        {period.label}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
-                        <Pressable
-                            onPress={() => setChoosingDates(true)}
-                            accessibilityRole="button"
-                            accessibilityLabel="Choose dates"
-                            accessibilityState={{ selected: filters.period === 'custom' }}
-                            className="h-[34px] w-[34px] items-center justify-center rounded-full border active:opacity-80"
-                            style={{ backgroundColor: filters.period === 'custom' ? NAVY : '#ffffff', borderColor: filters.period === 'custom' ? NAVY : '#e2e8f0' }}
-                        >
-                            <CalendarDays size={15} color={filters.period === 'custom' ? '#ffffff' : '#475569'} />
-                        </Pressable>
-                    </View>
-                    {filters.period === 'custom' && (
-                        <Text className="font-sans-semibold text-[12.5px] text-slate-600">
-                            {formatDate(filters.date_from)} – {formatDate(filters.date_to)}
-                        </Text>
-                    )}
-                </View>
+                <PeriodChips filters={filters} onChoose={(period) => show({ period, date_from: '', date_to: '' })} onCalendar={() => setChoosingDates(true)} />
 
                 {/* The figures in navy cards like the Dashboard: Total collected big, the other three small; each lists only its payments when tapped (yellow outline = shown). */}
                 <View className="gap-2">
@@ -298,18 +236,18 @@ export default function CashierHistoryScreen() {
                     error ? null : <SkeletonCards />
                 ) : rows.length === 0 ? (
                     typed !== '' ? (
-                        <Empty
+                        <EmptyState
                             icon={SearchX}
                             title={`No payments match “${typed}”`}
                             line="Check the OR#, slip number, buyer or GCash reference."
                             action={{ label: 'Clear Search', onPress: () => setSearch('') }}
                         />
                     ) : onlyLabel !== null || filters.type !== '' ? (
-                        <Empty icon={ReceiptText} title="No payments to show" line={`No ${onlyLabel ?? ''}${onlyLabel ? ' ' : ''}payments ${filters.type === 'order' ? 'for orders ' : filters.type === 'preorder' ? 'for preorders ' : ''}in this period.`} />
+                        <EmptyState icon={ReceiptText} title="No payments to show" line={`No ${onlyLabel ?? ''}${onlyLabel ? ' ' : ''}payments ${filters.type === 'order' ? 'for orders ' : filters.type === 'preorder' ? 'for preorders ' : ''}in this period.`} />
                     ) : filters.period === 'today' ? (
-                        <Empty icon={ReceiptText} title="No payments today" line="Payments recorded today appear here." />
+                        <EmptyState icon={ReceiptText} title="No payments today" line="Payments recorded today appear here." />
                     ) : (
-                        <Empty icon={ReceiptText} title="No payments in this period" line="Choose another period, or All Time." />
+                        <EmptyState icon={ReceiptText} title="No payments in this period" line="Choose another period, or All Time." />
                     )
                 ) : (
                     <View className="gap-2" style={{ opacity: loading ? 0.6 : 1 }}>
@@ -499,100 +437,5 @@ function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; c
                 </View>
             )}
         </BottomSheet>
-    );
-}
-
-/** Choose Dates: From and To (YYYY-MM-DD), at most one year, not after today. */
-function DatesSheet({ open, filters, onClose, onShow }: { open: boolean; filters: PaymentFilters; onClose: () => void; onShow: (from: string, to: string) => void }) {
-    const [from, setFrom] = useState('');
-    const [to, setTo] = useState('');
-    const [error, setError] = useState<string | null>(null);
-    const [wasOpen, setWasOpen] = useState(open);
-
-    // Each opening starts from the days shown, if any.
-    if (open !== wasOpen) {
-        setWasOpen(open);
-
-        if (open) {
-            setFrom(filters.period === 'custom' ? filters.date_from : '');
-            setTo(filters.period === 'custom' ? filters.date_to : '');
-            setError(null);
-        }
-    }
-
-    const submit = (): void => {
-        const problem = datesProblem(from.trim(), to.trim());
-        setError(problem);
-
-        if (problem === null) {
-            onShow(from.trim(), to.trim());
-        }
-    };
-
-    return (
-        <BottomSheet
-            plain
-            open={open}
-            onClose={onClose}
-            title="Choose Dates"
-            subtitle="Up to one year, not after today."
-            footer={<SheetButton label="Show These Dates" enabled={from.trim().length === 10 && to.trim().length === 10} error={error} onPress={submit} />}
-        >
-            <View className="flex-row gap-2.5">
-                <DateField label="From" value={from} onChange={(value) => {
-                    setFrom(value);
-                    setError(null);
-                }} example="2026-11-01" />
-                <DateField label="To" value={to} onChange={(value) => {
-                    setTo(value);
-                    setError(null);
-                }} example="2026-11-30" />
-            </View>
-        </BottomSheet>
-    );
-}
-
-function DateField({ label, value, onChange, example }: { label: string; value: string; onChange: (value: string) => void; example: string }) {
-    return (
-        <View className="flex-1">
-            <Text className="mb-1.5 font-sans-bold text-[12.5px] text-slate-700">{label}</Text>
-            <View className="h-12 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white" style={{ paddingHorizontal: 12 }}>
-                <CalendarDays size={16} color="#94a3b8" />
-                <TextInput
-                    value={value}
-                    onChangeText={onChange}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor="#94a3b8"
-                    keyboardType="numbers-and-punctuation"
-                    maxLength={10}
-                    accessibilityLabel={`${label} date, for example ${example}`}
-                    className="h-12 flex-1 font-sans-semibold text-[15px] text-slate-900"
-                />
-            </View>
-            <Text className="mt-1 font-sans text-[11.5px] text-slate-400">e.g. {example}</Text>
-        </View>
-    );
-}
-
-/** Nothing to list: a soft circle, the title, one line and maybe a button. */
-function Empty({ icon: Icon, title, line, action }: { icon: LucideIcon; title: string; line: string; action?: { label: string; onPress: () => void } }) {
-    return (
-        <View className="items-center px-6 pt-8">
-            <View className="h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: '#e0e7ff' }}>
-                <Icon size={28} color={NAVY} strokeWidth={2.2} />
-            </View>
-            <Text className="mt-3 text-center font-sans-bold text-[17px] text-slate-900">{title}</Text>
-            <Text className="mt-1.5 text-center font-sans text-sm leading-5 text-slate-500">{line}</Text>
-            {action && (
-                <Pressable
-                    onPress={action.onPress}
-                    accessibilityRole="button"
-                    className="mt-4 h-[44px] w-[190px] items-center justify-center rounded-2xl active:opacity-90"
-                    style={{ backgroundColor: NAVY }}
-                >
-                    <Text className="font-sans-bold text-[15px] text-white">{action.label}</Text>
-                </Pressable>
-            )}
-        </View>
     );
 }

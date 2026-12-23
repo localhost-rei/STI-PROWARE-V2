@@ -632,6 +632,34 @@ test('Payment History on the phone sends the website cards and the All slips / O
         ->assertJsonPath('types', ['all' => 1, 'order' => 1, 'preorder' => 0]);
 });
 
+test('Collections on the phone sends the period\'s cards, and a chosen card keeps only its payments in the rows', function () {
+    $cash = lanyardOrder($this->juan, 1);
+    $gcash = lanyardOrder($this->juan, 1);
+    $voided = lanyardOrder($this->juan, 1);
+    $this->actingAs($this->cashier)->post(route('cashier.orders.paid', $cash), paidInCash('100'));
+    $this->post(route('cashier.orders.paid', $gcash), ['method' => 'gcash', 'gcash_reference' => '9876543210123', 'or_number' => nextOrNumber()]);
+    $this->post(route('cashier.orders.paid', $voided), paidInCash('80'));
+    $this->post(route('cashier.orders.undo-payment', $voided), ['reason' => 'Recorded by mistake.']);
+
+    // The Cash card chosen: the day's row counts only its cash payment; the cards keep every amount.
+    $this->getJson(route('api.v1.cashier.collections', ['period' => 'all', 'method' => 'cash', 'status' => 'paid']))
+        ->assertOk()
+        ->assertJsonCount(1, 'rows')
+        ->assertJsonPath('rows.0.count', 1)
+        ->assertJsonPath('rows.0.total_centavos', 8000)
+        ->assertJsonPath('rows.0.void_count', 0)
+        ->assertJsonPath('cards.count', 2)
+        ->assertJsonPath('cards.gcash_centavos', 8000)
+        ->assertJsonPath('cards.void_count', 1);
+    // The Voided card chosen: the row has only the void payment.
+    $this->getJson(route('api.v1.cashier.collections', ['period' => 'all', 'status' => 'void']))
+        ->assertOk()
+        ->assertJsonPath('rows.0.count', 0)
+        ->assertJsonPath('rows.0.void_count', 1)
+        ->assertJsonPath('rows.0.void_centavos', 8000)
+        ->assertJsonPath('cards.total_centavos', 16000);
+});
+
 test('All Time on Payment History shows every payment since the first one, even older than a year; the From / To days stay at most a year', function () {
     $this->travelTo(CarbonImmutable::parse('2025-06-02 10:00', 'Asia/Manila'));
     $old = lanyardOrder($this->juan, 1);

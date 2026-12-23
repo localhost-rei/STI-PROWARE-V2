@@ -956,6 +956,7 @@ export type CollectionRow = {
     cash_centavos: number;
     gcash_centavos: number;
     void_count: number;
+    void_centavos: number;
 };
 /** The School Admin's eStore order tabs: Awaiting Delivery, Partially Received, Completed. */
 export type AdminDeliveryTab = 'coming' | 'ongoing' | 'completed';
