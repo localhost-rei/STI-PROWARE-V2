@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BigFigure, SmallFigure } from '@/components/FigureCards';
 import LoadError from '@/components/LoadError';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -147,29 +148,28 @@ export default function CashierScreen() {
                 <View className="gap-3.5 p-3.5">
                     {error && <LoadError message={error} onRetry={load} className="" compact={dashboard !== null} />}
 
-                    {/* Today's four figures in one card. Until they arrive, a dash: never a ₱0.00 that looks real. */}
+                    {/* Today's figures: Collected today big, the other three small (navy cards). Until they arrive, a dash: never a ₱0.00 that looks real. */}
                     {(dashboard !== null || error === null) && (
-                        <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                            <View className="flex-row">
-                                <Figure label="Collected today" value={today ? formatPeso(today.total_centavos) : '—'} detail={today ? receiptCount(today.count) : 'Loading…'} />
-                                <Figure
-                                    label="Pending payment"
+                        <View className="gap-2">
+                            <BigFigure label="Collected today" value={today ? formatPeso(today.total_centavos) : '—'} detail={today ? receiptCount(today.count) : 'Loading…'} />
+                            <View className="flex-row gap-2">
+                                <SmallFigure
+                                    label="Pending"
+                                    tone="amber"
                                     value={awaiting ? formatPeso(awaiting.total_centavos) : '—'}
                                     detail={awaiting ? (waitingCount === 0 ? 'None' : `${waitingCount} ${waitingCount === 1 ? 'slip' : 'slips'}`) : 'Loading…'}
-                                    right
                                 />
-                            </View>
-                            <View className="flex-row border-t border-slate-100">
-                                <Figure
+                                <SmallFigure
                                     label="Voided today"
+                                    tone="red"
                                     value={today ? String(today.void_count) : '—'}
-                                    detail={today ? (today.void_count === 0 ? 'None' : `${formatPeso(today.void_centavos)}, not counted`) : 'Loading…'}
+                                    detail={today ? (today.void_count === 0 ? 'None' : formatPeso(today.void_centavos)) : 'Loading…'}
                                 />
-                                <Figure
+                                <SmallFigure
                                     label="Last payment"
+                                    tone="blue"
                                     value={dashboard ? (last ? formatPeso(last.amount_centavos) : '—') : '—'}
-                                    detail={dashboard ? (last ? `${last.number ?? ''}, ${formatClock(last.paid_at)}` : 'None yet today') : 'Loading…'}
-                                    right
+                                    detail={dashboard ? (last ? formatClock(last.paid_at) : 'None yet today') : 'Loading…'}
                                 />
                             </View>
                         </View>
@@ -248,19 +248,5 @@ function TopButton({ icon, label, onPress }: { icon: ReactNode; label: string; o
             {icon}
             <Text className="font-sans-bold text-[13.5px] text-white">{label}</Text>
         </Pressable>
-    );
-}
-
-function Figure({ label, value, detail, right = false }: { label: string; value: string; detail: string; right?: boolean }) {
-    return (
-        <View className="flex-1 px-3.5 py-3" style={right ? { borderLeftWidth: 1, borderLeftColor: '#f1f5f9' } : undefined}>
-            <Text className="font-sans-semibold text-xs text-slate-500">{label}</Text>
-            <Text numberOfLines={1} className="mt-0.5 font-sans-bold text-lg text-slate-900">
-                {value}
-            </Text>
-            <Text numberOfLines={1} className="font-sans text-xs text-slate-400">
-                {detail}
-            </Text>
-        </View>
     );
 }
