@@ -182,3 +182,14 @@ export function receiptCount(count: number): string {
 export function paymentReference(row: { or_number?: string | null; receipt_number: string | null }): string {
     return row.or_number ? `OR# ${row.or_number}` : (row.receipt_number ?? '—');
 }
+
+/** The first and last word's first letters ("Juan Dela Cruz" becomes "JC", "Cashier 1" becomes "C1"). */
+export function initials(name: string): string {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+
+    if (words.length === 0) {
+        return '';
+    }
+
+    return (words.length === 1 ? words[0].charAt(0) : words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+}

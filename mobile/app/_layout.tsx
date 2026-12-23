@@ -78,6 +78,7 @@ function RootNavigator() {
                 <Stack.Screen name="cashier" />
                 <Stack.Screen name="cashier-slip" />
                 <Stack.Screen name="cashier-awaiting" />
+                <Stack.Screen name="cashier-account" />
             </Stack.Protected>
 
             {/* The School Admin: Dashboard, eStore Orders, Stock In, Payments, Profile. */}

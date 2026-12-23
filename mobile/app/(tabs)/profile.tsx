@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronRight, Eye, EyeOff, GraduationCap, KeyRound, Lock, LogOut, Mail, Save, UserRound } from 'lucide-react-native';
+import { ArrowLeft, ChevronRight, Eye, EyeOff, GraduationCap, KeyRound, Lock, LogOut, Mail, Save, UserRound } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,7 +51,7 @@ export default function ProfileTab() {
  * Password are buttons that open a sheet with only their boxes. The
  * website's rules and messages; each refused box shows its reason under it.
  */
-function MyAccountScreen({ user }: { user: SessionUser }) {
+export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: () => void }) {
     const insets = useSafeAreaInsets();
     const isFocused = useIsFocused();
     const { request, signOut, updateUser } = useAuth();
@@ -158,11 +158,20 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
                 ? 'Sign in again to see your To-do.'
                 : user.role === 'school_admin'
                   ? 'Sign in again to see the Dashboard.'
-                  : 'You can still browse the store.';
+                  : user.role === 'cashier'
+                    ? 'Sign in again to record payments.'
+                    : 'You can still browse the store.';
 
         if (await ask({ title: 'Log out?', message: afterwards, confirmLabel: 'Log out', tone: 'red' })) {
             setSigningOut(true);
-            void signOut();
+            await signOut();
+
+            // The cashier has nothing to do in the store: "Logged out" shows while the app
+            // moves back to the store, then the sign-in page opens (it would cover the tick).
+            if (user.role === 'cashier') {
+                showDone('Logged out');
+                setTimeout(() => router.push('/login'), 1500);
+            }
         }
     };
 
@@ -171,9 +180,24 @@ function MyAccountScreen({ user }: { user: SessionUser }) {
     return (
         <View className="flex-1 bg-page">
             {isFocused && <StatusBar style="light" />}
-            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-4">
-                <Text className="font-sans-bold text-2xl text-white">My Account</Text>
-                <Text className="font-sans text-xs text-slate-300">Your STI account</Text>
+            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="flex-row items-center gap-3 px-4 pb-4">
+                {/* Opened from the cashier's initials: Back returns to the Dashboard. */}
+                {onBack && (
+                    <Pressable
+                        onPress={onBack}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back"
+                        hitSlop={6}
+                        className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                    >
+                        <ArrowLeft size={20} color="#ffffff" />
+                    </Pressable>
+                )}
+                <View>
+                    <Text className="font-sans-bold text-2xl text-white">My Account</Text>
+                    <Text className="font-sans text-xs text-slate-300">Your STI account</Text>
+                </View>
             </View>
 
             <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
