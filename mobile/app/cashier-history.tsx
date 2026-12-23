@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInp
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BottomSheet from '@/components/BottomSheet';
+import { BigFigure, SmallFigure } from '@/components/FigureCards';
 import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
 import { datesProblem, filtersFromLink, paymentQuery } from '@/components/PaymentPeriodPicker';
@@ -250,21 +251,45 @@ export default function CashierHistoryScreen() {
                     )}
                 </View>
 
-                {/* The four figures: each lists only its payments when tapped. */}
-                <View className="flex-row flex-wrap overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                    <Figure label="Total collected" amount={cards?.total_centavos} detail={cards ? receiptCount(cards.count) : ''} chosen={card === 'total'} onPress={() => show(CARD_FILTERS.total)} />
-                    <Figure label="Cash" amount={cards?.cash_centavos} detail={cards ? receiptCount(cards.cash_count) : ''} chosen={card === 'cash'} onPress={() => show(card === 'cash' ? CARD_FILTERS.total : CARD_FILTERS.cash)} left />
-                    <Figure label="GCash" amount={cards?.gcash_centavos} detail={cards ? receiptCount(cards.gcash_count) : ''} chosen={card === 'gcash'} onPress={() => show(card === 'gcash' ? CARD_FILTERS.total : CARD_FILTERS.gcash)} top />
-                    <Figure
-                        label="Voided"
-                        amount={cards?.void_centavos}
-                        detail={cards ? (cards.void_count > 0 ? `${cards.void_count}, not counted` : 'None') : ''}
-                        chosen={card === 'void'}
-                        onPress={() => show(card === 'void' ? CARD_FILTERS.total : CARD_FILTERS.void)}
-                        red
-                        left
-                        top
+                {/* The figures in navy cards like the Dashboard: Total collected big, the other three small; each lists only its payments when tapped (yellow outline = shown). */}
+                <View className="gap-2">
+                    <BigFigure
+                        label="Total collected"
+                        value={peso(cards?.total_centavos)}
+                        detail={cards ? receiptCount(cards.count) : ''}
+                        chosen={card === 'total'}
+                        onPress={() => show(CARD_FILTERS.total)}
+                        accessibilityLabel={figureLabel('Total collected', cards?.total_centavos, card === 'total')}
                     />
+                    <View className="flex-row gap-2">
+                        <SmallFigure
+                            label="Cash"
+                            tone="plain"
+                            value={peso(cards?.cash_centavos)}
+                            detail={cards ? receiptCount(cards.cash_count) : ''}
+                            chosen={card === 'cash'}
+                            onPress={() => show(card === 'cash' ? CARD_FILTERS.total : CARD_FILTERS.cash)}
+                            accessibilityLabel={figureLabel('Cash', cards?.cash_centavos, card === 'cash')}
+                        />
+                        <SmallFigure
+                            label="GCash"
+                            tone="plain"
+                            value={peso(cards?.gcash_centavos)}
+                            detail={cards ? receiptCount(cards.gcash_count) : ''}
+                            chosen={card === 'gcash'}
+                            onPress={() => show(card === 'gcash' ? CARD_FILTERS.total : CARD_FILTERS.gcash)}
+                            accessibilityLabel={figureLabel('GCash', cards?.gcash_centavos, card === 'gcash')}
+                        />
+                        <SmallFigure
+                            label="Voided"
+                            tone="red"
+                            value={peso(cards?.void_centavos)}
+                            detail={cards ? (cards.void_count > 0 ? `${cards.void_count}, not counted` : 'None') : ''}
+                            chosen={card === 'void'}
+                            onPress={() => show(card === 'void' ? CARD_FILTERS.total : CARD_FILTERS.void)}
+                            accessibilityLabel={figureLabel('Voided', cards?.void_centavos, card === 'void')}
+                        />
+                    </View>
                 </View>
 
                 {error ? <LoadError message={error} onRetry={() => load(filters)} compact={rows !== null} /> : null}
@@ -333,49 +358,13 @@ export default function CashierHistoryScreen() {
     );
 }
 
-/** One of the four figures; the chosen one is light blue (light red for Voided). */
-function Figure({
-    label,
-    amount,
-    detail,
-    chosen,
-    onPress,
-    red = false,
-    left = false,
-    top = false,
-}: {
-    label: string;
-    amount: number | undefined;
-    detail: string;
-    chosen: boolean;
-    onPress: () => void;
-    red?: boolean;
-    left?: boolean;
-    top?: boolean;
-}) {
-    return (
-        <Pressable
-            onPress={onPress}
-            accessibilityRole="button"
-            accessibilityState={{ selected: chosen }}
-            accessibilityLabel={`${label}${amount === undefined ? '' : `, ${formatPeso(amount)}`}. ${chosen ? 'Shown.' : 'Show only these.'}`}
-            className="w-1/2 px-3 py-2.5 active:opacity-80"
-            style={{
-                backgroundColor: chosen ? (red ? '#fef2f2' : '#eff6ff') : '#ffffff',
-                borderLeftWidth: left ? 1 : 0,
-                borderTopWidth: top ? 1 : 0,
-                borderColor: '#e2e8f0',
-            }}
-        >
-            <Text className="font-sans-bold text-xs" style={{ color: red ? '#b91c1c' : chosen ? '#1d4ed8' : '#64748b' }}>
-                {label}
-            </Text>
-            <Text className="mt-0.5 font-sans-bold text-[16.5px]" style={{ color: red ? '#b91c1c' : '#0f172a' }}>
-                {amount === undefined ? '—' : formatPeso(amount)}
-            </Text>
-            <Text className="font-sans text-[11.5px] text-slate-500">{detail || ' '}</Text>
-        </Pressable>
-    );
+/** A figure's amount; a dash until it arrives, never a ₱0.00 that looks real. */
+function peso(amount: number | undefined): string {
+    return amount === undefined ? '—' : formatPeso(amount);
+}
+
+function figureLabel(label: string, amount: number | undefined, chosen: boolean): string {
+    return `${label}${amount === undefined ? '' : `, ${formatPeso(amount)}`}. ${chosen ? 'Shown.' : 'Show only these.'}`;
 }
 
 /** One payment: Cash / GCash (or undo) icon, the OR#, buyer and slip, the time, the amount. */
