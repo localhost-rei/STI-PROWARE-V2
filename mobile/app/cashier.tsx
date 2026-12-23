@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronRight, Clock, LogOut, ReceiptText, ScanLine, Search, Wallet } from 'lucide-react-native';
+import { ChevronRight, Clock, ReceiptText, ScanLine, Search, Wallet } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -10,8 +10,7 @@ import { BigFigure, SmallFigure } from '@/components/FigureCards';
 import LoadError from '@/components/LoadError';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { confirm } from '@/lib/confirm';
-import { formatClock, formatPeso, receiptCount, waitingText } from '@/lib/format';
+import { formatClock, formatPeso, initials, receiptCount, waitingText } from '@/lib/format';
 import type { CashierDashboard } from '@/lib/types';
 
 const NAVY = '#0b1f4d';
@@ -35,7 +34,7 @@ function greeting(now: Date = new Date()): string {
 export default function CashierScreen() {
     const insets = useSafeAreaInsets();
     const isFocused = useIsFocused();
-    const { user, request, signOut } = useAuth();
+    const { user, request } = useAuth();
     const [typed, setTyped] = useState('');
     const [dashboard, setDashboard] = useState<CashierDashboard | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -78,9 +77,6 @@ export default function CashierScreen() {
         }
     };
 
-    const confirmSignOut = (): void =>
-        void confirm({ title: 'Log out?', confirmLabel: 'Log out', tone: 'red' }).then((yes) => yes && void signOut());
-
     const today = dashboard?.today;
     const awaiting = dashboard?.awaiting;
     const waitingCount = awaiting ? awaiting.orders + awaiting.slips : 0;
@@ -96,7 +92,7 @@ export default function CashierScreen() {
                 keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                {/* The navy top: logo, greeting, Log out, the slip number box and the three pages. */}
+                {/* The navy top: logo, greeting, the initials (My Account), the slip number box and the three pages. */}
                 <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-4">
                     <View className="flex-row items-center gap-2.5">
                         <View className="h-[42px] w-[42px] items-center justify-center overflow-hidden rounded-[10px]" style={{ backgroundColor: YELLOW }}>
@@ -109,15 +105,18 @@ export default function CashierScreen() {
                             </Text>
                             <Text className="font-sans text-xs text-slate-300">Scan the slip, collect, record</Text>
                         </View>
+                        {/* The cashier's initials, like My Account on the buyer side: a tap opens My Account. */}
                         <Pressable
-                            onPress={confirmSignOut}
+                            onPress={() => router.push('/cashier-account')}
                             accessibilityRole="button"
-                            accessibilityLabel="Log out"
+                            accessibilityLabel={`My Account${user?.name ? `, ${user.name}` : ''}`}
                             hitSlop={6}
-                            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-                            style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                            className="h-[42px] w-[42px] items-center justify-center rounded-full active:opacity-70"
+                            style={{ backgroundColor: YELLOW }}
                         >
-                            <LogOut size={19} color="#ffffff" />
+                            <Text className="font-sans-bold text-[15px]" style={{ color: NAVY }}>
+                                {initials(user?.name ?? '')}
+                            </Text>
                         </Pressable>
                     </View>
 
