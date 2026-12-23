@@ -1,17 +1,17 @@
-import { Pencil } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { chooseFirstText } from '@/components/AddToCartSheet';
 import BottomSheet from '@/components/BottomSheet';
 import OptionRow from '@/components/OptionRow';
 import QuantityStepper from '@/components/QuantityStepper';
+import SheetButton from '@/components/SheetButton';
 import { typedQuantity } from '@/lib/quantity';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { mostPerItem } from '@/lib/buyer-limit';
-import { formatUnits, unitWord } from '@/lib/format';
+import { formatUnits } from '@/lib/format';
 import { pickChoice, pickedVariant, type Picked } from '@/lib/option-picker';
 import type { StorefrontProductDetails, StudentPreorder } from '@/lib/types';
 
@@ -81,7 +81,7 @@ export default function EditPreorderSheet({
         preorder !== null && variantId !== null && (variantId !== preorder.product_variant_id || quantity !== preorder.quantity);
     const movesToEnd =
         preorder !== null && variantId !== null && (variantId !== preorder.product_variant_id || quantity > preorder.quantity);
-    const canSave = !saving && changed && quantity >= 1 && quantity <= most;
+    const canSave = changed && quantity >= 1 && quantity <= most;
 
     const send = async (): Promise<void> => {
         if (preorder === null || variantId === null) {
@@ -106,7 +106,7 @@ export default function EditPreorderSheet({
     };
 
     const save = async (): Promise<void> => {
-        if (!canSave || preorder === null || chosen === undefined) {
+        if (!canSave || saving || preorder === null || chosen === undefined) {
             return;
         }
 
@@ -133,19 +133,15 @@ export default function EditPreorderSheet({
         <BottomSheet
             open={preorder !== null}
             onClose={onClose}
-            title="Change preorder"
-            subtitle={preorder?.product_name}
-            icon={<Pencil size={20} color="#1d4ed8" />}
+            plain
+            title="Change Preorder"
+            subtitle={
+                preorder
+                    ? `${preorder.product_name} · now ${preorder.variant_label ? `${preorder.variant_label} × ${preorder.quantity}` : formatUnits(preorder.quantity, 'Piece')}`
+                    : undefined
+            }
             footer={
-                <Pressable
-                    onPress={() => void save()}
-                    disabled={!canSave}
-                    accessibilityRole="button"
-                    className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand py-4 ${canSave ? '' : 'opacity-50'}`}
-                >
-                    {saving ? <ActivityIndicator color="#ffffff" /> : <Pencil size={18} color="#ffffff" />}
-                    <Text className="font-sans-bold text-base text-white">Save changes</Text>
-                </Pressable>
+                <SheetButton label="Save Changes" enabled={canSave} busy={saving} error={error} onPress={() => void save()} />
             }
         >
             {loadFailed ? (
@@ -154,15 +150,10 @@ export default function EditPreorderSheet({
                 </Text>
             ) : product === null || preorder === null ? (
                 <View className="items-center py-8">
-                    <ActivityIndicator color="#0D6EFD" />
+                    <ActivityIndicator color="#0b1f4d" />
                 </View>
             ) : (
                 <>
-                    <Text className="font-sans text-sm text-slate-600">
-                        Now: {preorder.variant_label ? `${preorder.variant_label} · ` : ''}
-                        {formatUnits(preorder.quantity, 'Piece')}
-                    </Text>
-
                     {product.variants.length > 1 &&
                         product.options.map((option) => (
                             <OptionRow
@@ -171,7 +162,7 @@ export default function EditPreorderSheet({
                                 picked={picked}
                                 variants={product.variants}
                                 canPick={canPick}
-                                tone="amber"
+                                navy
                                 onPick={(choice) =>
                                     setPicked(pickChoice(product.variants, product.options, picked, option.name, choice, canPick))
                                 }
@@ -179,32 +170,28 @@ export default function EditPreorderSheet({
                         ))}
 
                     <View className="gap-2">
-                        <Text className="font-sans-bold text-sm text-slate-700">How many?</Text>
-                        <QuantityStepper
-                            value={quantityText}
-                            onChange={setQuantityText}
-                            most={most}
-                            showLeft={false}
-                            unitText={unitWord(quantity, 'Piece')}
-                        />
+                        <View className="flex-row items-center justify-between gap-3">
+                            <Text className="font-sans-bold text-[13.5px] text-slate-700">Quantity</Text>
+                            <View className="-mr-2 ml-auto">
+                                <QuantityStepper
+                                    compact
+                                    value={quantityText}
+                                    onChange={setQuantityText}
+                                    most={most}
+                                    showLeft={false}
+                                    unitText=""
+                                />
+                            </View>
+                        </View>
                         {product.variants.length > 1 && variantId === null && (
-                            <Text className="font-sans text-sm text-slate-500">{chooseFirstText(product, picked)}</Text>
+                            <Text className="font-sans text-[13px] text-slate-500">{chooseFirstText(product, picked)}</Text>
+                        )}
+                        {changed && movesToEnd && (
+                            <Text className="font-sans-semibold text-[13px] text-amber-700">
+                                This moves your preorder to the end of the line.
+                            </Text>
                         )}
                     </View>
-
-                    <View className="rounded-xl bg-blue-50 px-4 py-3">
-                        <Text className="font-sans text-xs leading-5 text-blue-900">
-                            {changed && movesToEnd
-                                ? 'A bigger quantity or another size or color moves your preorder to the end of the line, behind everyone already waiting.'
-                                : 'Only lowering the quantity keeps your place in line. A bigger quantity or another size or color moves it to the end of the line.'}
-                        </Text>
-                    </View>
-
-                    {error && (
-                        <View className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                            <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                        </View>
-                    )}
                 </>
             )}
         </BottomSheet>

@@ -1,14 +1,16 @@
-import { CheckCircle2, Circle } from 'lucide-react-native';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import type { CancelReasonOption } from '@/lib/cancel-reasons';
+
+const NAVY = '#0b1f4d';
 
 /** The fewest characters "Other" needs, as the server checks. */
 const MIN_NOTE = 5;
 
 /**
  * Pick why an order is cancelled, like in online shops: one reason from the
- * list, and a box to write why only for Other.
+ * list, and a box to write why only for Other. The new look (23 Dec 2026):
+ * simple rows, the picked one with a navy ring.
  */
 export default function CancelReasonList({
     reasons,
@@ -36,19 +38,20 @@ export default function CancelReasonList({
                         onPress={() => onReason(option.value)}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: chosen }}
-                        className={`flex-row items-center gap-3 rounded-xl border px-4 py-3 ${chosen ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'}`}
+                        className={`min-h-[46px] flex-row items-center gap-3 rounded-xl border px-3.5 py-2.5 active:bg-slate-50 ${chosen ? 'bg-slate-50' : 'border-slate-200 bg-white'}`}
+                        style={chosen ? { borderColor: NAVY } : undefined}
                     >
-                        {chosen ? <CheckCircle2 size={19} color="#dc2626" /> : <Circle size={19} color="#cbd5e1" />}
-                        <Text className={`flex-1 font-sans-semibold text-sm ${chosen ? 'text-red-800' : 'text-slate-700'}`}>
-                            {option.label}
-                        </Text>
+                        <View
+                            className="h-[18px] w-[18px] rounded-full"
+                            style={chosen ? { borderWidth: 5, borderColor: NAVY } : { borderWidth: 2, borderColor: '#cbd5e1' }}
+                        />
+                        <Text className="flex-1 font-sans-semibold text-sm text-slate-800">{option.label}</Text>
                     </Pressable>
                 );
             })}
 
             {reason === 'other' && (
-                <View className="gap-1.5 pt-1">
-                    <Text className="font-sans-bold text-sm text-slate-700">Write why</Text>
+                <View className="gap-1.5">
                     <TextInput
                         value={note}
                         onChangeText={onNote}
@@ -57,7 +60,8 @@ export default function CancelReasonList({
                         maxLength={200}
                         multiline
                         autoFocus
-                        className="min-h-24 rounded-xl border border-slate-200 bg-white px-3 py-3 font-sans text-sm text-slate-900"
+                        accessibilityLabel="Why are you cancelling?"
+                        className="min-h-20 rounded-xl border border-slate-300 bg-white px-3.5 py-3 font-sans text-sm text-slate-900"
                         style={{ textAlignVertical: 'top' }}
                     />
                     {/* Like the website: how many characters are still needed. */}

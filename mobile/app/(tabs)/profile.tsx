@@ -35,10 +35,12 @@ export default function ProfileTab() {
     return user ? (
         <MyAccountScreen user={user} />
     ) : (
-        <SignInPrompt title="Profile" icon={<UserRound size={28} color="#2563eb" />}>
-            Sign in with your STI email (the same account as the website) to order and get
-            notified when your items are ready.
-        </SignInPrompt>
+        <SignInPrompt
+            title="My Account"
+            subtitle="Your STI account"
+            heading="Sign in to see your account"
+            icon={<UserRound size={30} color={NAVY} />}
+        />
     );
 }
 

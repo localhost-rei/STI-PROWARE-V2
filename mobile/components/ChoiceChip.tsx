@@ -40,7 +40,7 @@ export default function ChoiceChip({
                 disabled={disabled}
                 accessibilityRole="button"
                 accessibilityState={{ selected: chosen, disabled }}
-                className={`h-11 min-w-[60px] items-center justify-center rounded-[10px] border px-3 active:opacity-70 ${
+                className={`h-11 min-w-[52px] items-center justify-center rounded-[10px] border px-3 active:opacity-70 ${
                     chosen
                         ? 'border-[#0b1f4d] bg-[#0b1f4d]'
                         : crossed || faded

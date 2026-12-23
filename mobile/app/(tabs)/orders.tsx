@@ -43,9 +43,12 @@ export default function OrdersTab() {
     return user ? (
         <OrdersScreen />
     ) : (
-        <SignInPrompt title="Orders" icon={<Package size={28} color="#2563eb" />}>
-            Sign in with your STI email to see your orders, issuance slips and preorders.
-        </SignInPrompt>
+        <SignInPrompt
+            title="Orders"
+            subtitle="Pay at the cashier, then claim at PROWARE"
+            heading="Sign in to see your orders"
+            icon={<Package size={30} color={NAVY} />}
+        />
     );
 }
 
