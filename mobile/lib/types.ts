@@ -851,6 +851,8 @@ export type CashierLookup = {
     can_undo: boolean;
     /** Its Payment Receipt, once paid. */
     receipt: ReceiptLink | null;
+    /** How it was paid, once paid: the OR#, Cash or GCash, who recorded it and when. */
+    payment: PaymentRow | null;
 };
 
 /** Today's payments (every receipt issued today); a void one is listed but not in the total. */

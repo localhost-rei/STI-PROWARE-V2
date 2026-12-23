@@ -1,31 +1,39 @@
-import { router, useFocusEffect } from 'expo-router';
-import { Banknote, ChevronRight, Clock, LogOut, ReceiptText, ScanLine, Search, Smartphone, Wallet, XCircle } from 'lucide-react-native';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ChevronRight, Clock, LogOut, ReceiptText, ScanLine, Search, Wallet } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
-import AwaitingSheet from '@/components/AwaitingSheet';
-import { paymentQuery, receiptsLink } from '@/components/PaymentPeriodPicker';
-import PaymentListSheet from '@/components/PaymentListSheet';
-import type { PaymentListRequest } from '@/components/PaymentListSheet';
-import PaymentRowItem from '@/components/PaymentRowItem';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
-import { formatPeso, receiptCount } from '@/lib/format';
-import type { CashierDashboard, PaymentFilters } from '@/lib/types';
+import { formatClock, formatPeso, receiptCount, waitingText } from '@/lib/format';
+import type { CashierDashboard } from '@/lib/types';
+
+const NAVY = '#0b1f4d';
+const YELLOW = '#FFD400';
+
+/** "Good morning" until noon, "Good afternoon" until 6 PM, then "Good evening". */
+function greeting(now: Date = new Date()): string {
+    const hour = now.getHours();
+
+    return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
 
 /**
- * The cashier's Dashboard on the phone, like the website's (panel revision,
- * 20 Nov 2026): today's total, Cash and GCash payments, what is awaiting
- * payment, today's voided payments, Scan a slip or enter its number, the
- * cashier's records (Awaiting Payment, Payment History, Collections) and
- * the latest payments.
+ * The cashier's Dashboard on the phone (new look, 23 Dec 2026, the user's
+ * choice "F minimal"): the phone is for scanning, so Scan a Slip stays at
+ * the bottom. The navy top has the slip number box and Pending, History and
+ * Collections; then today's four figures in one card (as on the website,
+ * no graph) and who is waiting for payment. Tapping a waiting row opens its
+ * slip, the same as scanning it.
  */
 export default function CashierScreen() {
     const insets = useSafeAreaInsets();
+    const isFocused = useIsFocused();
     const { user, request, signOut } = useAuth();
     const [typed, setTyped] = useState('');
     const [dashboard, setDashboard] = useState<CashierDashboard | null>(null);
@@ -43,7 +51,7 @@ export default function CashierScreen() {
         [request],
     );
 
-    // Fresh every time the cashier comes back from a slip or a receipt.
+    // Fresh every time the cashier comes back from a slip.
     useFocusEffect(
         useCallback(() => {
             void load();
@@ -56,9 +64,15 @@ export default function CashierScreen() {
         setRefreshing(false);
     };
 
+    const openSlip = (code: string): void => {
+        if (code.trim() !== '') {
+            router.push({ pathname: '/cashier-slip', params: { code: code.trim() } });
+        }
+    };
+
     const openTyped = (): void => {
         if (typed.trim() !== '') {
-            router.push({ pathname: '/cashier-slip', params: { code: typed.trim() } });
+            openSlip(typed);
             setTyped('');
         }
     };
@@ -67,187 +81,186 @@ export default function CashierScreen() {
         void confirm({ title: 'Log out?', confirmLabel: 'Log out', tone: 'red' }).then((yes) => yes && void signOut());
 
     const today = dashboard?.today;
-    const [sheet, setSheet] = useState<PaymentListRequest | null>(null);
-    const [awaitingOpen, setAwaitingOpen] = useState(false);
-
-    /** A card's pop-up: today's receipts behind it, and a button to Payment History. */
-    const openReceipts = (
-        method: PaymentFilters['method'],
-        status: PaymentFilters['status'],
-        title: string,
-        icon: ReactNode,
-        empty: string,
-        extra: Partial<PaymentListRequest> = {},
-    ): void => {
-        const filters: PaymentFilters = { period: 'today', date_from: '', date_to: '', method, type: '', status, search: '', group: 'day' };
-
-        setSheet({
-            title,
-            icon,
-            query: paymentQuery(filters),
-            empty,
-            action: { label: 'Open Payment History', onPress: () => router.push(receiptsLink(filters, method, status)) },
-            ...extra,
-        });
-    };
     const awaiting = dashboard?.awaiting;
+    const waitingCount = awaiting ? awaiting.orders + awaiting.slips : 0;
+    const last = dashboard?.latest.find((row) => !row.void) ?? null;
+    const firstName = (user?.name ?? '').split(' ')[0];
 
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 16, gap: 16 }}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
-        >
-            <View className="rounded-3xl bg-brand px-5 py-6">
-                <View className="flex-row items-start justify-between gap-3">
-                    <View className="flex-1">
-                        <Text className="font-sans-semibold text-xs uppercase tracking-wide text-blue-100">STI PROWARE · Cashier</Text>
-                        <Text className="mt-1 font-sans-bold text-2xl text-white">Dashboard</Text>
-                        <Text className="mt-1 font-sans text-sm leading-5 text-blue-50">
-                            Hi, {user?.name}. Scan the buyer&apos;s slip, collect the amount due, and record the payment.
-                        </Text>
-                    </View>
-                    <Pressable
-                        onPress={confirmSignOut}
-                        accessibilityRole="button"
-                        accessibilityLabel="Log out"
-                        className="h-11 w-11 items-center justify-center rounded-2xl bg-white/15"
-                    >
-                        <LogOut size={20} color="#ffffff" />
-                    </Pressable>
-                </View>
-            </View>
-
-            {error && <LoadError message={error} onRetry={load} className="" compact={dashboard !== null} />}
-
-            {/* Until the figures arrive, a dash: never a ₱0.00 that looks real. */}
-            <View className="flex-row gap-3">
-                <Card label="Total Collected Today" value={today ? formatPeso(today.total_centavos) : '—'} action="View payments" onPress={() => openReceipts('', 'paid', 'Total Collected Today', <Wallet size={20} color="#1d4ed8" />, 'No payments have been recorded today.', { split: true })}>
-                    {today ? `${receiptCount(today.count)} today` : 'Loading…'}
-                </Card>
-                <Card label="Awaiting Payment" value={awaiting ? String(awaiting.orders + awaiting.slips) : '—'} action="View list" onPress={() => setAwaitingOpen(true)}>
-                    {awaiting ? `${formatPeso(awaiting.total_centavos)} in total` : 'Loading…'}
-                </Card>
-            </View>
-            <View className="flex-row gap-3">
-                <Card label="Cash Payments" value={today ? formatPeso(today.cash_centavos) : '—'} action="View Cash" onPress={() => openReceipts('cash', 'paid', 'Cash Payments', <Banknote size={20} color="#1d4ed8" />, 'No cash payments have been recorded today.')}>
-                    {today ? `${receiptCount(today.cash_count)} today` : 'Loading…'}
-                </Card>
-                <Card label="GCash Payments" value={today ? formatPeso(today.gcash_centavos) : '—'} action="View GCash" onPress={() => openReceipts('gcash', 'paid', 'GCash Payments', <Smartphone size={20} color="#1d4ed8" />, 'No GCash payments have been recorded today.')}>
-                    {today ? `${receiptCount(today.gcash_count)} today` : 'Loading…'}
-                </Card>
-            </View>
-            {(today?.void_count ?? 0) > 0 && (
-                <Pressable
-                    onPress={() => openReceipts('', 'void', 'Voided Payments', <XCircle size={20} color="#b91c1c" />, 'No payments have been voided today.', { voided: true })}
-                    accessibilityRole="button"
-                    className="flex-row items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
-                >
-                    <XCircle size={18} color="#b91c1c" />
-                    <Text className="flex-1 font-sans-semibold text-sm text-red-800">
-                        {today?.void_count} {today?.void_count === 1 ? 'voided payment' : 'voided payments'} today ({formatPeso(today?.void_centavos ?? 0)}), not counted in the total.
-                    </Text>
-                    <Text className="font-sans-bold text-sm text-red-800">View</Text>
-                </Pressable>
-            )}
-
-            <Pressable
-                onPress={() => router.push('/scan-slip')}
-                accessibilityRole="button"
-                className="flex-row items-center justify-center gap-2 rounded-2xl bg-brand py-4"
+        <View className="flex-1 bg-page">
+            {isFocused && <StatusBar style="light" />}
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+                keyboardShouldPersistTaps="handled"
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                <ScanLine size={20} color="#ffffff" />
-                <Text className="font-sans-bold text-base text-white">Scan a slip</Text>
-            </Pressable>
+                {/* The navy top: logo, greeting, Log out, the slip number box and the three pages. */}
+                <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-4">
+                    <View className="flex-row items-center gap-2.5">
+                        <View className="h-[42px] w-[42px] items-center justify-center overflow-hidden rounded-[10px]" style={{ backgroundColor: YELLOW }}>
+                            <Image source={require('../assets/sti-logo.png')} style={{ width: 37, height: 38 }} resizeMode="contain" />
+                        </View>
+                        <View className="flex-1">
+                            <Text numberOfLines={1} className="font-sans-bold text-lg leading-6 text-white">
+                                {greeting()}
+                                {firstName ? `, ${firstName}` : ''}
+                            </Text>
+                            <Text className="font-sans text-xs text-slate-300">Scan the slip, collect, record</Text>
+                        </View>
+                        <Pressable
+                            onPress={confirmSignOut}
+                            accessibilityRole="button"
+                            accessibilityLabel="Log out"
+                            hitSlop={6}
+                            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                            style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                        >
+                            <LogOut size={19} color="#ffffff" />
+                        </Pressable>
+                    </View>
 
-            <View className="gap-2 rounded-3xl border border-slate-200 bg-white p-4">
-                <Text className="font-sans-bold text-sm text-slate-700">No QR code? Enter the slip number</Text>
-                <View className="flex-row gap-2">
-                    <TextInput
-                        value={typed}
-                        onChangeText={setTyped}
-                        onSubmitEditing={openTyped}
-                        placeholder="e.g. PW-0042 or PR-0003"
-                        placeholderTextColor="#94a3b8"
-                        autoCapitalize="characters"
-                        returnKeyType="search"
-                        maxLength={120}
-                        className="h-12 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-sans text-base text-slate-900"
-                    />
-                    <Pressable
-                        onPress={openTyped}
-                        disabled={typed.trim() === ''}
-                        accessibilityRole="button"
-                        className={`h-12 flex-row items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-4 ${typed.trim() === '' ? 'opacity-50' : ''}`}
-                    >
-                        <Search size={17} color="#1d4ed8" />
-                        <Text className="font-sans-bold text-sm text-blue-700">Open</Text>
-                    </Pressable>
+                    <View className="mt-3.5 h-12 flex-row items-center gap-2.5 rounded-xl bg-white px-3.5">
+                        <Search size={19} color="#94a3b8" />
+                        <TextInput
+                            value={typed}
+                            onChangeText={setTyped}
+                            onSubmitEditing={openTyped}
+                            placeholder="Type the slip number"
+                            placeholderTextColor="#94a3b8"
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            returnKeyType="search"
+                            maxLength={120}
+                            accessibilityLabel="Type the slip number"
+                            className="h-12 flex-1 font-sans text-[15px] text-slate-900"
+                        />
+                    </View>
+
+                    <View className="mt-2.5 flex-row gap-2">
+                        <TopButton icon={<Clock size={16} color="#ffffff" />} label="Pending" onPress={() => router.push('/cashier-awaiting')} />
+                        <TopButton icon={<ReceiptText size={16} color="#ffffff" />} label="History" onPress={() => router.push('/cashier-history')} />
+                        <TopButton icon={<Wallet size={16} color="#ffffff" />} label="Collections" onPress={() => router.push('/cashier-collections')} />
+                    </View>
                 </View>
-            </View>
 
-            <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
-                <MenuLink icon={<Clock size={18} color="#1d4ed8" />} label="Awaiting Payment" detail="Who still has to pay; search by name or ID" href="/cashier-awaiting" first />
-                <MenuLink icon={<ReceiptText size={18} color="#1d4ed8" />} label="Payment History" detail="Every payment with its OR#, with filters" href="/cashier-history" />
-                <MenuLink icon={<Wallet size={18} color="#1d4ed8" />} label="Collections" detail="The money collected by day or month" href="/cashier-collections" />
-            </View>
+                <View className="gap-3.5 p-3.5">
+                    {error && <LoadError message={error} onRetry={load} className="" compact={dashboard !== null} />}
 
-            <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
-                <View className="flex-row items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-                    <Text className="font-sans-bold text-base text-slate-900">Latest payments today</Text>
+                    {/* Today's four figures in one card. Until they arrive, a dash: never a ₱0.00 that looks real. */}
+                    {(dashboard !== null || error === null) && (
+                        <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                            <View className="flex-row">
+                                <Figure label="Collected today" value={today ? formatPeso(today.total_centavos) : '—'} detail={today ? receiptCount(today.count) : 'Loading…'} />
+                                <Figure
+                                    label="Pending payment"
+                                    value={awaiting ? formatPeso(awaiting.total_centavos) : '—'}
+                                    detail={awaiting ? (waitingCount === 0 ? 'None' : `${waitingCount} ${waitingCount === 1 ? 'slip' : 'slips'}`) : 'Loading…'}
+                                    right
+                                />
+                            </View>
+                            <View className="flex-row border-t border-slate-100">
+                                <Figure
+                                    label="Voided today"
+                                    value={today ? String(today.void_count) : '—'}
+                                    detail={today ? (today.void_count === 0 ? 'None' : `${formatPeso(today.void_centavos)}, not counted`) : 'Loading…'}
+                                />
+                                <Figure
+                                    label="Last payment"
+                                    value={dashboard ? (last ? formatPeso(last.amount_centavos) : '—') : '—'}
+                                    detail={dashboard ? (last ? `${last.number ?? ''}, ${formatClock(last.paid_at)}` : 'None yet today') : 'Loading…'}
+                                    right
+                                />
+                            </View>
+                        </View>
+                    )}
+
+                    {dashboard !== null && (
+                        <View>
+                            <View className="flex-row items-center justify-between px-0.5 pb-2">
+                                <Text className="font-sans-bold text-[15px] text-slate-900">Waiting for payment</Text>
+                                <Pressable
+                                    onPress={() => router.push('/cashier-awaiting')}
+                                    accessibilityRole="button"
+                                    className="h-8 justify-center rounded-lg border border-slate-200 bg-white px-3 active:bg-slate-100"
+                                >
+                                    <Text className="font-sans-bold text-[13px] text-slate-900">View all</Text>
+                                </Pressable>
+                            </View>
+                            {dashboard.oldest_awaiting.length === 0 ? (
+                                <View className="items-center rounded-2xl border border-slate-200 bg-white px-4 py-6">
+                                    <Text className="text-center font-sans text-sm text-slate-500">No one is waiting for payment.</Text>
+                                </View>
+                            ) : (
+                                <View className="gap-2">
+                                    {dashboard.oldest_awaiting.slice(0, 4).map((row) => (
+                                        <Pressable
+                                            key={`${row.kind}-${row.id}`}
+                                            onPress={() => openSlip(row.number ?? '')}
+                                            disabled={!row.number}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${row.buyer_name}, ${row.number ?? ''}, ${formatPeso(row.amount_centavos)}`}
+                                            className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 active:bg-slate-50"
+                                        >
+                                            <View className="flex-1">
+                                                <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
+                                                    {row.buyer_name}
+                                                </Text>
+                                                <Text numberOfLines={1} className="font-sans text-[12.5px] text-slate-500">
+                                                    {row.number} · {waitingText(row.since)}
+                                                </Text>
+                                            </View>
+                                            <Text className="font-sans-bold text-sm text-slate-900">{formatPeso(row.amount_centavos)}</Text>
+                                            <ChevronRight size={18} color="#94a3b8" />
+                                        </Pressable>
+                                    ))}
+                                </View>
+                            )}
+                        </View>
+                    )}
                 </View>
-                {dashboard === null ? null : dashboard.latest.length === 0 ? (
-                    <Text className="px-4 py-6 text-center font-sans text-sm text-slate-500">No payments have been recorded today.</Text>
-                ) : (
-                    dashboard.latest.map((row, index) => <PaymentRowItem key={row.id} row={row} first={index === 0} />)
-                )}
+            </ScrollView>
+
+            {/* Scan a Slip always in reach at the bottom, like Show Issuance Slip. */}
+            <View className="absolute bottom-0 left-0 right-0 border-t border-slate-100 bg-white px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+                <Pressable
+                    onPress={() => router.push('/scan-slip')}
+                    accessibilityRole="button"
+                    className="h-[52px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
+                    style={{ backgroundColor: NAVY }}
+                >
+                    <ScanLine size={21} color="#ffffff" />
+                    <Text className="font-sans-bold text-base text-white">Scan a Slip</Text>
+                </Pressable>
             </View>
-            <PaymentListSheet request={sheet} onClose={() => setSheet(null)} />
-            <AwaitingSheet open={awaitingOpen} onClose={() => setAwaitingOpen(false)} />
-        </ScrollView>
+        </View>
     );
 }
 
-function Card({ label, value, action, onPress, children }: { label: string; value: string; action: string; onPress: () => void; children: ReactNode }) {
-    return (
-        <Pressable onPress={onPress} accessibilityRole="button" className="flex-1 rounded-3xl border border-slate-200 bg-white p-4 active:bg-blue-50">
-            <Text className="font-sans-bold text-xs text-slate-500">{label}</Text>
-            <Text className="mt-1 font-sans-bold text-xl text-slate-900">{value}</Text>
-            <Text className="mt-1 font-sans text-[11px] leading-4 text-slate-500">{children}</Text>
-            <View className="mt-2 flex-row items-center gap-0.5">
-                <Text className="font-sans-bold text-xs text-blue-700">{action}</Text>
-                <ChevronRight size={14} color="#1d4ed8" />
-            </View>
-        </Pressable>
-    );
-}
-
-function MenuLink({
-    icon,
-    label,
-    detail,
-    href,
-    first = false,
-}: {
-    icon: ReactNode;
-    label: string;
-    detail: string;
-    href: '/cashier-awaiting' | '/cashier-history' | '/cashier-collections';
-    first?: boolean;
-}) {
+function TopButton({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
     return (
         <Pressable
-            onPress={() => router.push(href)}
+            onPress={onPress}
             accessibilityRole="button"
-            className={`flex-row items-center gap-3 px-4 py-3.5 ${first ? '' : 'border-t border-slate-100'}`}
+            className="h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-[10px] border active:opacity-70"
+            style={{ borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.08)' }}
         >
-            <View className="h-9 w-9 items-center justify-center rounded-xl bg-blue-50">{icon}</View>
-            <View className="flex-1">
-                <Text className="font-sans-bold text-sm text-slate-900">{label}</Text>
-                <Text className="font-sans text-xs text-slate-500">{detail}</Text>
-            </View>
-            <ChevronRight size={18} color="#94a3b8" />
+            {icon}
+            <Text className="font-sans-bold text-[13.5px] text-white">{label}</Text>
         </Pressable>
+    );
+}
+
+function Figure({ label, value, detail, right = false }: { label: string; value: string; detail: string; right?: boolean }) {
+    return (
+        <View className="flex-1 px-3.5 py-3" style={right ? { borderLeftWidth: 1, borderLeftColor: '#f1f5f9' } : undefined}>
+            <Text className="font-sans-semibold text-xs text-slate-500">{label}</Text>
+            <Text numberOfLines={1} className="mt-0.5 font-sans-bold text-lg text-slate-900">
+                {value}
+            </Text>
+            <Text numberOfLines={1} className="font-sans text-xs text-slate-400">
+                {detail}
+            </Text>
+        </View>
     );
 }
