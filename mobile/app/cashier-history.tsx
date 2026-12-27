@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Banknote, ChevronRight, ReceiptText, Search, SearchX, Smartphone, Undo2, X } from 'lucide-react-native';
+import { ArrowLeft, Banknote, ChevronRight, ReceiptText, Search, SearchX, Smartphone, Undo2, Wallet, X } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,8 +35,9 @@ const START: PaymentFilters = { period: 'all', date_from: '', date_to: '', metho
  * counts; Today / This Week / This Month / All Time and a calendar button
  * for chosen days; four figures (Total collected, Cash, GCash, Voided) that
  * list only their payments when tapped; the payments under each day.
- * Tapping a payment opens its receipt. The School Admin views it too,
- * without Open the Slip.
+ * Tapping a payment opens its receipt. The School Admin views it too, as
+ * Payments (27 Dec 2026, the user's choice "C, straight into the
+ * payments"): Collections in the top, without Open the Slip.
  */
 export default function CashierHistoryScreen() {
     const insets = useSafeAreaInsets();
@@ -128,7 +129,7 @@ export default function CashierHistoryScreen() {
             <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="px-4 pb-3.5">
                 <View className="flex-row items-center gap-3">
                     <Pressable
-                        onPress={() => (router.canGoBack() ? router.back() : router.replace(isCashier ? '/cashier' : '/admin-payments'))}
+                        onPress={() => (router.canGoBack() ? router.back() : router.replace(isCashier ? '/cashier' : '/admin-home'))}
                         accessibilityRole="button"
                         accessibilityLabel="Back"
                         hitSlop={6}
@@ -138,9 +139,22 @@ export default function CashierHistoryScreen() {
                         <ArrowLeft size={20} color="#ffffff" />
                     </Pressable>
                     <View className="flex-1">
-                        <Text className="font-sans-bold text-xl text-white">Payment History</Text>
-                        <Text className="font-sans text-xs text-slate-300">Every payment recorded, with its OR#</Text>
+                        <Text className="font-sans-bold text-xl text-white">{isCashier ? 'Payment History' : 'Payments'}</Text>
+                        <Text className="font-sans text-xs text-slate-300">{isCashier ? 'Every payment recorded, with its OR#' : 'Every payment, with its OR#'}</Text>
                     </View>
+                    {/* The School Admin's Payments: Collections is one tap away. */}
+                    {!isCashier && (
+                        <Pressable
+                            onPress={() => router.push('/cashier-collections')}
+                            accessibilityRole="button"
+                            accessibilityLabel="Collections: the money collected by day or month"
+                            className="h-[38px] flex-row items-center gap-1.5 rounded-xl px-3 active:opacity-70"
+                            style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                        >
+                            <Wallet size={17} color="#ffffff" />
+                            <Text className="font-sans-bold text-[13.5px] text-white">Collections</Text>
+                        </Pressable>
+                    )}
                 </View>
                 <View className="mt-3.5 h-12 flex-row items-center gap-2.5 rounded-xl bg-white px-3.5">
                     <Search size={19} color="#94a3b8" />
