@@ -43,6 +43,27 @@ test('the School Admin signs in on the phone and sees the eStore orders, sales a
         ->assertJsonValidationErrors(['tab' => 'Choose Awaiting Delivery, Partially Received or Completed.']);
 });
 
+test('the School Admin\'s phone Dashboard shows the website dashboard figures and finds an order by its exact Order #', function () {
+    $late = orderWith(['UTMP02-03' => 10], ['order_number' => '30650', 'date_ordered' => '2026-10-01']);
+    orderWith(['UTMS02-03' => 5], ['order_number' => '30722', 'date_ordered' => '2026-11-20']);
+    Sanctum::actingAs($this->admin);
+
+    $this->getJson(route('api.v1.admin.dashboard'))->assertOk()
+        ->assertJsonPath('deliveries.awaiting', 2)
+        ->assertJsonPath('deliveries.delayed', 1)
+        ->assertJsonPath('deliveries.orders.0.order_number', '30650')
+        ->assertJsonPath('deliveries.orders.0.is_late', true)
+        ->assertJsonPath('deliveries.orders.1.is_late', false)
+        ->assertJsonStructure(['reorder' => ['out_of_stock', 'low', 'products'], 'back_orders' => ['pieces', 'buyers', 'items'], 'collections' => ['today', 'month', 'school_year']])
+        ->assertJsonPath('locked_accounts', []);
+
+    $this->getJson(route('api.v1.admin.purchase-orders.find', ['number' => '#30650']))->assertOk()->assertJsonPath('id', $late->id);
+    // Part of an Order # is not enough.
+    $this->getJson(route('api.v1.admin.purchase-orders.find', ['number' => '722']))
+        ->assertNotFound()
+        ->assertJsonPath('message', 'No order matches #722.');
+});
+
 test('the School Admin opens an order and reminds the Specialist about a late one, once a week', function () {
     Notification::fake();
     $late = orderWith(['UTMP02-03' => 10], ['order_number' => '30650', 'date_ordered' => '2026-10-01']);
@@ -91,6 +112,8 @@ test('only the School Admin opens the School Admin screens', function () {
     foreach ([User::factory()->student()->create(), $this->specialist, User::factory()->cashier()->create()] as $other) {
         Sanctum::actingAs($other);
         $this->getJson(route('api.v1.admin.overview'))->assertForbidden();
+        $this->getJson(route('api.v1.admin.dashboard'))->assertForbidden();
+        $this->getJson(route('api.v1.admin.purchase-orders.find', ['number' => '30650']))->assertForbidden();
         $this->getJson(route('api.v1.admin.purchase-orders.show', $order))->assertForbidden();
         $this->postJson(route('api.v1.admin.purchase-orders.remind-specialist', $order))->assertForbidden();
     }

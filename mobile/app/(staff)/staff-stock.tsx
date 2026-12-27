@@ -13,6 +13,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import PageBack from '@/components/PageBack';
+import { useAuth } from '@/lib/auth';
+
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
 import NoResults from '@/components/NoResults';
@@ -27,6 +30,7 @@ import { usePagedList } from '@/lib/use-paged-list';
  */
 export default function StaffStockScreen() {
     const insets = useSafeAreaInsets();
+    const isSchoolAdmin = useAuth().user?.role === 'school_admin';
     // Opened from the To-do's "See items to reorder".
     const params = useLocalSearchParams<{ low?: string }>();
     const lowOnly = params.low === '1';
@@ -68,11 +72,15 @@ export default function StaffStockScreen() {
 
     const header = (
         <View className="gap-3 pb-2">
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Stock</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    How many pieces are left, by size or color.
-                </Text>
+            <View className="flex-row items-start gap-3">
+                {/* The School Admin opens it from the Dashboard: Back returns there. */}
+                {isSchoolAdmin && <PageBack />}
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-2xl text-slate-900">Stock</Text>
+                    <Text className="mt-1 font-sans text-sm text-slate-500">
+                        How many pieces are left, by size or color.
+                    </Text>
+                </View>
             </View>
 
             <View className="flex-row items-center gap-2 rounded-full border border-slate-200 bg-white px-4">

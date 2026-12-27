@@ -8,6 +8,7 @@ import DeliveryRow from '@/components/DeliveryRow';
 import LoadError from '@/components/LoadError';
 import LoadingState from '@/components/LoadingState';
 import NoResults from '@/components/NoResults';
+import PageBack from '@/components/PageBack';
 import type { RecordedDelivery } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
 
@@ -51,11 +52,14 @@ export default function AdminStockInScreen() {
 
     const header = (
         <View className="gap-3 pb-2">
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Stock In</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    Record what arrived from Head Office, right at the counter.
-                </Text>
+            <View className="flex-row items-start gap-3">
+                <PageBack />
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-2xl text-slate-900">Stock In</Text>
+                    <Text className="mt-1 font-sans text-sm text-slate-500">
+                        Record what arrived from Head Office, right at the counter.
+                    </Text>
+                </View>
             </View>
 
             <Pressable

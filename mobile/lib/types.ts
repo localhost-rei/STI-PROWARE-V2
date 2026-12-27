@@ -1033,6 +1033,34 @@ export type AdminOverview = {
     locked_accounts: LockedAccount[];
 };
 
+/** The School Admin's phone Dashboard: the website dashboard's figures and the locked staff accounts. */
+export type AdminDashboard = {
+    deliveries: {
+        late_days: number;
+        awaiting: number;
+        delayed: number;
+        orders: { id: number; order_number: string | null; date_ordered: string; quantity_ordered: number; quantity_received: number; is_late: boolean }[];
+    };
+    reorder: {
+        out_of_stock: number;
+        low: number;
+        products: {
+            product_id: number;
+            product_name: string;
+            variants_count: number;
+            out_of_stock_count: number;
+            suggested: number;
+            variants: { label: string | null; left: number; suggested: number }[];
+        }[];
+    };
+    back_orders: {
+        pieces: number;
+        buyers: number;
+        items: { variant_id: number; product_name: string; variant_label: string | null; pieces: number; buyers: number }[];
+    };
+    locked_accounts: LockedAccount[];
+};
+
 /** One eStore order in full: its items and the deliveries of it. */
 export type PurchaseOrderDetails = {
     id: number;

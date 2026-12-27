@@ -104,6 +104,8 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
     // sells, what arrived; Remind Specialist and Unlock are the only actions.
     Route::middleware(['auth:sanctum', 'role:school_admin'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('overview', [OverviewController::class, 'index'])->name('overview');
+        Route::get('dashboard', [OverviewController::class, 'dashboard'])->name('dashboard');
+        Route::get('purchase-orders/find', [OverviewController::class, 'findOrder'])->name('purchase-orders.find');
         Route::get('purchase-orders/{purchaseOrder}', [OverviewController::class, 'purchaseOrder'])->whereNumber('purchaseOrder')->name('purchase-orders.show');
         Route::post('purchase-orders/{purchaseOrder}/remind-specialist', [OverviewController::class, 'remind'])->whereNumber('purchaseOrder')->name('purchase-orders.remind-specialist');
         Route::get('deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
