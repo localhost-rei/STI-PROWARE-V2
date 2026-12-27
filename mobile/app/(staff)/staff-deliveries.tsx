@@ -1,15 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { PackagePlus, Search, Truck, X } from 'lucide-react-native';
+import { ArrowLeft, PackagePlus, Search, Truck, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    FlatList,
-    Pressable,
-    RefreshControl,
-    Text,
-    TextInput,
-    View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import DeliveryRow from '@/components/DeliveryRow';
@@ -59,11 +51,20 @@ export default function StaffDeliveriesScreen() {
 
     const header = (
         <View className="gap-3 pb-2">
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Stock In</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    Record what arrived from Head Office, right at the counter.
-                </Text>
+            <View className="flex-row items-center gap-3">
+                <Pressable
+                    onPress={() => (router.canGoBack() ? router.back() : router.replace('/todo'))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={6}
+                    className="h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white active:bg-slate-100"
+                >
+                    <ArrowLeft size={20} color="#0f172a" />
+                </Pressable>
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-2xl text-slate-900">Stock In</Text>
+                    <Text className="mt-1 font-sans text-sm text-slate-500">Record what arrived from Head Office, right at the counter.</Text>
+                </View>
             </View>
 
             <Pressable
@@ -79,7 +80,8 @@ export default function StaffDeliveriesScreen() {
                 <Search size={17} color="#94a3b8" />
                 <TextInput
                     value={searchText}
-                    onChangeText={setSearchText} maxLength={40}
+                    onChangeText={setSearchText}
+                    maxLength={40}
                     placeholder="Search by Order #"
                     placeholderTextColor="#94a3b8"
                     autoCorrect={false}
@@ -117,12 +119,12 @@ export default function StaffDeliveriesScreen() {
             onEndReached={deliveries.loadMore}
             onEndReachedThreshold={0.5}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
-            ListFooterComponent={
-                deliveries.loadingMore ? <ActivityIndicator color="#0D6EFD" className="py-4" /> : null
-            }
+            ListFooterComponent={deliveries.loadingMore ? <ActivityIndicator color="#0D6EFD" className="py-4" /> : null}
             ListEmptyComponent={
                 deliveries.error || deliveries.items === null ? (
-                    deliveries.error ? null : <LoadingState />
+                    deliveries.error ? null : (
+                        <LoadingState />
+                    )
                 ) : search !== '' ? (
                     <NoResults
                         icon={<Truck size={40} color="#cbd5e1" />}
@@ -142,4 +144,3 @@ export default function StaffDeliveriesScreen() {
         />
     );
 }
-

@@ -20,8 +20,8 @@ type StockTab = 'all' | 'low' | 'out';
 
 /**
  * The stock lookup (new look, 27 Dec 2026, the user's choice "A"): the navy
- * top has the search (Back too for the School Admin, who opens it from her
- * Dashboard; it is a tab for the Specialist); All products | Reorder now |
+ * top has Back (to the School Admin's or the Specialist's Dashboard) and
+ * the search; All products | Reorder now |
  * Out of stock tabs with their counts, the same lists and numbers as the
  * website and the Dashboard cards; photo rows A to Z with the pieces on the
  * right: red "N sizes out" when a size has nothing left, amber "Reorder now"
@@ -79,21 +79,19 @@ export default function StaffStockScreen() {
     return (
         <View className="flex-1 bg-page">
             <StatusBar style="light" />
-            {/* The navy top: Back (School Admin), the title and the search. */}
+            {/* The navy top: Back, the title and the search. */}
             <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="px-4 pb-3.5">
                 <View className="flex-row items-center gap-3">
-                    {isSchoolAdmin && (
-                        <Pressable
-                            onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin-home'))}
-                            accessibilityRole="button"
-                            accessibilityLabel="Back"
-                            hitSlop={6}
-                            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-                            style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
-                        >
-                            <ArrowLeft size={20} color="#ffffff" />
-                        </Pressable>
-                    )}
+                    <Pressable
+                        onPress={() => (router.canGoBack() ? router.back() : router.replace(isSchoolAdmin ? '/admin-home' : '/todo'))}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back"
+                        hitSlop={6}
+                        className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                    >
+                        <ArrowLeft size={20} color="#ffffff" />
+                    </Pressable>
                     <View className="flex-1">
                         <Text className="font-sans-bold text-xl text-white">Stock</Text>
                         <Text className="font-sans text-xs text-slate-300">How many pieces are left, by size or color.</Text>

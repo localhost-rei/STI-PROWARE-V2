@@ -1,66 +1,22 @@
-import { Tabs } from 'expo-router';
-import { Boxes, ClipboardList, Package, Truck, UserRound } from 'lucide-react-native';
+import { Stack } from 'expo-router';
 
-const BRAND_BLUE = '#0D6EFD';
-const INACTIVE = '#94a3b8';
+/** The Dashboard is the Specialist's home: every other page opens over it. */
+export const unstable_settings = { initialRouteName: 'todo' };
 
 /**
- * The PROWARE Specialist's tabs: the To-do list (the website dashboard),
- * students' Orders, Deliveries (record what arrived), the Stock lookup, and
- * Profile.
+ * The PROWARE Specialist's pages (new look, 27 Dec 2026, the user's
+ * choice): the Dashboard has the bottom bar (Orders, Stock In, Scan, Stock,
+ * Profile); each opens its page with a Back arrow, and Back returns to the
+ * Dashboard.
  */
-export default function StaffTabsLayout() {
+export default function StaffLayout() {
     return (
-        <Tabs
-            screenOptions={{
-                headerShown: false,
-                tabBarActiveTintColor: BRAND_BLUE,
-                tabBarInactiveTintColor: INACTIVE,
-                tabBarLabelStyle: {
-                    fontFamily: 'Aptos-Bold',
-                    fontSize: 12,
-                },
-                tabBarStyle: {
-                    backgroundColor: '#ffffff',
-                    borderTopColor: '#e2e8f0',
-                },
-            }}
-        >
-            <Tabs.Screen
-                name="todo"
-                options={{
-                    title: 'To-do',
-                    tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} />,
-                }}
-            />
-            <Tabs.Screen
-                name="staff-orders"
-                options={{
-                    title: 'Orders',
-                    tabBarIcon: ({ color, size }) => <Package color={color} size={size} />,
-                }}
-            />
-            <Tabs.Screen
-                name="staff-deliveries"
-                options={{
-                    title: 'Stock In',
-                    tabBarIcon: ({ color, size }) => <Truck color={color} size={size} />,
-                }}
-            />
-            <Tabs.Screen
-                name="staff-stock"
-                options={{
-                    title: 'Stock',
-                    tabBarIcon: ({ color, size }) => <Boxes color={color} size={size} />,
-                }}
-            />
-            <Tabs.Screen
-                name="account"
-                options={{
-                    title: 'Profile',
-                    tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
-                }}
-            />
-        </Tabs>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F3F7FA' } }}>
+            <Stack.Screen name="todo" />
+            <Stack.Screen name="staff-orders" />
+            <Stack.Screen name="staff-deliveries" />
+            <Stack.Screen name="staff-stock" />
+            <Stack.Screen name="account" />
+        </Stack>
     );
 }

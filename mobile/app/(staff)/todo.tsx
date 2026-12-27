@@ -1,127 +1,92 @@
-import { router, useFocusEffect } from 'expo-router';
-import {
-    ArrowRight,
-    Banknote,
-    Bell,
-    Boxes,
-    CalendarClock,
-    CalendarDays,
-    ChevronRight,
-    CircleCheck,
-    Flame,
-    Link2,
-    Monitor,
-    ScanLine,
-    ShoppingBag,
-    Snail,
-    TriangleAlert,
-    Truck,
-    type LucideIcon,
-} from 'lucide-react-native';
+import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Bell, Boxes, ChevronRight, CircleCheck, ClipboardList, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Polygon, Polyline } from 'react-native-svg';
 
 import BottomSheet from '@/components/BottomSheet';
 import LoadError from '@/components/LoadError';
-import LoadingState from '@/components/LoadingState';
-import StaffOrderRow from '@/components/StaffOrderRow';
-import StockCards from '@/components/StockCards';
-import { ApiError } from '@/lib/api';
+import { SkeletonCards } from '@/components/PageState';
+import { ApiError, actionError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { countOptions, formatPeso, initials } from '@/lib/format';
 import { useNotifications } from '@/lib/notifications';
-import type { OrderCardKey, SpecialistTask, SpecialistTasks } from '@/lib/types';
+import type { SpecialistDashboard, SpecialistOrder } from '@/lib/types';
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const NAVY = '#0b1f4d';
+const YELLOW = '#FFD400';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The website dashboard's order cards, in its V1 colors. */
-const orderCards: { key: OrderCardKey; label: string; detail: string; icon: LucideIcon; box: string; color: string }[] = [
-    { key: 'waiting', label: 'Waiting for payment', detail: 'to pay at the cashier', icon: ShoppingBag, box: 'bg-amber-50', color: '#b45309' },
-    { key: 'paid', label: 'Ready for release', detail: 'paid at the cashier', icon: Banknote, box: 'bg-blue-50', color: '#1d4ed8' },
-    { key: 'released_today', label: 'Released today', detail: 'paid and handed over', icon: CircleCheck, box: 'bg-emerald-50', color: '#047857' },
-];
+/** Orders to release shown on the Dashboard; View all opens the rest. */
+const RELEASE_SHOWN = 3;
 
-type TaskGroup = 'now' | 'today' | 'week';
+/** The graph's height, without the date labels. */
+const GRAPH_HEIGHT = 61;
 
-/** The website dashboard's three task cards. */
-const taskGroups: { key: TaskGroup; label: string; icon: LucideIcon; box: string; color: string; dot: string }[] = [
-    { key: 'now', label: 'Do now', icon: Flame, box: 'bg-red-50', color: '#b91c1c', dot: 'bg-red-500' },
-    { key: 'today', label: 'Today', icon: CalendarClock, box: 'bg-amber-50', color: '#b45309', dot: 'bg-amber-400' },
-    { key: 'week', label: 'This week', icon: CalendarDays, box: 'bg-blue-50', color: '#1d4ed8', dot: 'bg-blue-500' },
-];
+type OpenSheet = 'release' | 'pay' | 'reorder' | null;
 
-/**
- * Each kind of task's icon and V1 color, the same as the website dashboard:
- * blue in progress, amber waiting, red urgent, green good, grey quiet.
- */
-const taskLooks: Record<string, { icon: LucideIcon; box: string; color: string }> = {
-    below_cost: { icon: TriangleAlert, box: 'bg-red-50', color: '#b91c1c' },
-    low_stock: { icon: TriangleAlert, box: 'bg-amber-50', color: '#b45309' },
-    out_of_stock: { icon: TriangleAlert, box: 'bg-red-50', color: '#b91c1c' },
-    split: { icon: Boxes, box: 'bg-emerald-50', color: '#047857' },
-    link: { icon: Link2, box: 'bg-amber-50', color: '#b45309' },
-    delivery: { icon: Truck, box: 'bg-blue-50', color: '#1d4ed8' },
-    sale_ending: { icon: Flame, box: 'bg-red-50', color: '#dc2626' },
-    preorders: { icon: CalendarClock, box: 'bg-amber-50', color: '#b45309' },
-    slow_moving: { icon: Snail, box: 'bg-slate-100', color: '#475569' },
-    more: { icon: ArrowRight, box: 'bg-slate-100', color: '#475569' },
-};
+/** "Good morning" until noon, "Good afternoon" until 6 PM, then "Good evening". */
+function greeting(now: Date = new Date()): string {
+    const hour = now.getHours();
 
-/** What the button does on the phone. */
-function openLabel(target: NonNullable<SpecialistTask['target']>): string {
-    if (target.screen === 'record_delivery') {
-        return 'Stock In';
-    }
-
-    return target.id ? 'See stock' : 'See items to reorder';
+    return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-function open(target: NonNullable<SpecialistTask['target']>): void {
-    if (target.screen === 'record_delivery') {
-        router.push('/record-delivery');
-    } else if (target.screen === 'stock' && target.id) {
-        router.push(`/stock/${target.id}`);
-    } else {
-        router.navigate({ pathname: '/staff-stock', params: { tab: 'low' } });
-    }
+function count(quantity: number, one: string, many: string): string {
+    return `${quantity.toLocaleString('en-PH')} ${quantity === 1 ? one : many}`;
 }
 
-/** Tasks in a group; an "and N more" line counts as the N tasks it stands for. */
-function countTasks(tasks: SpecialistTask[]): number {
-    return tasks.reduce((sum, task) => sum + (task.kind === 'more' ? (task.hidden ?? 0) : 1), 0);
+/** "Dec 10" from "2026-12-10". */
+function dayLabel(date: string): string {
+    const [, month, day] = date.slice(0, 10).split('-').map(Number);
+
+    return `${MONTHS[month - 1]} ${day}`;
+}
+
+/** The items in an order ("4 items"), counted the same as on the Orders page. */
+function itemsCount(order: SpecialistOrder): string {
+    return count(order.items.length, 'item', 'items');
 }
 
 /**
- * The Specialist's To-do, the same as the website dashboard: a greeting
- * with today's date, Scan issuance slip and Stock In, the two
- * student order cards, and the Do now / Today / This week task cards. A
- * card opens its orders or tasks in a panel, so the screen stays short.
- * Desk work (linking items, prices) says to do it on the website.
+ * The Specialist's Dashboard on the phone (new look, 27 Dec 2026, the
+ * user's choice "B with A's Scan"), like the School Admin's: the navy top
+ * with the greeting, the bell, the initials (My Account) and the slip
+ * number search; Sales this month in the big navy card with a line for
+ * each day (the website dashboard's This Month graph); To release, To pay
+ * and To reorder in small cards, each opening a pop-up in the center; and
+ * the first orders to release. The bar at the bottom opens Orders, Stock
+ * In, Scan (the yellow button in the middle), Stock and Profile; Back
+ * returns here.
  */
-export default function TodoScreen() {
+export default function SpecialistDashboardScreen() {
     const insets = useSafeAreaInsets();
+    const isFocused = useIsFocused();
     const { user, request } = useAuth();
     const { unreadCount, refresh: refreshNotifications } = useNotifications();
-    const [tasks, setTasks] = useState<SpecialistTasks | null>(null);
+    const [dashboard, setDashboard] = useState<SpecialistDashboard | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
-    const [openCard, setOpenCard] = useState<OrderCardKey | null>(null);
-    const [openGroup, setOpenGroup] = useState<TaskGroup | null>(null);
+    const [sheet, setSheet] = useState<OpenSheet>(null);
+    const [typed, setTyped] = useState('');
+    const [searching, setSearching] = useState(false);
+    const [notFound, setNotFound] = useState<string | null>(null);
 
-    const load = useCallback(async () => {
-        try {
-            setTasks(await request<SpecialistTasks>('/specialist/tasks'));
-            setError(null);
-        } catch (caught) {
-            setError(
-                caught instanceof ApiError
-                    ? caught.message
-                    : 'The to-do list could not be loaded. Pull down to try again.',
-            );
-        }
-    }, [request]);
+    const load = useCallback(
+        () =>
+            request<SpecialistDashboard>('/specialist/dashboard')
+                .then((answer) => {
+                    setDashboard(answer);
+                    setError(null);
+                })
+                .catch((caught) => setError(loadErrorMessage(caught, 'The dashboard could not be loaded.'))),
+        [request],
+    );
 
+    // Fresh figures and bell count every time he comes back here.
     useFocusEffect(
         useCallback(() => {
             void load();
@@ -131,299 +96,515 @@ export default function TodoScreen() {
 
     const pullToRefresh = async (): Promise<void> => {
         setRefreshing(true);
-        await load();
+        await Promise.all([load(), refreshNotifications().catch(() => undefined)]);
         setRefreshing(false);
     };
 
-    const now = new Date();
-    const hour = now.getHours();
-    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const today = `${WEEKDAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+    const findSlip = async (): Promise<void> => {
+        const code = typed.trim();
 
-    const card = orderCards.find((one) => one.key === openCard);
-    const group = taskGroups.find((one) => one.key === openGroup);
+        if (code === '' || searching) {
+            return;
+        }
+
+        setSearching(true);
+        setNotFound(null);
+
+        try {
+            await request(`/specialist/slips/${encodeURIComponent(code)}`);
+            setTyped('');
+            router.push({ pathname: '/slip-check', params: { code } });
+        } catch (caught) {
+            setNotFound(
+                caught instanceof ApiError && caught.status === 404
+                    ? `No slip matches ${code}.`
+                    : actionError(caught, 'The slip could not be looked up. Try again.'),
+            );
+        } finally {
+            setSearching(false);
+        }
+    };
+
+    const openOrder = (order: SpecialistOrder): void => {
+        setSheet(null);
+        router.push(`/staff-order/${order.id}`);
+    };
+
+    const sales = dashboard?.sales;
+    const release = dashboard?.to_release;
+    const pay = dashboard?.to_pay;
+    const reorder = dashboard?.reorder;
+    const firstName = (user?.name ?? '').split(' ')[0];
 
     return (
-        <>
+        <View className="flex-1 bg-page">
+            {isFocused && <StatusBar style="light" />}
             <ScrollView
-                className="flex-1 bg-page"
-                contentContainerStyle={{
-                    paddingTop: insets.top + 16,
-                    paddingBottom: 32,
-                    paddingHorizontal: 16,
-                    gap: 16,
-                }}
+                className="flex-1"
+                contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+                keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                <View className="gap-4 rounded-3xl bg-brand px-5 py-5">
-                    <View className="flex-row items-start justify-between gap-3">
-                        <View className="flex-1">
-                            <Text className="font-sans-semibold text-xs uppercase tracking-wide text-blue-100">
-                                {today}
+                {/* The navy top: logo, greeting, the bell, the initials (My Account) and the slip search. */}
+                <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-4">
+                    <View className="flex-row items-center gap-2.5">
+                        <View className="h-[42px] w-[42px] items-center justify-center overflow-hidden rounded-[10px]" style={{ backgroundColor: YELLOW }}>
+                            <Image source={require('../../assets/sti-logo.png')} style={{ width: 37, height: 38 }} resizeMode="contain" />
+                        </View>
+                        <View className="min-w-0 flex-1">
+                            <Text numberOfLines={1} className="font-sans-bold text-xl text-white">
+                                {greeting()}
+                                {firstName ? `, ${firstName}` : ''}
                             </Text>
-                            <Text className="mt-1 font-sans-bold text-2xl text-white">
-                                {greeting}, {user?.name.split(' ')[0]}
-                            </Text>
-                            <Text className="mt-0.5 font-sans text-sm text-blue-50">
-                                Here is what needs you, most urgent first.
-                            </Text>
+                            <Text className="font-sans text-[15px] text-slate-300">Specialist</Text>
                         </View>
                         <Pressable
                             onPress={() => router.push('/notifications')}
                             accessibilityRole="button"
-                            accessibilityLabel={
-                                unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
-                            }
-                            className="h-11 w-11 items-center justify-center rounded-2xl bg-white/15"
+                            accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                            hitSlop={6}
+                            className="h-10 w-10 items-center justify-center rounded-full active:bg-white/15"
                         >
-                            <Bell size={22} color="#ffffff" />
+                            <Bell size={24} color="#ffffff" />
                             {unreadCount > 0 && (
-                                <View className="absolute -right-1 -top-1 min-w-5 items-center rounded-full border-2 border-brand bg-red-500 px-1">
-                                    <Text className="font-sans-bold text-[10px] text-white">
-                                        {unreadCount > 99 ? '99+' : unreadCount}
-                                    </Text>
+                                <View
+                                    className="absolute right-0 top-0 min-w-[18px] items-center rounded-full border-2 bg-red-500 px-1"
+                                    style={{ borderColor: NAVY }}
+                                >
+                                    <Text className="font-sans-bold text-[10px] text-white">{unreadCount > 99 ? '99+' : unreadCount}</Text>
                                 </View>
                             )}
                         </Pressable>
+                        <Pressable
+                            onPress={() => router.push('/account')}
+                            accessibilityRole="button"
+                            accessibilityLabel={`My Account${user?.name ? `, ${user.name}` : ''}`}
+                            hitSlop={6}
+                            className="h-[42px] w-[42px] items-center justify-center rounded-full active:opacity-70"
+                            style={{ backgroundColor: YELLOW }}
+                        >
+                            <Text className="font-sans-bold text-base" style={{ color: NAVY }}>
+                                {initials(user?.name ?? '')}
+                            </Text>
+                        </Pressable>
                     </View>
 
-                    <View className="flex-row gap-3">
-                        <Pressable
-                            onPress={() => router.push('/scan-slip')}
-                            accessibilityRole="button"
-                            className="flex-1 flex-row items-center justify-center gap-2 rounded-2xl bg-white py-3.5"
-                        >
-                            <ScanLine size={18} color="#0D6EFD" />
-                            <Text className="font-sans-bold text-sm text-brand">Scan slip</Text>
-                        </Pressable>
-                        <Pressable
-                            onPress={() => router.push('/record-delivery')}
-                            accessibilityRole="button"
-                            className="flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-blue-300 bg-white/15 py-3.5"
-                        >
-                            <Truck size={18} color="#ffffff" />
-                            <Text className="font-sans-bold text-sm text-white">Stock In</Text>
-                        </Pressable>
+                    <View
+                        className="mt-3.5 h-12 flex-row items-center gap-2.5 rounded-xl bg-white px-3.5"
+                        style={{ borderWidth: 2, borderColor: notFound ? '#ef4444' : '#ffffff' }}
+                    >
+                        <Search size={20} color="#94a3b8" />
+                        <TextInput
+                            value={typed}
+                            onChangeText={(text) => {
+                                setTyped(text);
+                                setNotFound(null);
+                            }}
+                            onSubmitEditing={() => void findSlip()}
+                            placeholder="Slip number"
+                            placeholderTextColor="#94a3b8"
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            returnKeyType="search"
+                            maxLength={60}
+                            accessibilityLabel="Slip number"
+                            className="h-11 flex-1 font-sans text-[16.5px] text-slate-900"
+                        />
+                        {searching ? (
+                            <ActivityIndicator size="small" color={NAVY} />
+                        ) : (
+                            typed !== '' && (
+                                <Pressable
+                                    onPress={() => {
+                                        setTyped('');
+                                        setNotFound(null);
+                                    }}
+                                    accessibilityLabel="Clear"
+                                    hitSlop={10}
+                                >
+                                    <X size={18} color="#64748b" />
+                                </Pressable>
+                            )
+                        )}
                     </View>
+                    {notFound && <Text className="mt-2 font-sans-bold text-[14.5px] text-red-300">{notFound}</Text>}
                 </View>
 
-                {error && <LoadError message={error} onRetry={load} className="" compact={tasks !== null} />}
+                <View className="gap-2.5 p-3.5">
+                    {error && dashboard !== null && <LoadError message={error} onRetry={load} className="" compact />}
 
-                {tasks === null ? (
-                    !error && <LoadingState />
-                ) : (
-                    <>
-                        <View className="gap-2.5">
-                            <SectionTitle title="Orders" hint="Tap a card to see its orders." />
-                            <View className="flex-row flex-wrap gap-3">
-                                {orderCards.map((one) => (
-                                    <Pressable
-                                        key={one.key}
-                                        onPress={() => setOpenCard(one.key)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={`${one.label}, ${tasks.order_cards[one.key].count}`}
-                                        style={{ width: '47.5%' }}
-                                        className="rounded-3xl border border-slate-200 bg-white p-4"
-                                    >
-                                        <View className={`h-9 w-9 items-center justify-center rounded-xl ${one.box}`}>
-                                            <one.icon size={18} color={one.color} />
-                                        </View>
-                                        <Text className="mt-2.5 font-sans-bold text-[11px] uppercase tracking-wide text-slate-500">
-                                            {one.label}
-                                        </Text>
-                                        <Text className="font-sans-bold text-2xl text-slate-900">
-                                            {tasks.order_cards[one.key].count}
-                                        </Text>
-                                        <Text numberOfLines={2} className="font-sans text-xs text-slate-500">
-                                            {one.detail}
-                                        </Text>
-                                    </Pressable>
-                                ))}
+                    {dashboard === null ? (
+                        error ? (
+                            <LoadError message={error} onRetry={load} className="" />
+                        ) : (
+                            <SkeletonCards />
+                        )
+                    ) : (
+                        <>
+                            {/* Sales this month: not a button (the user's design). */}
+                            <View className="rounded-[18px] px-4 py-3.5" style={{ backgroundColor: NAVY }}>
+                                <View className="flex-row items-baseline justify-between">
+                                    <Text className="font-sans-bold text-[15px] text-slate-200">Sales this month</Text>
+                                    <Text className="font-sans text-[15px] text-slate-200">{count(sales!.totals.orders, 'order', 'orders')}</Text>
+                                </View>
+                                <Text numberOfLines={1} adjustsFontSizeToFit className="font-sans-bold text-[36px]" style={{ color: YELLOW }}>
+                                    {formatPeso(sales!.totals.sales_centavos)}
+                                </Text>
+                                <Text className="font-sans text-[15px] text-slate-200">
+                                    {sales!.totals.orders === 0
+                                        ? 'No sales yet this month'
+                                        : sales!.totals.profit_centavos === null
+                                          ? 'Profit not known (no Cost yet)'
+                                          : `Profit ${formatPeso(sales!.totals.profit_centavos)}`}
+                                </Text>
+                                <SalesLine days={sales!.days} />
                             </View>
-                        </View>
 
-                        {tasks.stock_cards && <StockCards data={tasks.stock_cards} onChanged={() => void load()} />}
+                            <View className="flex-row gap-2">
+                                <SmallCard
+                                    label="To release"
+                                    color="#86efac"
+                                    number={release!.count}
+                                    unit={release!.count === 1 ? 'order' : 'orders'}
+                                    onPress={() => setSheet('release')}
+                                />
+                                <SmallCard
+                                    label="To pay"
+                                    color="#fcd34d"
+                                    number={pay!.count}
+                                    unit={pay!.count === 1 ? 'order' : 'orders'}
+                                    onPress={() => setSheet('pay')}
+                                />
+                                <SmallCard
+                                    label="To reorder"
+                                    color="#fca5a5"
+                                    number={reorder!.count}
+                                    unit={reorder!.count === 1 ? 'product' : 'products'}
+                                    onPress={() => setSheet('reorder')}
+                                />
+                            </View>
 
-                        <View className="gap-2.5">
-                            <SectionTitle title="Your tasks" hint="Tap a card to see its tasks." />
-                            {taskGroups.map((one) => {
-                                const count = countTasks(tasks[one.key]);
-                                const first = tasks[one.key][0];
-
-                                return (
-                                    <Pressable
-                                        key={one.key}
-                                        onPress={() => setOpenGroup(one.key)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={`${one.label}, ${count} ${count === 1 ? 'task' : 'tasks'}`}
-                                        className="flex-row items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4"
-                                    >
-                                        <View className={`h-10 w-10 items-center justify-center rounded-xl ${one.box}`}>
-                                            <one.icon size={19} color={one.color} />
-                                        </View>
-                                        <View className="flex-1">
-                                            <View className="flex-row items-center gap-1.5">
-                                                <View className={`h-2 w-2 rounded-full ${one.dot}`} />
-                                                <Text className="font-sans-bold text-[11px] uppercase tracking-wide text-slate-500">
-                                                    {one.label}
-                                                </Text>
-                                            </View>
-                                            <Text className="font-sans-bold text-lg text-slate-900">
-                                                {count} <Text className="font-sans text-sm text-slate-500">{count === 1 ? 'task' : 'tasks'}</Text>
-                                            </Text>
-                                            <Text numberOfLines={1} className="font-sans text-xs text-slate-500">
-                                                {first ? first.title : 'Nothing else here.'}
-                                            </Text>
-                                        </View>
-                                        <ChevronRight size={18} color="#94a3b8" />
-                                    </Pressable>
-                                );
-                            })}
-                        </View>
-                    </>
-                )}
+                            <View className="mt-1.5">
+                                <View className="min-h-9 flex-row items-center justify-between px-0.5 pb-2">
+                                    <Text className="font-sans-bold text-lg text-slate-900">To release</Text>
+                                    {release!.count > RELEASE_SHOWN && (
+                                        <Pressable
+                                            onPress={() => router.push('/staff-orders')}
+                                            accessibilityRole="button"
+                                            accessibilityLabel="View all orders to release"
+                                            className="h-[34px] justify-center rounded-lg border border-slate-200 bg-white px-3 active:bg-slate-100"
+                                        >
+                                            <Text className="font-sans-bold text-[14.5px] text-slate-900">View all</Text>
+                                        </Pressable>
+                                    )}
+                                </View>
+                                {release!.count === 0 ? (
+                                    <View className="items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-6">
+                                        <PackageCheck size={30} color="#047857" />
+                                        <Text className="font-sans-bold text-base text-slate-900">No order to release</Text>
+                                        <Text className="text-center font-sans text-sm text-slate-500">Paid orders show here until they are handed over.</Text>
+                                    </View>
+                                ) : (
+                                    <View className="gap-2">
+                                        {release!.orders.slice(0, RELEASE_SHOWN).map((order) => (
+                                            <Pressable
+                                                key={order.id}
+                                                onPress={() => openOrder(order)}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Order ${order.number ?? ''}, ${order.student_name}, ${formatPeso(order.total_centavos)}`}
+                                                className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 active:bg-slate-50"
+                                            >
+                                                <View className="min-w-0 flex-1">
+                                                    <Text numberOfLines={1} className="font-sans-bold text-[17px] text-slate-900">
+                                                        {order.number ?? 'No number'}
+                                                    </Text>
+                                                    <Text numberOfLines={1} className="font-sans text-[14.5px] text-slate-500">
+                                                        {order.student_name}
+                                                    </Text>
+                                                </View>
+                                                <Text className="font-sans-bold text-[16.5px] text-slate-900">{formatPeso(order.total_centavos)}</Text>
+                                                <ChevronRight size={20} color="#94a3b8" />
+                                            </Pressable>
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
+                        </>
+                    )}
+                </View>
             </ScrollView>
 
-            {tasks && card && (
-                <BottomSheet
-                    open={openCard !== null}
-                    onClose={() => setOpenCard(null)}
-                    title={`${card.label} · ${tasks.order_cards[card.key].count}`}
-                    subtitle={card.detail}
-                    icon={<card.icon size={20} color={card.color} />}
-                    footer={
-                        <SheetFooter
-                            onClose={() => setOpenCard(null)}
-                            more={
-                                tasks.order_cards[card.key].count > tasks.order_cards[card.key].orders.length
-                                    ? {
-                                          label: 'See all in Orders',
-                                          onPress: () => {
-                                              setOpenCard(null);
-                                              router.navigate('/staff-orders');
-                                          },
-                                      }
-                                    : null
-                            }
-                        />
-                    }
-                >
-                    {tasks.order_cards[card.key].orders.length === 0 ? (
-                        <Text className="font-sans text-sm text-slate-500">No orders here.</Text>
-                    ) : (
-                        <View className="gap-2.5">
-                            {tasks.order_cards[card.key].orders.map((order) => (
-                                <StaffOrderRow key={order.id} order={order} onOpen={() => setOpenCard(null)} />
-                            ))}
-                        </View>
-                    )}
-                </BottomSheet>
-            )}
-
-            {tasks && group && (
-                <BottomSheet
-                    open={openGroup !== null}
-                    onClose={() => setOpenGroup(null)}
-                    title={`${group.label} · ${countTasks(tasks[group.key])} ${countTasks(tasks[group.key]) === 1 ? 'task' : 'tasks'}`}
-                    subtitle="Most urgent first."
-                    icon={<group.icon size={20} color={group.color} />}
-                    footer={<SheetFooter onClose={() => setOpenGroup(null)} more={null} />}
-                >
-                    {tasks[group.key].length === 0 ? (
-                        <View className="flex-row items-center gap-2">
-                            <CircleCheck size={18} color="#10b981" />
-                            <Text className="font-sans text-sm text-slate-600">Nothing here. All done.</Text>
-                        </View>
-                    ) : (
-                        <View className="gap-2.5">
-                            {tasks[group.key].map((task) => (
-                                <TaskCard key={task.key} task={task} onOpen={() => setOpenGroup(null)} />
-                            ))}
-                        </View>
-                    )}
-                </BottomSheet>
-            )}
-        </>
-    );
-}
-
-function SectionTitle({ title, hint }: { title: string; hint: string }) {
-    return (
-        <View className="flex-row items-baseline justify-between gap-2 px-1">
-            <Text className="font-sans-bold text-xs uppercase tracking-wide text-slate-700">{title}</Text>
-            <Text className="font-sans text-xs text-slate-400">{hint}</Text>
-        </View>
-    );
-}
-
-function SheetFooter({
-    onClose,
-    more,
-}: {
-    onClose: () => void;
-    more: { label: string; onPress: () => void } | null;
-}) {
-    return (
-        <View className="flex-row gap-3">
-            <Pressable
-                onPress={onClose}
-                accessibilityRole="button"
-                className="flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white py-3.5"
+            {/* The pages, always in reach; Scan is the yellow button in the middle (no Dashboard button: Back returns here). */}
+            <View
+                className="absolute bottom-0 left-0 right-0 flex-row items-end border-t border-slate-200 bg-white pt-2"
+                style={{ paddingBottom: insets.bottom + 8 }}
             >
-                <Text className="font-sans-bold text-base text-slate-700">Close</Text>
-            </Pressable>
-            {more && (
+                <BarButton icon={<ClipboardList size={22} color={NAVY} />} label="Orders" to="/staff-orders" />
+                <BarButton icon={<Truck size={22} color={NAVY} />} label="Stock In" to="/staff-deliveries" />
                 <Pressable
-                    onPress={more.onPress}
+                    onPress={() => router.push('/scan-slip')}
                     accessibilityRole="button"
-                    className="flex-1 items-center justify-center rounded-2xl bg-brand py-3.5"
+                    accessibilityLabel="Scan a slip"
+                    className="flex-1 items-center gap-1 pb-1 active:opacity-70"
                 >
-                    <Text className="font-sans-bold text-base text-white">{more.label}</Text>
+                    <View
+                        className="-mt-8 h-[58px] w-[58px] items-center justify-center rounded-full border-4 border-white"
+                        style={{
+                            backgroundColor: YELLOW,
+                            shadowColor: NAVY,
+                            shadowOpacity: 0.3,
+                            shadowRadius: 8,
+                            shadowOffset: { width: 0, height: 3 },
+                            elevation: 6,
+                        }}
+                    >
+                        <ScanLine size={24} color={NAVY} />
+                    </View>
+                    <Text className="font-sans-bold text-[13px]" style={{ color: NAVY }}>
+                        Scan
+                    </Text>
                 </Pressable>
+                <BarButton icon={<Boxes size={22} color={NAVY} />} label="Stock" to="/staff-stock" />
+                <BarButton icon={<UserRound size={22} color={NAVY} />} label="Profile" to="/account" />
+            </View>
+
+            {dashboard && (
+                <>
+                    <BottomSheet
+                        plain
+                        center
+                        open={sheet === 'release'}
+                        onClose={() => setSheet(null)}
+                        title={`To release · ${count(release!.count, 'order', 'orders')}`}
+                        subtitle="Paid at the cashier. Hand them over."
+                        footer={
+                            <SheetButton
+                                label="Open Orders"
+                                navy
+                                onPress={() => {
+                                    setSheet(null);
+                                    router.push('/staff-orders');
+                                }}
+                            />
+                        }
+                    >
+                        {release!.orders.length === 0 ? (
+                            <EmptyLine text="No order to release." />
+                        ) : (
+                            <View>
+                                {release!.orders.map((order, index) => (
+                                    <OrderSheetRow
+                                        key={order.id}
+                                        first={index === 0}
+                                        order={order}
+                                        detail={`${order.student_name} · ${itemsCount(order)}`}
+                                        onPress={() => openOrder(order)}
+                                    />
+                                ))}
+                            </View>
+                        )}
+                    </BottomSheet>
+
+                    <BottomSheet
+                        plain
+                        center
+                        open={sheet === 'pay'}
+                        onClose={() => setSheet(null)}
+                        title={`To pay · ${count(pay!.count, 'order', 'orders')}`}
+                        subtitle="Not paid at the cashier yet."
+                        footer={<SheetButton label="Close" onPress={() => setSheet(null)} />}
+                    >
+                        {pay!.orders.length === 0 ? (
+                            <EmptyLine text="Every order is paid." />
+                        ) : (
+                            <View>
+                                {pay!.orders.map((order, index) => (
+                                    <OrderSheetRow
+                                        key={order.id}
+                                        first={index === 0}
+                                        order={order}
+                                        detail={`${order.student_name}${order.placed_at ? ` · placed ${dayLabel(order.placed_at)}` : ''}`}
+                                        onPress={() => openOrder(order)}
+                                    />
+                                ))}
+                            </View>
+                        )}
+                    </BottomSheet>
+
+                    <BottomSheet
+                        plain
+                        center
+                        open={sheet === 'reorder'}
+                        onClose={() => setSheet(null)}
+                        title={`To reorder · ${count(reorder!.count, 'product', 'products')}`}
+                        subtitle="Running low. Order them in the eStore."
+                        footer={
+                            <SheetButton
+                                label="Open Stock"
+                                navy
+                                onPress={() => {
+                                    setSheet(null);
+                                    router.push({ pathname: '/staff-stock', params: { tab: 'low' } });
+                                }}
+                            />
+                        }
+                    >
+                        {reorder!.products.length === 0 ? (
+                            <EmptyLine text="No product needs reordering." />
+                        ) : (
+                            <View>
+                                {reorder!.products.map((product, index) => (
+                                    <View
+                                        key={product.product_id}
+                                        className={`flex-row items-center gap-2.5 py-3 ${index === 0 ? '' : 'border-t border-slate-100'}`}
+                                    >
+                                        <View className="min-w-0 flex-1">
+                                            <Text numberOfLines={1} className="font-sans-bold text-base text-slate-900">
+                                                {product.product_name}
+                                            </Text>
+                                            <Text numberOfLines={1} className="font-sans text-sm text-slate-500">
+                                                {product.variants_count > 1
+                                                    ? `${countOptions(product.variants_count, product.option_name)}${product.out_of_stock_count > 0 ? ` · ${product.out_of_stock_count} out of stock` : ''}`
+                                                    : product.out_of_stock_count > 0
+                                                      ? 'Out of stock'
+                                                      : `${product.variants[0]?.left ?? 0} left`}
+                                            </Text>
+                                        </View>
+                                        {product.suggested > 0 ? (
+                                            <View className="items-end">
+                                                <Text className="font-sans-bold text-base text-slate-900">{count(product.suggested, 'pc', 'pcs')}</Text>
+                                                <Text className="font-sans text-[12.5px] text-slate-500">suggested</Text>
+                                            </View>
+                                        ) : (
+                                            <Text className="font-sans text-sm text-slate-500">On order</Text>
+                                        )}
+                                    </View>
+                                ))}
+                            </View>
+                        )}
+                    </BottomSheet>
+                </>
             )}
         </View>
     );
 }
 
-function TaskCard({ task, onOpen }: { task: SpecialistTask; onOpen: () => void }) {
-    const look = taskLooks[task.kind] ?? taskLooks.more;
-    const Icon = look.icon;
+/** A yellow line for each day of the month, with the first day, the best day and today under it. */
+function SalesLine({ days }: { days: SpecialistDashboard['sales']['days'] }) {
+    const [width, setWidth] = useState(0);
+    const highest = Math.max(0, ...days.map((day) => day.sales_centavos));
+    const step = days.length > 1 ? width / (days.length - 1) : 0;
+    const points = days.map((day, index) => ({
+        x: index * step,
+        y: highest === 0 ? GRAPH_HEIGHT : GRAPH_HEIGHT - 2 - (day.sales_centavos / highest) * (GRAPH_HEIGHT - 8),
+    }));
+    const line = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+    const best = highest === 0 ? -1 : days.findIndex((day) => day.sales_centavos === highest);
+    const showBest = best > 0 && best < days.length - 1;
 
     return (
-        <View className="flex-row gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
-            <View className={`h-9 w-9 items-center justify-center rounded-xl ${look.box}`}>
-                <Icon size={18} color={look.color} />
-            </View>
-            <View className="flex-1 gap-2">
-                <View className="gap-0.5">
-                    <Text className="font-sans-bold text-sm text-slate-900">{task.title}</Text>
-                    {task.detail !== '' && (
-                        <Text className="font-sans text-xs leading-5 text-slate-500">{task.detail}</Text>
-                    )}
-                </View>
-                {task.target ? (
-                    <Pressable
-                        onPress={() => {
-                            onOpen();
-                            if (task.target) {
-                                open(task.target);
-                            }
-                        }}
-                        accessibilityRole="button"
-                        className="flex-row items-center gap-1.5 self-start rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2"
-                    >
-                        <Text className="font-sans-bold text-sm text-blue-700">{openLabel(task.target)}</Text>
-                        <ArrowRight size={15} color="#1d4ed8" />
-                    </Pressable>
-                ) : (
-                    <View className="flex-row items-center gap-1.5">
-                        <Monitor size={13} color="#64748b" />
-                        <Text className="font-sans-semibold text-xs text-slate-500">
-                            Do this on the website ({task.action.label})
+        <View className="mt-2" onLayout={(event) => setWidth(event.nativeEvent.layout.width)} accessible accessibilityLabel="Sales for each day this month">
+            {width > 0 && days.length > 0 && (
+                <Svg width={width} height={GRAPH_HEIGHT}>
+                    {highest > 0 && <Polygon points={`0,${GRAPH_HEIGHT} ${line} ${width},${GRAPH_HEIGHT}`} fill="rgba(255,212,0,0.15)" />}
+                    <Polyline
+                        points={days.length > 1 ? line : `0,${GRAPH_HEIGHT} ${width},${GRAPH_HEIGHT}`}
+                        fill="none"
+                        stroke={YELLOW}
+                        strokeWidth={2.2}
+                        strokeLinejoin="round"
+                    />
+                </Svg>
+            )}
+            {days.length > 0 && (
+                <View className="mt-0.5 h-[18px] flex-row justify-between">
+                    <Text className="font-sans text-[12.5px] text-slate-400">{dayLabel(days[0].date)}</Text>
+                    {showBest && (
+                        <Text
+                            className="absolute font-sans-bold text-[12.5px] text-slate-200"
+                            style={{ left: Math.min(Math.max(points[best].x - 18, 44), Math.max(width - 96, 44)) }}
+                        >
+                            {dayLabel(days[best].date)}
                         </Text>
-                    </View>
-                )}
-            </View>
+                    )}
+                    {days.length > 1 && <Text className="font-sans text-[12.5px] text-slate-400">{dayLabel(days[days.length - 1].date)}</Text>}
+                </View>
+            )}
         </View>
+    );
+}
+
+function SmallCard({ label, color, number, unit, onPress }: { label: string; color: string; number: number; unit: string; onPress: () => void }) {
+    return (
+        <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}, ${number} ${unit}`}
+            className="min-w-0 flex-1 rounded-[18px] px-3 py-3 active:opacity-80"
+            style={{ backgroundColor: NAVY }}
+        >
+            <Text numberOfLines={1} className="font-sans-bold text-sm" style={{ color }}>
+                {label}
+            </Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit className="mt-0.5 text-white">
+                <Text className="font-sans-bold text-[26px]">{number.toLocaleString('en-PH')}</Text>
+                <Text className="font-sans text-[13.5px] text-slate-200"> {unit}</Text>
+            </Text>
+        </Pressable>
+    );
+}
+
+function OrderSheetRow({ order, detail, first, onPress }: { order: SpecialistOrder; detail: string; first: boolean; onPress: () => void }) {
+    return (
+        <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`Open order ${order.number ?? ''}`}
+            className={`flex-row items-center gap-2.5 py-3 active:bg-slate-50 ${first ? '' : 'border-t border-slate-100'}`}
+        >
+            <View className="min-w-0 flex-1">
+                <Text numberOfLines={1} className="font-sans-bold text-base text-slate-900">
+                    {order.number ?? 'No number'}
+                </Text>
+                <Text numberOfLines={1} className="font-sans text-sm text-slate-500">
+                    {detail}
+                </Text>
+            </View>
+            <Text className="font-sans-bold text-base text-slate-900">{formatPeso(order.total_centavos)}</Text>
+            <ChevronRight size={18} color="#94a3b8" />
+        </Pressable>
+    );
+}
+
+function SheetButton({ label, onPress, navy = false }: { label: string; onPress: () => void; navy?: boolean }) {
+    return (
+        <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            className={`h-12 items-center justify-center rounded-[14px] ${navy ? 'active:opacity-80' : 'border border-slate-300 bg-white active:bg-slate-100'}`}
+            style={navy ? { backgroundColor: NAVY } : undefined}
+        >
+            <Text className={`font-sans-bold text-base ${navy ? 'text-white' : 'text-slate-900'}`}>{label}</Text>
+        </Pressable>
+    );
+}
+
+function EmptyLine({ text }: { text: string }) {
+    return (
+        <View className="flex-row items-center gap-2 py-3">
+            <CircleCheck size={18} color="#059669" />
+            <Text className="font-sans text-sm text-slate-600">{text}</Text>
+        </View>
+    );
+}
+
+function BarButton({ icon, label, to }: { icon: ReactNode; label: string; to: Href }) {
+    return (
+        <Pressable onPress={() => router.push(to)} accessibilityRole="button" className="flex-1 items-center gap-1 py-1 active:opacity-60">
+            {icon}
+            <Text className="font-sans-bold text-[13px]" style={{ color: NAVY }}>
+                {label}
+            </Text>
+        </Pressable>
     );
 }
