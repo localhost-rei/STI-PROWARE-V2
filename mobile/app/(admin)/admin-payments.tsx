@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import PageBack from '@/components/PageBack';
+
 /**
  * Payments on the School Admin's phone (view only, like the website): the
  * cashier's Payment History and Collections, the same screens the cashier
@@ -17,9 +19,12 @@ export default function AdminPaymentsScreen() {
             className="flex-1 bg-page"
             contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32, paddingHorizontal: 16, gap: 14 }}
         >
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Payments</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">What the cashier collected, with the OR#s. View only.</Text>
+            <View className="flex-row items-start gap-3">
+                <PageBack />
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-2xl text-slate-900">Payments</Text>
+                    <Text className="mt-1 font-sans text-sm text-slate-500">What the cashier collected, with the OR#s. View only.</Text>
+                </View>
             </View>
 
             <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white">

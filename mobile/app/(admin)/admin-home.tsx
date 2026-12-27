@@ -1,129 +1,123 @@
-import { router, useFocusEffect } from 'expo-router';
-import { Bell, ChevronLeft, ChevronRight, LockKeyhole, LockOpen, TriangleAlert } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Bell, ChevronRight, CircleCheck, ClipboardList, LockKeyhole, ReceiptText, Search, Truck, UserRound, X } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import BottomSheet from '@/components/BottomSheet';
+import { BigFigure, SmallFigure } from '@/components/FigureCards';
 import LoadError from '@/components/LoadError';
-import LoadingState from '@/components/LoadingState';
+import { SkeletonCards } from '@/components/PageState';
+import PurchaseOrderSheet from '@/components/PurchaseOrderSheet';
 import UndoBar, { type BarMessage } from '@/components/UndoBar';
 import { actionError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useNotifications } from '@/lib/notifications';
 import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
-import { formatDate, formatDateTime, formatPeso } from '@/lib/format';
-import { useNotifications } from '@/lib/notifications';
-import { DELIVERY_TABS } from '@/components/PurchaseOrderSheet';
-import type { AdminOverview, LockedAccount, Page } from '@/lib/types';
+import { formatClock, formatDate, initials } from '@/lib/format';
+import type { AdminDashboard, LockedAccount } from '@/lib/types';
 
-type Period = AdminOverview['sales']['period'];
+const NAVY = '#0b1f4d';
+const YELLOW = '#FFD400';
 
-/** The website's period buttons, and the words used in the Sales notes. */
-const PERIODS: { value: Period; label: string; words: string }[] = [
-    { value: 'today', label: 'Today', words: 'today' },
-    { value: 'week', label: 'This week', words: 'this week' },
-    { value: 'month', label: 'This month', words: 'this month' },
-    { value: 'semester', label: 'Semester', words: 'this semester' },
-    { value: 'school_year', label: 'School year', words: 'this school year' },
-    { value: 'all', label: 'All time', words: 'so far' },
-];
+/** Locked accounts shown on the Dashboard; View all opens the rest. */
+const LOCKED_SHOWN = 3;
 
-const tileTone: Record<string, { box: string; count: string }> = {
-    amber: { box: 'border-amber-200 bg-amber-50', count: 'text-amber-800' },
-    blue: { box: 'border-blue-200 bg-blue-50', count: 'text-blue-800' },
-    green: { box: 'border-emerald-200 bg-emerald-50', count: 'text-emerald-800' },
-};
+/** Late orders shown on the Dashboard; View all opens Orders. */
+const LATE_SHOWN = 3;
+
+type OpenSheet = 'out' | 'reorder' | 'back' | 'locked' | null;
+
+/** "Good morning" until noon, "Good afternoon" until 6 PM, then "Good evening". */
+function greeting(now: Date = new Date()): string {
+    const hour = now.getHours();
+
+    return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function count(quantity: number, one: string, many: string): string {
+    return `${quantity.toLocaleString('en-PH')} ${quantity === 1 ? one : many}`;
+}
 
 /**
- * The School Admin's Dashboard on the phone, like the website's: a greeting
- * with today's date, any staff account locked after 5 wrong passwords (with
- * Unlock), the eStore orders by what has arrived (a tile opens them in eStore
- * Orders), the Stock box (products to reorder; it opens the stock lookup),
- * and the Sales box: four numbers, then the Best Sellers and the products
- * Not Selling, 5 at a time.
+ * The School Admin's Dashboard on the phone (new look, 27 Dec 2026, the
+ * user's choice "Clean 1"), like the cashier's: the navy top with the
+ * greeting, the initials (My Account) and the Order # search; the website
+ * dashboard's figures in navy cards (Delayed deliveries big; Out of stock,
+ * Reorder now and Back orders small, each opening a sheet); any staff
+ * account locked after 5 wrong passwords, with Unlock; and the late
+ * deliveries. The bar at the bottom opens Orders, Stock In, Payments and
+ * Profile; Back returns here.
  */
 export default function AdminHomeScreen() {
     const insets = useSafeAreaInsets();
+    const isFocused = useIsFocused();
     const { user, request } = useAuth();
     const { unreadCount, refresh: refreshNotifications } = useNotifications();
-    const [overview, setOverview] = useState<AdminOverview | null>(null);
-    // Products with a size at its Reorder Point or out of stock (the stock lookup's "To reorder").
-    const [toReorder, setToReorder] = useState<number | null>(null);
+    const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [bar, setBar] = useState<BarMessage | null>(null);
     const [refreshing, setRefreshing] = useState(false);
-    const [loadingSales, setLoadingSales] = useState(false);
-    const [period, setPeriod] = useState<Period>('month');
-    const [list, setList] = useState<'top' | 'slow'>('top');
-    const pages = useRef({ top: 1, slow: 1 });
-    const latest = useRef(0);
+    const [bar, setBar] = useState<BarMessage | null>(null);
+    const [sheet, setSheet] = useState<OpenSheet>(null);
+    const [productSearch, setProductSearch] = useState('');
+    const [viewing, setViewing] = useState<number | null>(null);
+    const [typed, setTyped] = useState('');
+    const [searching, setSearching] = useState(false);
+    const [notFound, setNotFound] = useState<string | null>(null);
 
     const load = useCallback(
-        async (nextPeriod: Period): Promise<void> => {
-            const call = ++latest.current;
-            const query = new URLSearchParams({
-                period: nextPeriod,
-                top_page: String(pages.current.top),
-                slow_page: String(pages.current.slow),
-            });
-
-            try {
-                const [answer, reorder] = await Promise.all([
-                    request<AdminOverview>(`/admin/overview?${query.toString()}`),
-                    request<{ total: number }>('/specialist/stock?low=1'),
-                ]);
-
-                if (call === latest.current) {
-                    setOverview(answer);
-                    setToReorder(reorder.total);
+        () =>
+            request<AdminDashboard>('/admin/dashboard')
+                .then((answer) => {
+                    setDashboard(answer);
                     setError(null);
-                }
-            } catch (caught) {
-                if (call === latest.current) {
-                    setError(loadErrorMessage(caught, 'The dashboard could not be loaded.'));
-                }
-            } finally {
-                if (call === latest.current) {
-                    setLoadingSales(false);
-                }
-            }
-        },
+                })
+                .catch((caught) => setError(loadErrorMessage(caught, 'The dashboard could not be loaded.'))),
         [request],
     );
 
+    // The bell's count is fresh every time she comes back (from Notifications too).
     useFocusEffect(
         useCallback(() => {
-            void load(period);
+            void load();
             refreshNotifications().catch(() => undefined);
-            // The period is loaded when it is chosen; coming back keeps it.
-            // eslint-disable-next-line react-hooks/exhaustive-deps
         }, [load, refreshNotifications]),
     );
 
     const pullToRefresh = async (): Promise<void> => {
         setRefreshing(true);
-        await load(period);
+        await Promise.all([load(), refreshNotifications().catch(() => undefined)]);
         setRefreshing(false);
     };
 
-    const choosePeriod = (next: Period): void => {
-        if (next === period) {
+    const findOrder = async (): Promise<void> => {
+        const number = typed.trim().replace(/^#/, '');
+
+        if (number === '' || searching) {
             return;
         }
 
-        pages.current = { top: 1, slow: 1 };
-        setPeriod(next);
-        setLoadingSales(true);
-        void load(next);
-    };
+        setSearching(true);
+        setNotFound(null);
 
-    const turnPage = (which: 'top' | 'slow', page: number): void => {
-        pages.current = { ...pages.current, [which]: page };
-        setLoadingSales(true);
-        void load(period);
+        try {
+            const found = await request<{ id: number }>(`/admin/purchase-orders/find?number=${encodeURIComponent(number)}`);
+            setViewing(found.id);
+            setTyped('');
+        } catch (caught) {
+            setNotFound(actionError(caught, 'The order could not be looked up. Try again.'));
+        } finally {
+            setSearching(false);
+        }
     };
 
     const askUnlock = async (account: LockedAccount): Promise<void> => {
+        // The confirm box and the tick show over the page, not over a sheet.
+        setSheet(null);
+
         const yes = await confirm({
             title: `Unlock ${account.name}?`,
             message: 'Check that it is really them first.',
@@ -136,370 +130,527 @@ export default function AdminHomeScreen() {
         }
 
         try {
-            const result = await request<{ unlocked: boolean; message: string }>(`/admin/locked-accounts/${account.id}/unlock`, {
+            const result = await request<{
+                unlocked: boolean;
+                message: string;
+            }>(`/admin/locked-accounts/${account.id}/unlock`, {
                 method: 'POST',
             });
-
             showDone(result.unlocked ? 'Account unlocked' : 'Already unlocked');
         } catch (caught) {
-            setBar({ type: 'error', message: actionError(caught, 'The account was not unlocked. Try again.') });
+            setBar({
+                type: 'error',
+                message: actionError(caught, 'The account was not unlocked. Try again.'),
+            });
         } finally {
-            void load(period);
+            void load();
         }
     };
 
-    const today = new Intl.DateTimeFormat('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date());
-    const locked = overview?.locked_accounts ?? [];
-    const deliveries = overview?.deliveries;
-    const sales = overview?.sales;
-    const periodWords = PERIODS.find((option) => option.value === period)?.words ?? '';
+    const deliveries = dashboard?.deliveries;
+    const reorder = dashboard?.reorder;
+    const backOrders = dashboard?.back_orders;
+    const locked = dashboard?.locked_accounts ?? [];
+    const late = (deliveries?.orders ?? []).filter((order) => order.is_late);
+    const soldOut = (reorder?.products ?? []).filter((product) => product.out_of_stock_count > 0);
+    const shownProducts = (reorder?.products ?? []).filter((product) => product.product_name.toLowerCase().includes(productSearch.trim().toLowerCase()));
+    const firstName = (user?.name ?? '').split(' ')[0];
+    // View all opens the tab the oldest late order is in.
+    const lateTab = late[0] && late[0].quantity_received > 0 ? 'ongoing' : 'coming';
 
     return (
         <View className="flex-1 bg-page">
+            {isFocused && <StatusBar style="light" />}
             <ScrollView
-                className="flex-1 bg-page"
-                contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32, paddingHorizontal: 16, gap: 16 }}
+                className="flex-1"
+                contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
+                keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
-                <View className="rounded-3xl bg-brand px-5 py-5">
-                    <View className="flex-row items-start justify-between gap-3">
-                        <View className="flex-1">
-                            <Text className="font-sans-semibold text-xs uppercase tracking-wide text-blue-100">STI PROWARE · School Admin</Text>
-                            <Text className="mt-1 font-sans-bold text-2xl text-white">Welcome, {user?.name.split(' ')[0]}</Text>
-                            <Text className="mt-0.5 font-sans text-sm leading-5 text-blue-50">{today} · eStore orders, stock and sales.</Text>
+                {/* The navy top: logo, greeting, the initials (My Account) and the Order # search. */}
+                <View
+                    style={{
+                        backgroundColor: NAVY,
+                        paddingTop: insets.top + 6,
+                    }}
+                    className="px-4 pb-4"
+                >
+                    <View className="flex-row items-center gap-2.5">
+                        <View className="h-[42px] w-[42px] items-center justify-center overflow-hidden rounded-[10px]" style={{ backgroundColor: YELLOW }}>
+                            <Image source={require('../../assets/sti-logo.png')} style={{ width: 37, height: 38 }} resizeMode="contain" />
                         </View>
+                        <View className="flex-1">
+                            <Text numberOfLines={1} className="font-sans-bold text-lg leading-6 text-white">
+                                {greeting()}
+                                {firstName ? `, ${firstName}` : ''}
+                            </Text>
+                            <Text className="font-sans text-xs text-slate-300">Deliveries, stock and collections</Text>
+                        </View>
+                        {/* The bell, the same as the buyer side's Home: a red count while notices are unread. */}
                         <Pressable
                             onPress={() => router.push('/notifications')}
                             accessibilityRole="button"
                             accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-                            className="h-11 w-11 items-center justify-center rounded-2xl bg-white/15"
+                            hitSlop={6}
+                            className="h-10 w-10 items-center justify-center rounded-full active:bg-white/15"
                         >
-                            <Bell size={22} color="#ffffff" />
+                            <Bell size={23} color="#ffffff" />
                             {unreadCount > 0 && (
-                                <View className="absolute -right-1 -top-1 min-w-5 items-center rounded-full border-2 border-brand bg-red-500 px-1">
+                                <View
+                                    className="absolute right-0 top-0 min-w-[18px] items-center rounded-full border-2 bg-red-500 px-1"
+                                    style={{ borderColor: NAVY }}
+                                >
                                     <Text className="font-sans-bold text-[10px] text-white">{unreadCount > 99 ? '99+' : unreadCount}</Text>
                                 </View>
                             )}
                         </Pressable>
+                        <Pressable
+                            onPress={() => router.push('/admin-account')}
+                            accessibilityRole="button"
+                            accessibilityLabel={`My Account${user?.name ? `, ${user.name}` : ''}`}
+                            hitSlop={6}
+                            className="h-[42px] w-[42px] items-center justify-center rounded-full active:opacity-70"
+                            style={{ backgroundColor: YELLOW }}
+                        >
+                            <Text className="font-sans-bold text-[15px]" style={{ color: NAVY }}>
+                                {initials(user?.name ?? '')}
+                            </Text>
+                        </Pressable>
                     </View>
+
+                    <View
+                        className="mt-3.5 h-12 flex-row items-center gap-2.5 rounded-xl bg-white px-3.5"
+                        style={{
+                            borderWidth: 2,
+                            borderColor: notFound ? '#ef4444' : '#ffffff',
+                        }}
+                    >
+                        <Search size={19} color="#94a3b8" />
+                        <TextInput
+                            value={typed}
+                            onChangeText={(text) => {
+                                setTyped(text);
+                                setNotFound(null);
+                            }}
+                            onSubmitEditing={() => void findOrder()}
+                            placeholder="Type the Order #"
+                            placeholderTextColor="#94a3b8"
+                            keyboardType="number-pad"
+                            returnKeyType="search"
+                            maxLength={40}
+                            accessibilityLabel="Type the Order #"
+                            className="h-11 flex-1 font-sans text-[15px] text-slate-900"
+                        />
+                        {searching ? (
+                            <ActivityIndicator size="small" color={NAVY} />
+                        ) : (
+                            typed !== '' && (
+                                <Pressable
+                                    onPress={() => {
+                                        setTyped('');
+                                        setNotFound(null);
+                                    }}
+                                    accessibilityLabel="Clear"
+                                    hitSlop={10}
+                                >
+                                    <X size={18} color="#64748b" />
+                                </Pressable>
+                            )
+                        )}
+                    </View>
+                    {notFound && <Text className="mt-2 font-sans-bold text-[13px] text-red-300">{notFound}</Text>}
                 </View>
 
-                {error && <LoadError message={error} onRetry={() => load(period)} className="" compact={overview !== null} />}
+                <View className="gap-3.5 p-3.5">
+                    {error && dashboard !== null && <LoadError message={error} onRetry={load} className="" compact />}
 
-                {overview === null ? (
-                    !error && <LoadingState />
-                ) : (
-                    <>
-                        {locked.length > 0 && (
-                            <View className="gap-3 rounded-3xl border border-red-200 bg-red-50 p-4">
-                                <View className="flex-row items-center gap-2">
-                                    <LockKeyhole size={18} color="#991b1b" />
-                                    <Text className="font-sans-bold text-base text-red-800">
-                                        {locked.length === 1 ? `${locked[0].role_label} account locked` : 'Staff accounts locked'}
-                                    </Text>
+                    {dashboard === null ? (
+                        error ? (
+                            <LoadError message={error} onRetry={load} className="" />
+                        ) : (
+                            <SkeletonCards />
+                        )
+                    ) : (
+                        <>
+                            <View className="gap-2">
+                                <BigFigure
+                                    label="Delayed deliveries"
+                                    value={deliveries!.delayed === 0 ? 'None' : count(deliveries!.delayed, 'order', 'orders')}
+                                    detail={`of ${deliveries!.awaiting.toLocaleString('en-PH')} awaiting`}
+                                    onPress={() =>
+                                        router.push({
+                                            pathname: '/admin-orders',
+                                            params: { tab: lateTab },
+                                        })
+                                    }
+                                    accessibilityLabel="Delayed deliveries, open Orders"
+                                />
+                                <View className="flex-row gap-2">
+                                    <SmallFigure
+                                        label="Out of stock"
+                                        tone="red"
+                                        value={reorder!.out_of_stock === 0 ? 'None' : count(reorder!.out_of_stock, 'product', 'products')}
+                                        detail={reorder!.out_of_stock === 0 ? 'all in stock' : 'sold-out variant'}
+                                        onPress={() => setSheet('out')}
+                                    />
+                                    <SmallFigure
+                                        label="Reorder now"
+                                        tone="amber"
+                                        value={reorder!.low === 0 ? 'None' : count(reorder!.low, 'product', 'products')}
+                                        detail={reorder!.low === 0 ? 'none running low' : 'running low'}
+                                        onPress={() => setSheet('reorder')}
+                                    />
+                                    <SmallFigure
+                                        label="Back orders"
+                                        tone="blue"
+                                        value={backOrders!.pieces === 0 ? 'None' : count(backOrders!.pieces, 'pc', 'pcs')}
+                                        detail={backOrders!.buyers === 0 ? 'no one waiting' : `${count(backOrders!.buyers, 'buyer', 'buyers')} waiting`}
+                                        onPress={() => setSheet('back')}
+                                    />
                                 </View>
-                                <Text className="font-sans text-sm leading-5 text-red-900">
-                                    5 wrong passwords were typed in a row. A locked account opens by itself after 15 minutes, or you can unlock it now when its owner asks you.
-                                </Text>
-                                {locked.map((account) => (
-                                    <View key={account.id} className="gap-2 rounded-2xl border border-red-200 bg-white p-3.5">
-                                        <View>
-                                            <Text className="font-sans-bold text-sm text-slate-900">{account.name}</Text>
-                                            <Text className="font-sans text-xs text-slate-500">
-                                                {account.email} · {account.role_label}
-                                            </Text>
-                                            <Text className="mt-1 font-sans-bold text-xs text-red-700">Locked until {formatDateTime(account.locked_until)}</Text>
-                                            {account.locks_today >= 3 && (
-                                                <View className="mt-1 flex-row items-center gap-1">
-                                                    <TriangleAlert size={13} color="#b91c1c" />
-                                                    <Text className="flex-1 font-sans-bold text-xs text-red-700">
-                                                        Locked {account.locks_today} times today: someone may be guessing the password.
-                                                    </Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                        <Pressable
-                                            onPress={() => void askUnlock(account)}
-                                            accessibilityRole="button"
-                                            className="flex-row items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-2.5"
-                                        >
-                                            <LockOpen size={16} color="#047857" />
-                                            <Text className="font-sans-bold text-sm text-emerald-700">Unlock</Text>
-                                        </Pressable>
-                                    </View>
-                                ))}
                             </View>
-                        )}
 
-                        {deliveries && (
-                            <View className="gap-2.5">
-                                <View className="flex-row items-baseline justify-between gap-2 px-1">
-                                    <Text className="font-sans-bold text-xs uppercase tracking-wide text-slate-700">eStore Orders</Text>
-                                    <Text className="font-sans text-xs text-slate-400">Tap one to see its orders.</Text>
+                            {/* Only when a staff account is locked: plain rows (the user's pick). */}
+                            {locked.length > 0 && (
+                                <View>
+                                    <SectionTitle
+                                        title={locked.length === 1 ? 'Locked account' : 'Locked accounts'}
+                                        count={locked.length === 1 ? null : locked.length}
+                                        onViewAll={locked.length > LOCKED_SHOWN ? () => setSheet('locked') : null}
+                                    />
+                                    <View className="gap-2">
+                                        {locked.slice(0, LOCKED_SHOWN).map((account) => (
+                                            <LockedRow key={account.id} account={account} onUnlock={() => void askUnlock(account)} />
+                                        ))}
+                                    </View>
                                 </View>
-                                {DELIVERY_TABS.map((option) => {
-                                    const late = option.value === 'completed' ? 0 : deliveries.counts[`${option.value}_late` as 'coming_late' | 'ongoing_late'];
+                            )}
+
+                            <View>
+                                <SectionTitle
+                                    title="Late deliveries"
+                                    count={null}
+                                    onViewAll={
+                                        late.length > 0
+                                            ? () =>
+                                                  router.push({
+                                                      pathname: '/admin-orders',
+                                                      params: { tab: lateTab },
+                                                  })
+                                            : null
+                                    }
+                                />
+                                {late.length === 0 ? (
+                                    <View className="items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-6">
+                                        <CircleCheck size={24} color="#059669" />
+                                        <Text className="font-sans-bold text-sm text-slate-900">No late deliveries.</Text>
+                                        <Text className="text-center font-sans text-[12.5px] text-slate-500">
+                                            Orders not complete after {deliveries!.late_days} days are listed here.
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <View className="gap-2">
+                                        {late.slice(0, LATE_SHOWN).map((order) => (
+                                            <Pressable
+                                                key={order.id}
+                                                onPress={() => setViewing(order.id)}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Order ${order.order_number ?? ''}, ${order.quantity_received} of ${order.quantity_ordered} pieces received`}
+                                                className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 active:bg-slate-50"
+                                            >
+                                                <View className="flex-1">
+                                                    <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
+                                                        {order.order_number ? `Order #${order.order_number}` : 'No Order #'}
+                                                    </Text>
+                                                    <Text className="font-sans text-[12.5px] text-slate-500">Ordered {formatDate(order.date_ordered)}</Text>
+                                                </View>
+                                                <Text className="font-sans-bold text-sm text-slate-900">
+                                                    {order.quantity_received.toLocaleString('en-PH')} of {order.quantity_ordered.toLocaleString('en-PH')} pcs
+                                                </Text>
+                                                <ChevronRight size={18} color="#94a3b8" />
+                                            </Pressable>
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
+                        </>
+                    )}
+                </View>
+            </ScrollView>
+
+            {/* The pages, always in reach at the bottom (no Dashboard button: Back returns here). */}
+            <View className="absolute bottom-0 left-0 right-0 flex-row border-t border-slate-200 bg-white pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
+                <BarButton icon={<ClipboardList size={22} color={NAVY} />} label="Orders" to="/admin-orders" />
+                <BarButton icon={<Truck size={22} color={NAVY} />} label="Stock In" to="/admin-stock-in" />
+                <BarButton icon={<ReceiptText size={22} color={NAVY} />} label="Payments" to="/admin-payments" />
+                <BarButton icon={<UserRound size={22} color={NAVY} />} label="Profile" to="/admin-account" />
+            </View>
+
+            {bar && <UndoBar bar={bar} onClose={() => setBar(null)} bottom={insets.bottom + 84} />}
+
+            {dashboard && (
+                <>
+                    <BottomSheet
+                        plain
+                        open={sheet === 'out'}
+                        onClose={() => setSheet(null)}
+                        title="Out of stock"
+                        subtitle={`${count(soldOut.length, 'product', 'products')} with a sold-out size`}
+                        footer={
+                            <SheetLink
+                                label="Open Stock"
+                                onPress={() => {
+                                    setSheet(null);
+                                    router.push({
+                                        pathname: '/admin-stock',
+                                        params: { low: '1' },
+                                    });
+                                }}
+                            />
+                        }
+                    >
+                        {soldOut.length === 0 ? (
+                            <EmptyLine text="Every product has stock." />
+                        ) : (
+                            <View>
+                                {soldOut.map((product, index) => {
+                                    const sizes = product.variants.filter((variant) => variant.left <= 0 && variant.label).map((variant) => variant.label);
 
                                     return (
-                                        <Pressable
-                                            key={option.value}
-                                            onPress={() => router.navigate({ pathname: '/admin-orders', params: { tab: option.value } })}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={`${option.label}, ${deliveries.counts[option.value]}`}
-                                            className={`flex-row items-center gap-3 rounded-3xl border p-4 ${tileTone[option.tone].box}`}
-                                        >
-                                            <View className="flex-1">
-                                                <Text className="font-sans-bold text-[11px] uppercase tracking-wide text-slate-600">{option.label}</Text>
-                                                <Text className={`font-sans-bold text-2xl ${tileTone[option.tone].count}`}>
-                                                    {deliveries.counts[option.value].toLocaleString('en-PH')}
+                                        <SheetRow
+                                            key={product.product_id}
+                                            first={index === 0}
+                                            title={product.product_name}
+                                            detail={sizes.join(', ')}
+                                            right={
+                                                <Text className="font-sans-bold text-xs text-red-700">
+                                                    {product.variants_count === 1 && sizes.length === 0
+                                                        ? 'Out of stock'
+                                                        : count(product.out_of_stock_count, 'size out', 'sizes out')}
                                                 </Text>
-                                                <Text className="font-sans text-xs text-slate-600">
-                                                    {option.hint}
-                                                    {late > 0 ? <Text className="font-sans-bold text-red-700">{` · ${late} late (not complete after ${deliveries.late_days} days)`}</Text> : null}
-                                                </Text>
-                                            </View>
-                                            <ChevronRight size={18} color="#64748b" />
-                                        </Pressable>
+                                            }
+                                        />
                                     );
                                 })}
                             </View>
                         )}
+                    </BottomSheet>
 
-                        {toReorder !== null && (
-                            <View className="gap-2.5">
-                                <View className="flex-row items-baseline justify-between gap-2 px-1">
-                                    <Text className="font-sans-bold text-xs uppercase tracking-wide text-slate-700">Stock</Text>
-                                    <Text className="font-sans text-xs text-slate-400">Tap to see each size.</Text>
-                                </View>
-                                <Pressable
-                                    onPress={() => router.navigate({ pathname: '/admin-stock', params: { low: toReorder > 0 ? '1' : '0' } })}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Reorder now, ${toReorder}`}
-                                    className={`flex-row items-center gap-3 rounded-3xl border p-4 ${toReorder > 0 ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}
-                                >
-                                    <View className="flex-1">
-                                        <Text className="font-sans-bold text-[11px] uppercase tracking-wide text-slate-600">Reorder now</Text>
-                                        <Text className={`font-sans-bold text-2xl ${toReorder > 0 ? 'text-amber-800' : 'text-emerald-800'}`}>
-                                            {toReorder.toLocaleString('en-PH')}
-                                        </Text>
-                                        <Text className="font-sans text-xs text-slate-600">
-                                            {toReorder === 0
-                                                ? 'Every size is above its Reorder Point.'
-                                                : `${toReorder === 1 ? 'product has' : 'products have'} a size at its Reorder Point or out of stock, with a suggested order.`}
-                                        </Text>
-                                    </View>
-                                    <ChevronRight size={18} color="#64748b" />
+                    <BottomSheet
+                        plain
+                        open={sheet === 'reorder'}
+                        onClose={() => {
+                            setSheet(null);
+                            setProductSearch('');
+                        }}
+                        title="Products to Reorder"
+                        subtitle="Each with a suggested order, the largest first"
+                        footer={null}
+                    >
+                        <View className="h-11 flex-row items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3">
+                            <Search size={17} color="#94a3b8" />
+                            <TextInput
+                                value={productSearch}
+                                onChangeText={setProductSearch}
+                                placeholder="Search product"
+                                placeholderTextColor="#94a3b8"
+                                maxLength={100}
+                                autoCorrect={false}
+                                className="h-11 flex-1 font-sans text-sm text-slate-900"
+                            />
+                            {productSearch !== '' && (
+                                <Pressable onPress={() => setProductSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
+                                    <X size={17} color="#64748b" />
                                 </Pressable>
-                            </View>
-                        )}
-
-                        {sales && (
-                            <View className="gap-3 rounded-3xl border border-slate-200 bg-white p-4">
-                                <View>
-                                    <Text className="font-sans-bold text-lg text-slate-900">Sales</Text>
-                                    <Text className="mt-0.5 font-sans text-xs leading-5 text-slate-500">
-                                        What students and STI staff bought (counted once their items are released to them), and what is not selling ·{' '}
-                                        {formatDate(sales.from)} to {formatDate(sales.to)}.
-                                    </Text>
-                                </View>
-
-                                <View className="flex-row flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                                    {PERIODS.map((option) => (
-                                        <Pressable
-                                            key={option.value}
-                                            onPress={() => choosePeriod(option.value)}
-                                            accessibilityRole="button"
-                                            accessibilityState={{ selected: option.value === period }}
-                                            className={`flex-1 items-center rounded-lg px-1 py-2 ${option.value === period ? 'bg-brand' : ''}`}
-                                        >
-                                            <Text className={`font-sans-bold text-xs ${option.value === period ? 'text-white' : 'text-slate-600'}`}>{option.label}</Text>
-                                        </Pressable>
-                                    ))}
-                                </View>
-
-                                <View className={`gap-2.5 ${loadingSales ? 'opacity-50' : ''}`}>
-                                    <View className="flex-row gap-2.5">
-                                        <SalesNumber label="Pieces Sold" value={sales.totals.pieces.toLocaleString('en-PH')} note={`Pieces released to buyers ${periodWords}`} />
-                                        <SalesNumber label="Total Sales" value={formatPeso(sales.totals.price_centavos)} note="What buyers paid at the cashier for those pieces" />
-                                    </View>
-                                    <View className="flex-row gap-2.5">
-                                        <SalesNumber
-                                            label="Best Seller"
-                                            value={sales.totals.best?.product_name ?? 'None yet'}
-                                            note={
-                                                sales.totals.best
-                                                    ? `${sales.totals.best.pieces.toLocaleString('en-PH')} ${sales.totals.best.pieces === 1 ? 'pc' : 'pcs'} sold${sales.totals.best.top_variant_label ? ` · most sold size/color: ${sales.totals.best.top_variant_label}` : ''}`
-                                                    : `Nothing was released to buyers ${periodWords}`
-                                            }
-                                            tone="green"
-                                            small
-                                        />
-                                        <SalesNumber
-                                            label="Not Selling"
-                                            value={`${sales.not_selling.total} ${sales.not_selling.total === 1 ? 'product' : 'products'}`}
-                                            note={`${sales.totals.not_selling_pieces.toLocaleString('en-PH')} pcs in stock with no sale in the last ${sales.slow_days} days`}
-                                            tone="amber"
-                                        />
-                                    </View>
-                                </View>
-
-                                <View className="flex-row border-b border-slate-200">
-                                    {(
-                                        [
-                                            { value: 'top', label: 'Best Sellers', count: sales.top_sellers.total, countClass: 'bg-blue-100 text-blue-800' },
-                                            { value: 'slow', label: 'Not Selling', count: sales.not_selling.total, countClass: 'bg-amber-100 text-amber-800' },
-                                        ] as const
-                                    ).map((option) => (
-                                        <Pressable
-                                            key={option.value}
-                                            onPress={() => setList(option.value)}
-                                            accessibilityRole="tab"
-                                            accessibilityState={{ selected: list === option.value }}
-                                            className={`-mb-px flex-row items-center gap-1.5 border-b-[3px] px-3 py-2.5 ${list === option.value ? 'border-brand' : 'border-transparent'}`}
-                                        >
-                                            <Text className={`font-sans-bold text-sm ${list === option.value ? 'text-brand' : 'text-slate-500'}`}>{option.label}</Text>
-                                            <Text className={`rounded-full px-2 py-0.5 font-sans-bold text-xs ${option.countClass}`}>{option.count.toLocaleString('en-PH')}</Text>
-                                        </Pressable>
-                                    ))}
-                                </View>
-
-                                {list === 'top' ? (
-                                    sales.top_sellers.data.length === 0 ? (
-                                        <Text className="py-8 text-center font-sans text-sm text-slate-500">Nothing was released to buyers {periodWords}.</Text>
-                                    ) : (
-                                        <View>
-                                            {sales.top_sellers.data.map((row, index) => (
-                                                <View key={row.product_id} className={`flex-row items-center gap-3 py-3 ${index > 0 ? 'border-t border-slate-100' : ''}`}>
-                                                    <View className={`h-9 w-9 items-center justify-center rounded-xl ${row.rank === 1 ? 'bg-amber-100' : 'bg-slate-100'}`}>
-                                                        <Text className={`font-sans-bold text-sm ${row.rank === 1 ? 'text-amber-800' : 'text-slate-600'}`}>{row.rank}</Text>
-                                                    </View>
-                                                    <View className="flex-1">
-                                                        <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
-                                                            {row.product_name}
-                                                        </Text>
-                                                        <Text className="font-sans text-xs text-slate-500">
-                                                            {formatPeso(row.price_total_centavos)} in sales
-                                                            {row.top_variant_label
-                                                                ? ` · most sold size/color: ${row.top_variant_label} (${row.top_variant_pieces} ${row.top_variant_pieces === 1 ? 'pc' : 'pcs'})`
-                                                                : ''}
-                                                        </Text>
-                                                    </View>
-                                                    <Text className="text-right">
-                                                        <Text className="font-sans-bold text-lg text-emerald-700">{row.pieces.toLocaleString('en-PH')}</Text>
-                                                        <Text className="font-sans-bold text-xs text-slate-500"> {row.pieces === 1 ? 'pc' : 'pcs'} sold</Text>
-                                                    </Text>
+                            )}
+                        </View>
+                        {shownProducts.length === 0 ? (
+                            <EmptyLine text={productSearch.trim() === '' ? 'No product needs reordering.' : `No product matches "${productSearch.trim()}".`} />
+                        ) : (
+                            <View>
+                                {shownProducts.map((product, index) => (
+                                    <SheetRow
+                                        key={product.product_id}
+                                        first={index === 0}
+                                        title={product.product_name}
+                                        detail={
+                                            product.variants_count > 1
+                                                ? `${product.variants_count} sizes${product.out_of_stock_count > 0 ? ` · ${product.out_of_stock_count} out of stock` : ''}`
+                                                : product.out_of_stock_count > 0
+                                                  ? 'Out of stock'
+                                                  : `${product.variants[0]?.left ?? 0} left`
+                                        }
+                                        right={
+                                            product.suggested > 0 ? (
+                                                <View className="items-end">
+                                                    <Text className="font-sans-bold text-sm text-slate-900">{count(product.suggested, 'pc', 'pcs')}</Text>
+                                                    <Text className="font-sans text-[11px] text-slate-500">suggested</Text>
                                                 </View>
-                                            ))}
-                                        </View>
-                                    )
-                                ) : (
-                                    <>
-                                        <Text className="font-sans text-xs leading-5 text-slate-500">
-                                            In stock, arrived at least {sales.slow_days} days ago, and nothing sold in the last {sales.slow_days} days (the Specialist&apos;s
-                                            slow-moving items). The longest without a sale first.
-                                        </Text>
-                                        {sales.not_selling.data.length === 0 ? (
-                                            <Text className="py-8 text-center font-sans-semibold text-sm text-emerald-700">
-                                                Every product in stock sold something in the last {sales.slow_days} days.
-                                            </Text>
-                                        ) : (
-                                            <View>
-                                                {sales.not_selling.data.map((row, index) => (
-                                                    <View key={row.product_id} className={`flex-row items-center gap-3 py-3 ${index > 0 ? 'border-t border-slate-100' : ''}`}>
-                                                        <View className="flex-1">
-                                                            <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
-                                                                {row.product_name}
-                                                            </Text>
-                                                            <Text className="font-sans text-xs text-slate-500">
-                                                                {row.stock_pieces.toLocaleString('en-PH')} {row.stock_pieces === 1 ? 'pc' : 'pcs'} in stock ·{' '}
-                                                                {row.last_sold_at ? `last sold ${formatDateTime(row.last_sold_at)}` : `arrived ${formatDateTime(row.first_arrived_at)}`}
-                                                            </Text>
-                                                        </View>
-                                                        <Text className="rounded-full bg-amber-100 px-2.5 py-1 font-sans-bold text-xs text-amber-800">
-                                                            {row.last_sold_at ? `No sale for ${row.days_without_sale} days` : 'Never sold'}
-                                                        </Text>
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        )}
-                                    </>
-                                )}
-
-                                <Pager
-                                    page={list === 'top' ? sales.top_sellers : sales.not_selling}
-                                    busy={loadingSales}
-                                    onPage={(page) => turnPage(list, page)}
-                                />
+                                            ) : (
+                                                <Text className="font-sans text-xs text-slate-500">On order</Text>
+                                            )
+                                        }
+                                    />
+                                ))}
                             </View>
                         )}
-                    </>
-                )}
-            </ScrollView>
-            {bar && <UndoBar bar={bar} onClose={() => setBar(null)} />}
-        </View>
-    );
-}
+                    </BottomSheet>
 
-/** One of the four numbers at the top of the Sales box. */
-function SalesNumber({
-    label,
-    value,
-    note,
-    tone = 'plain',
-    small = false,
-}: {
-    label: string;
-    value: string;
-    note: string;
-    tone?: 'plain' | 'green' | 'amber';
-    small?: boolean;
-}) {
-    const box = tone === 'green' ? 'border-emerald-200 bg-emerald-50' : tone === 'amber' ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white';
+                    <BottomSheet
+                        plain
+                        open={sheet === 'back'}
+                        onClose={() => setSheet(null)}
+                        title="Back Orders"
+                        subtitle={
+                            backOrders!.pieces === 0
+                                ? 'No one is waiting for stock'
+                                : `${count(backOrders!.pieces, 'pc', 'pcs')} · ${count(backOrders!.buyers, 'buyer', 'buyers')} waiting for stock`
+                        }
+                        footer={null}
+                    >
+                        {backOrders!.items.length === 0 ? (
+                            <EmptyLine text="No buyer is waiting for stock." />
+                        ) : (
+                            <View>
+                                {backOrders!.items.map((item, index) => (
+                                    <SheetRow
+                                        key={item.variant_id}
+                                        first={index === 0}
+                                        title={item.product_name}
+                                        detail={`${item.variant_label ? `${item.variant_label} · ` : ''}${count(item.buyers, 'buyer', 'buyers')}`}
+                                        right={<Text className="font-sans-bold text-sm text-slate-900">{count(item.pieces, 'pc', 'pcs')}</Text>}
+                                    />
+                                ))}
+                            </View>
+                        )}
+                    </BottomSheet>
 
-    return (
-        <View className={`flex-1 rounded-2xl border px-3.5 py-3 ${box}`}>
-            <Text className="font-sans-bold text-[11px] uppercase tracking-wide text-slate-500">{label}</Text>
-            <Text numberOfLines={2} className={`mt-1 font-sans-bold text-slate-900 ${small ? 'text-base' : 'text-xl'}`}>
-                {value}
-            </Text>
-            <Text className="mt-1 font-sans text-[11px] leading-4 text-slate-500">{note}</Text>
-        </View>
-    );
-}
-
-/** Previous / Next for a Sales list, 5 at a time, as on the website. */
-function Pager({ page, busy, onPage }: { page: Page<unknown>; busy: boolean; onPage: (page: number) => void }) {
-    if (page.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <View className="flex-row items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <PagerButton label="Previous" disabled={busy || page.current_page <= 1} onPress={() => onPage(page.current_page - 1)} back />
-            {busy ? (
-                <ActivityIndicator color="#0D6EFD" />
-            ) : (
-                <Text className="font-sans text-xs text-slate-500">
-                    Page {page.current_page} of {page.last_page}
-                </Text>
+                    <BottomSheet
+                        plain
+                        open={sheet === 'locked'}
+                        onClose={() => setSheet(null)}
+                        title="Locked accounts"
+                        subtitle={`${count(locked.length, 'staff account', 'staff accounts')} · 5 wrong passwords each`}
+                        footer={null}
+                    >
+                        <View>
+                            {locked.map((account, index) => (
+                                <SheetRow
+                                    key={account.id}
+                                    first={index === 0}
+                                    title={account.name}
+                                    detail={`${account.role_label} · opens by itself at ${formatClock(account.locked_until)}`}
+                                    right={<UnlockButton onPress={() => void askUnlock(account)} />}
+                                />
+                            ))}
+                        </View>
+                    </BottomSheet>
+                </>
             )}
-            <PagerButton label="Next" disabled={busy || page.current_page >= page.last_page} onPress={() => onPage(page.current_page + 1)} />
+
+            <PurchaseOrderSheet purchaseOrderId={viewing} onClose={() => setViewing(null)} onChanged={() => void load()} />
         </View>
     );
 }
 
-function PagerButton({ label, disabled, onPress, back = false }: { label: string; disabled: boolean; onPress: () => void; back?: boolean }) {
+function SectionTitle({ title, count: total, onViewAll }: { title: string; count: number | null; onViewAll: (() => void) | null }) {
+    return (
+        <View className="min-h-8 flex-row items-center justify-between px-0.5 pb-2">
+            <View className="flex-row items-center gap-2">
+                <Text className="font-sans-bold text-[15px] text-slate-900">{title}</Text>
+                {total !== null && <Text className="rounded-full bg-slate-200 px-2 py-0.5 font-sans-bold text-xs text-slate-700">{total}</Text>}
+            </View>
+            {onViewAll && (
+                <Pressable
+                    onPress={onViewAll}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View all ${title.toLowerCase()}`}
+                    className="h-8 justify-center rounded-lg border border-slate-200 bg-white px-3 active:bg-slate-100"
+                >
+                    <Text className="font-sans-bold text-[13px] text-slate-900">View all</Text>
+                </Pressable>
+            )}
+        </View>
+    );
+}
+
+function LockedRow({ account, onUnlock }: { account: LockedAccount; onUnlock: () => void }) {
+    return (
+        <View className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3">
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-red-50">
+                <LockKeyhole size={18} color="#dc2626" />
+            </View>
+            <View className="min-w-0 flex-1">
+                <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
+                    {account.name}
+                </Text>
+                <Text numberOfLines={1} className="font-sans text-[12.5px] text-slate-500">
+                    {account.role_label} · opens by itself at {formatClock(account.locked_until)}
+                </Text>
+            </View>
+            <UnlockButton onPress={onUnlock} />
+        </View>
+    );
+}
+
+function UnlockButton({ onPress }: { onPress: () => void }) {
     return (
         <Pressable
             onPress={onPress}
-            disabled={disabled}
             accessibilityRole="button"
-            accessibilityLabel={`${label} products`}
-            className={`flex-row items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 ${disabled ? 'opacity-40' : ''}`}
+            className="h-9 justify-center rounded-lg border border-slate-200 bg-white px-3.5 active:bg-slate-100"
         >
-            {back && <ChevronLeft size={15} color="#334155" />}
-            <Text className="font-sans-bold text-sm text-slate-700">{label}</Text>
-            {!back && <ChevronRight size={15} color="#334155" />}
+            <Text className="font-sans-bold text-[13px] text-slate-900">Unlock</Text>
+        </Pressable>
+    );
+}
+
+function SheetRow({ title, detail, right, first }: { title: string; detail: string; right: ReactNode; first: boolean }) {
+    return (
+        <View className={`flex-row items-center gap-3 py-3 ${first ? '' : 'border-t border-slate-100'}`}>
+            <View className="min-w-0 flex-1">
+                <Text numberOfLines={1} className="font-sans-bold text-sm text-slate-900">
+                    {title}
+                </Text>
+                {detail !== '' && (
+                    <Text numberOfLines={2} className="font-sans text-xs text-slate-500">
+                        {detail}
+                    </Text>
+                )}
+            </View>
+            {right}
+        </View>
+    );
+}
+
+function SheetLink({ label, onPress }: { label: string; onPress: () => void }) {
+    return (
+        <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            className="h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white active:bg-slate-100"
+        >
+            <Text className="px-1 font-sans-bold text-[15px] text-slate-900">{label}</Text>
+        </Pressable>
+    );
+}
+
+function EmptyLine({ text }: { text: string }) {
+    return (
+        <View className="flex-row items-center gap-2 py-3">
+            <CircleCheck size={18} color="#059669" />
+            <Text className="font-sans text-sm text-slate-600">{text}</Text>
+        </View>
+    );
+}
+
+function BarButton({ icon, label, to }: { icon: ReactNode; label: string; to: Href }) {
+    return (
+        <Pressable onPress={() => router.push(to)} accessibilityRole="button" className="flex-1 items-center gap-1 py-1 active:opacity-60">
+            {icon}
+            <Text className="font-sans-bold text-xs" style={{ color: NAVY }}>
+                {label}
+            </Text>
         </Pressable>
     );
 }

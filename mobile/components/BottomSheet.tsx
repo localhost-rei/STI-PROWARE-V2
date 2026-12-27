@@ -130,7 +130,7 @@ export default function BottomSheet({
 
                     <View
                         style={{ paddingBottom: insets.bottom + 12 }}
-                        className={`border-t border-slate-100 pt-3 ${plain ? 'px-4' : 'px-5'}`}
+                        className={`${footer ? 'border-t border-slate-100 pt-3' : ''} ${plain ? 'px-4' : 'px-5'}`}
                     >
                         {footer}
                     </View>

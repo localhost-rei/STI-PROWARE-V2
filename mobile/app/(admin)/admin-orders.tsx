@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
 import NoResults from '@/components/NoResults';
+import PageBack from '@/components/PageBack';
 import PurchaseOrderSheet, { DELIVERY_TABS, statusTone } from '@/components/PurchaseOrderSheet';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -121,11 +122,14 @@ export default function AdminOrdersScreen() {
             keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
         >
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">eStore Orders</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    Every eStore order uploaded, by how much has arrived. Tap one to see its items and Delivery History.
-                </Text>
+            <View className="flex-row items-start gap-3">
+                <PageBack />
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-2xl text-slate-900">eStore Orders</Text>
+                    <Text className="mt-1 font-sans text-sm text-slate-500">
+                        Every eStore order uploaded, by how much has arrived. Tap one to see its items and Delivery History.
+                    </Text>
+                </View>
             </View>
 
             <View className="gap-2">

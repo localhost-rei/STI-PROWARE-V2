@@ -8,6 +8,7 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Requests\FilterAdminDashboardRequest;
 use App\Models\PurchaseOrder;
 use App\Services\Auth\SignInLock;
+use App\Services\Dashboard\SchoolAdminDashboard;
 use App\Services\Dashboard\SchoolAdminOverview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,6 +32,34 @@ class OverviewController extends Controller
             ...$overview->all($request->tab(), $request->search(), $request->period()),
             'locked_accounts' => SignInLock::lockedFor($request->user()),
         ]);
+    }
+
+    /**
+     * The phone's Dashboard, the same figures as the website's dashboard:
+     * delayed deliveries, out of stock, reorder now, back orders and the
+     * collections, with the staff accounts locked after wrong passwords.
+     */
+    public function dashboard(Request $request): JsonResponse
+    {
+        return response()->json([
+            ...SchoolAdminDashboard::all(),
+            'locked_accounts' => SignInLock::lockedFor($request->user()),
+        ]);
+    }
+
+    /**
+     * The eStore order with this exact Order # (the Dashboard's search).
+     */
+    public function findOrder(Request $request): JsonResponse
+    {
+        $number = ltrim(trim((string) $request->query('number')), '#');
+        $order = $number === '' ? null : PurchaseOrder::query()->where('order_number', $number)->first();
+
+        if ($order === null) {
+            return response()->json(['message' => "No order matches #{$number}."], 404);
+        }
+
+        return response()->json(['id' => $order->id]);
     }
 
     /**
