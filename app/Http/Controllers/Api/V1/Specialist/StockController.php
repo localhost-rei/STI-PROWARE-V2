@@ -26,13 +26,13 @@ class StockController extends Controller
             'low' => ['nullable', 'boolean'],
         ]);
         $search = trim((string) ($validated['search'] ?? ''));
+        $matching = Product::query()->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"));
 
-        return response()->json(Product::query()
+        $products = (clone $matching)
             ->with('mainPhoto')
             ->withSum('variants', 'stock_on_hand')
             ->withSum('variants', 'held_pieces')
             ->withExists(['variants as has_variant_at_alert' => fn (Builder $variants) => $variants->atReorderPoint()])
-            ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"))
             ->when($request->boolean('low'), fn (Builder $query) => $query->lowOnStock())
             ->orderBy('name')
             ->orderBy('id')
@@ -51,7 +51,16 @@ class StockController extends Controller
                 'low_stock_alert_at' => $product->low_stock_alert_at,
                 'is_sold' => LowStockAlerts::isSold($product),
                 'is_low' => LowStockAlerts::isSold($product) && (bool) $product->getAttribute('has_variant_at_alert'),
-            ]));
+            ]);
+
+        // Both tabs' counts (All products, Reorder now), following the search.
+        return response()->json([
+            ...$products->toArray(),
+            'counts' => [
+                'all' => (clone $matching)->count(),
+                'low' => (clone $matching)->lowOnStock()->count(),
+            ],
+        ]);
     }
 
     /**

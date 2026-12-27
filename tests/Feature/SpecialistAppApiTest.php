@@ -210,10 +210,12 @@ test('the stock lookup finds products by name or low stock, and shows the websit
     $this->getJson(route('api.v1.specialist.stock.index', ['search' => 'umbrella']))
         ->assertJsonPath('data.0.name', 'STI Umbrella')
         ->assertJsonPath('data.0.stock_on_hand', 40)
+        ->assertJsonPath('counts', ['all' => 1, 'low' => 0])
         ->assertJsonCount(1, 'data');
     $this->getJson(route('api.v1.specialist.stock.index', ['low' => 1]))
         ->assertJsonPath('data.0.name', 'STI Ballpen')
         ->assertJsonPath('data.0.is_low', true)
+        ->assertJsonPath('counts', ['all' => 2, 'low' => 1])
         ->assertJsonCount(1, 'data');
 
     $app = $this->getJson(route('api.v1.specialist.stock.show', $ballpen))->assertOk()->json();
