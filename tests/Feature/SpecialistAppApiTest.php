@@ -137,6 +137,24 @@ test('the app shows the same items waiting for delivery and recorded deliveries 
         ->toBe($websiteRecorded)->toHaveCount(1);
 });
 
+test('Stock In on the app lists the waiting orders, then only the chosen order\'s items, as on the website', function () {
+    orderWith(['PRUM01-01' => 10], ['order_number' => '30801', 'date_ordered' => '2026-10-01']);
+    $newer = orderWith(['PRBP01-01' => 5, 'PRNB01-01' => 4], ['order_number' => '30802', 'date_ordered' => '2026-10-05']);
+    $specialist = User::factory()->specialist()->create();
+    $websiteItems = $this->actingAs($specialist)->getJson(route('purchase-orders.waiting-items', $newer))->json();
+    Sanctum::actingAs($specialist);
+
+    expect($this->getJson(route('api.v1.specialist.deliveries.waiting-orders'))->assertOk()->json('data.*.order_number'))
+        ->toBe(['30801', '30802']);
+    expect($this->getJson(route('api.v1.specialist.deliveries.waiting-orders', ['search' => '#802']))->json('data.*.order_number'))
+        ->toBe(['30802']);
+
+    $items = $this->getJson(route('api.v1.specialist.purchase-orders.waiting-items', $newer))->assertOk()->json();
+
+    expect($items)->toBe($websiteItems)
+        ->and(collect($items['groups'])->pluck('item_code')->all())->toBe(['PRBP01-01', 'PRNB01-01']);
+});
+
 test('the Specialist records a delivery on the app and the stock and order follow, as on the website', function () {
     $order = orderWith(['PRUM01-01' => 10], ['order_number' => '30801']);
     $umbrella = ProductVariant::factory()

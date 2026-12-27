@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Specialist\StockController;
 use App\Http\Controllers\Api\V1\Specialist\TaskController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\WishlistController;
+use App\Http\Controllers\PurchaseOrderDeliveryController;
 use App\Http\Middleware\UseRequestHostForPhotos;
 use Illuminate\Support\Facades\Route;
 
@@ -131,6 +132,9 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
     // School Admin (panel revision, 24 Nov 2026), on the same screens.
     Route::middleware(['auth:sanctum', 'role:specialist,school_admin'])->prefix('specialist')->name('specialist.')->group(function () {
         Route::get('deliveries/waiting', [DeliveryController::class, 'waiting'])->name('deliveries.waiting');
+        // Stock In by order, as on the website: choose the order, then only its items.
+        Route::get('deliveries/waiting-orders', [DeliveryController::class, 'waitingOrders'])->name('deliveries.waiting-orders');
+        Route::get('purchase-orders/{purchaseOrder}/waiting-items', [PurchaseOrderDeliveryController::class, 'waiting'])->whereNumber('purchaseOrder')->name('purchase-orders.waiting-items');
         Route::post('deliveries', [DeliveryController::class, 'store'])->name('deliveries.store');
 
         Route::get('stock', [StockController::class, 'index'])->name('stock.index');

@@ -90,6 +90,7 @@ function RootNavigator() {
             <Stack.Protected guard={isSpecialist || isSchoolAdmin}>
                 <Stack.Screen name="stock/[id]" />
                 <Stack.Screen name="record-delivery" />
+                <Stack.Screen name="record-delivery-order" />
             </Stack.Protected>
 
             {/* The cashier's records, which the School Admin also reads. */}

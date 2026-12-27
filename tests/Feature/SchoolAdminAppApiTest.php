@@ -144,6 +144,8 @@ test('the School Admin uses the stock lookup and records a delivery on the phone
 
     $this->getJson(route('api.v1.specialist.stock.index', ['low' => 1]))->assertOk()->assertJsonStructure(['data', 'total']);
     $this->getJson(route('api.v1.specialist.deliveries.waiting'))->assertOk();
+    $this->getJson(route('api.v1.specialist.deliveries.waiting-orders'))->assertOk()->assertJsonPath('data.0.id', $order->id);
+    $this->getJson(route('api.v1.specialist.purchase-orders.waiting-items', $order))->assertOk()->assertJsonPath('groups.0.item_code', 'PRUM01-01');
     $this->postJson(route('api.v1.specialist.deliveries.store'), [...papers(),
         'items' => [['purchase_order_item_id' => itemOf($order, 'PRUM01-01'), 'quantity_received' => 5]],
     ])->assertCreated();
