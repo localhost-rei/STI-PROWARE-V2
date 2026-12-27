@@ -786,6 +786,10 @@ export type ProductStockView = {
         name: string;
         has_options: boolean;
         stock_on_hand: number;
+        /** Pieces kept for buyers' orders not released yet. */
+        held_pieces?: number;
+        /** Pieces buyers can still order (on hand minus held). */
+        free_to_sell?: number;
         /** The safety stock (part of each Reorder Point). */
         low_stock_alert_at: number;
         lead_days?: number;
@@ -796,6 +800,8 @@ export type ProductStockView = {
         label: string;
         /** Hidden from buyers (not sold yet). */
         is_draft: boolean;
+        /** Its options, e.g. Size S and Color Blue. */
+        choices?: { option: string; choice: string }[];
         stock_on_hand: number;
         free_to_sell?: number;
         estore_item_code: string | null;
