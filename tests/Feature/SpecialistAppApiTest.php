@@ -210,16 +210,47 @@ test('the stock lookup finds products by name or low stock, and shows the websit
     $this->getJson(route('api.v1.specialist.stock.index', ['search' => 'umbrella']))
         ->assertJsonPath('data.0.name', 'STI Umbrella')
         ->assertJsonPath('data.0.stock_on_hand', 40)
+        ->assertJsonPath('counts', ['all' => 1, 'low' => 0, 'out' => 0])
         ->assertJsonCount(1, 'data');
-    $this->getJson(route('api.v1.specialist.stock.index', ['low' => 1]))
+    $this->getJson(route('api.v1.specialist.stock.index', ['stock' => 'low']))
         ->assertJsonPath('data.0.name', 'STI Ballpen')
         ->assertJsonPath('data.0.is_low', true)
+        ->assertJsonPath('data.0.sold_out_sizes', 0)
+        ->assertJsonPath('counts', ['all' => 2, 'low' => 1, 'out' => 0])
         ->assertJsonCount(1, 'data');
 
     $app = $this->getJson(route('api.v1.specialist.stock.show', $ballpen))->assertOk()->json();
     expect($app['product'])->toBe($website['product'])
         ->and($app['variants'])->toBe($website['variants'])
         ->and($app['movements']['data'])->toBe($website['movements']['data'])->toHaveCount(1);
+});
+
+test('the stock lookup\'s Reorder now and Out of stock tabs match the website\'s lists and counts', function () {
+    $cap = Product::factory()->create(['name' => 'STI Cap', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 5]);
+    ProductVariant::factory()->for($cap)->create(['combination' => 'S', 'stock_on_hand' => 0]);
+    ProductVariant::factory()->for($cap)->create(['combination' => 'M', 'stock_on_hand' => 40]);
+    $polo = Product::factory()->create(['name' => 'Senior High Polo', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 5]);
+    ProductVariant::factory()->for($polo)->create(['combination' => 'S', 'stock_on_hand' => 40]);
+    ProductVariant::factory()->for($polo)->create(['combination' => 'XL', 'stock_on_hand' => 0, 'status' => ProductStatus::Preorder]);
+    $specialist = User::factory()->specialist()->create();
+
+    $website = $this->actingAs($specialist)->get(route('products.index'))->inertiaProps();
+    Sanctum::actingAs($specialist);
+
+    $this->getJson(route('api.v1.specialist.stock.index', ['stock' => 'out']))
+        ->assertJsonPath('data.0.name', 'STI Cap')
+        ->assertJsonPath('data.0.sold_out_sizes', 1)
+        ->assertJsonPath('data.0.is_low', false)
+        ->assertJsonPath('counts', ['all' => 2, 'low' => $website['lowStockCount'], 'out' => $website['outOfStockCount']])
+        ->assertJsonCount(1, 'data');
+    // A Preorder size with nothing in yet is neither Reorder now nor Out of stock.
+    $this->getJson(route('api.v1.specialist.stock.index', ['stock' => 'low']))->assertJsonCount(0, 'data');
+    $this->getJson(route('api.v1.specialist.stock.index', ['search' => 'polo']))
+        ->assertJsonPath('data.0.is_low', false)
+        ->assertJsonPath('data.0.sold_out_sizes', 0);
+    $this->getJson(route('api.v1.specialist.stock.index', ['stock' => 'wrong']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['stock' => 'Choose Reorder now or Out of stock.']);
 });
 
 test('a preorder product that has not arrived is not called low or out of stock on the phone', function () {

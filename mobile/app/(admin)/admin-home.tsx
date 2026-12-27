@@ -403,7 +403,7 @@ export default function AdminHomeScreen() {
                                     setSheet(null);
                                     router.push({
                                         pathname: '/admin-stock',
-                                        params: { low: '1' },
+                                        params: { tab: 'out' },
                                     });
                                 }}
                             />

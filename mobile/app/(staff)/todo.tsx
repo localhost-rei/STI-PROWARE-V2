@@ -83,7 +83,7 @@ function open(target: NonNullable<SpecialistTask['target']>): void {
     } else if (target.screen === 'stock' && target.id) {
         router.push(`/stock/${target.id}`);
     } else {
-        router.navigate({ pathname: '/staff-stock', params: { low: '1' } });
+        router.navigate({ pathname: '/staff-stock', params: { tab: 'low' } });
     }
 }
 

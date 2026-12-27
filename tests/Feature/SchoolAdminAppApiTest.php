@@ -142,7 +142,7 @@ test('the School Admin uses the stock lookup and records a delivery on the phone
     $order = orderWith(['PRUM01-01' => 5]);
     Sanctum::actingAs($admin);
 
-    $this->getJson(route('api.v1.specialist.stock.index', ['low' => 1]))->assertOk()->assertJsonStructure(['data', 'total']);
+    $this->getJson(route('api.v1.specialist.stock.index', ['stock' => 'low']))->assertOk()->assertJsonStructure(['data', 'total']);
     $this->getJson(route('api.v1.specialist.deliveries.waiting'))->assertOk();
     $this->getJson(route('api.v1.specialist.deliveries.waiting-orders'))->assertOk()->assertJsonPath('data.0.id', $order->id);
     $this->getJson(route('api.v1.specialist.purchase-orders.waiting-items', $order))->assertOk()->assertJsonPath('groups.0.item_code', 'PRUM01-01');
