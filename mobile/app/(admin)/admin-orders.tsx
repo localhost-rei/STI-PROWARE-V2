@@ -1,46 +1,61 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, CircleAlert, ClipboardList, Search, X } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowLeft, ChevronRight, Package, Search, SearchX, X } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
-import NoResults from '@/components/NoResults';
-import PageBack from '@/components/PageBack';
-import PurchaseOrderSheet, { DELIVERY_TABS, statusTone } from '@/components/PurchaseOrderSheet';
+import { SkeletonCards } from '@/components/PageState';
+import PurchaseOrderSheet, { DELIVERY_TABS } from '@/components/PurchaseOrderSheet';
+import UnderlineTabs from '@/components/UnderlineTabs';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import type { AdminDeliveryTab, AdminOrderRow, AdminOverview } from '@/lib/types';
 
-const chipTone: Record<string, { on: string; count: string }> = {
-    amber: { on: 'border-amber-400 bg-amber-50', count: 'bg-amber-100 text-amber-800' },
-    blue: { on: 'border-brand bg-blue-50', count: 'bg-blue-100 text-blue-800' },
-    green: { on: 'border-emerald-500 bg-emerald-50', count: 'bg-emerald-100 text-emerald-800' },
-};
+const NAVY = '#0b1f4d';
 
-const emptyText: Record<AdminDeliveryTab, string> = {
-    coming: 'No order is awaiting delivery. An order shows here as soon as the Specialist uploads it, until its first items arrive.',
-    ongoing: 'No order is partially received right now. An order shows here once its first items arrive, until the rest arrive.',
-    completed: 'No order is completed yet. An order shows here once everything arrived, or when the Specialist closes it with some items missing.',
+/** Short tab names, so the three fit across the phone. */
+const tabLabel: Record<AdminDeliveryTab, string> = { coming: 'Awaiting', ongoing: 'Partially Received', completed: 'Completed' };
+
+const emptyText: Record<AdminDeliveryTab, { title: string; line: string }> = {
+    coming: {
+        title: 'No order is awaiting delivery',
+        line: 'An order shows here as soon as the Specialist uploads it, until its first items arrive.',
+    },
+    ongoing: {
+        title: 'No order is partially received',
+        line: 'An order shows here once its first items arrive, until the rest arrive.',
+    },
+    completed: {
+        title: 'No order is completed yet',
+        line: 'An order shows here once everything arrived, or when the Specialist closes it with some items missing.',
+    },
 };
 
 /**
- * The eStore orders the Specialist uploaded, on the School Admin's phone,
- * by what has arrived (the website's dashboard box): a search by Order #,
- * 5 at a time with Show more, and each order's details with Remind
- * Specialist when it is late. A notice about an order opens it here.
+ * The eStore orders the Specialist uploaded, on the School Admin's phone
+ * (new look, 27 Dec 2026, the user's choice "C, tabs, short rows"): the
+ * navy top has Back and the search by Order #; Awaiting | Partially
+ * Received | Completed tabs with their counts (they follow the search);
+ * short rows, 5 at a time with Show more. Tapping a row opens its details
+ * with Remind Specialist when it is late. A notice about an order opens it here.
  */
 export default function AdminOrdersScreen() {
     const insets = useSafeAreaInsets();
     const { request } = useAuth();
     const params = useLocalSearchParams<{ tab?: string; view?: string }>();
-    const [tab, setTab] = useState<AdminDeliveryTab>(DELIVERY_TABS.some((option) => option.value === params.tab) ? (params.tab as AdminDeliveryTab) : 'ongoing');
+    const [tab, setTab] = useState<AdminDeliveryTab>(
+        DELIVERY_TABS.some((option) => option.value === params.tab) ? (params.tab as AdminDeliveryTab) : 'ongoing',
+    );
     const [searchText, setSearchText] = useState('');
     const [search, setSearch] = useState('');
     const [answer, setAnswer] = useState<AdminOverview['deliveries'] | null>(null);
     const [rows, setRows] = useState<AdminOrderRow[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [viewing, setViewing] = useState<number | null>(null);
@@ -68,10 +83,11 @@ export default function AdminOrdersScreen() {
     const load = useCallback(
         async (page = 1): Promise<void> => {
             const call = ++latest.current;
-            setError(null);
 
             if (page > 1) {
                 setLoadingMore(true);
+            } else {
+                setLoading(true);
             }
 
             try {
@@ -86,13 +102,17 @@ export default function AdminOrdersScreen() {
                 if (call === latest.current) {
                     setAnswer(result.deliveries);
                     setRows((current) => (page === 1 ? result.deliveries.orders.data : [...current, ...result.deliveries.orders.data]));
+                    setError(null);
                 }
             } catch (caught) {
                 if (call === latest.current) {
                     setError(loadErrorMessage(caught, 'The eStore orders could not be loaded.'));
                 }
             } finally {
-                setLoadingMore(false);
+                if (call === latest.current) {
+                    setLoading(false);
+                    setLoadingMore(false);
+                }
             }
         },
         [request, search, tab],
@@ -112,108 +132,114 @@ export default function AdminOrdersScreen() {
 
     const counts = answer?.counts;
     const orders = answer?.orders;
-    const current = DELIVERY_TABS.find((option) => option.value === tab);
     const otherTabs = counts ? DELIVERY_TABS.filter((option) => option.value !== tab && counts[option.value] > 0) : [];
+    const shownTab = answer?.tab === tab;
 
     return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32, paddingHorizontal: 16, gap: 14 }}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
-        >
-            <View className="flex-row items-start gap-3">
-                <PageBack />
-                <View className="flex-1">
-                    <Text className="font-sans-bold text-2xl text-slate-900">eStore Orders</Text>
-                    <Text className="mt-1 font-sans text-sm text-slate-500">
-                        Every eStore order uploaded, by how much has arrived. Tap one to see its items and Delivery History.
-                    </Text>
-                </View>
-            </View>
-
-            <View className="gap-2">
-                {DELIVERY_TABS.map((option) => {
-                    const selected = option.value === tab;
-                    const late = option.value === 'completed' || !counts ? 0 : counts[`${option.value}_late` as 'coming_late' | 'ongoing_late'];
-
-                    return (
-                        <Pressable
-                            key={option.value}
-                            onPress={() => setTab(option.value)}
-                            accessibilityRole="tab"
-                            accessibilityState={{ selected }}
-                            className={`rounded-2xl border-2 px-4 py-3 ${selected ? chipTone[option.tone].on : 'border-slate-200 bg-white'}`}
-                        >
-                            <View className="flex-row items-center justify-between gap-2">
-                                <Text className="font-sans-bold text-base text-slate-900">{option.label}</Text>
-                                <Text className={`min-w-7 rounded-full px-2 py-0.5 text-center font-sans-bold text-sm ${chipTone[option.tone].count}`}>
-                                    {counts ? counts[option.value].toLocaleString('en-PH') : '—'}
-                                </Text>
-                            </View>
-                            <Text className="mt-0.5 font-sans text-xs text-slate-600">
-                                {option.hint}
-                                {late > 0 ? <Text className="font-sans-bold text-red-700">{` · ${late} late (not complete after ${answer?.late_days} days)`}</Text> : null}
-                            </Text>
-                        </Pressable>
-                    );
-                })}
-            </View>
-
-            <View className="flex-row items-center gap-2 rounded-full border border-slate-200 bg-white px-4">
-                <Search size={17} color="#94a3b8" />
-                <TextInput
-                    value={searchText}
-                    onChangeText={setSearchText}
-                    maxLength={40}
-                    placeholder="Search by Order #"
-                    placeholderTextColor="#94a3b8"
-                    keyboardType="number-pad"
-                    autoCorrect={false}
-                    className="flex-1 py-3 font-sans-medium text-sm text-slate-900"
-                />
-                {searchText !== '' && (
-                    <Pressable onPress={() => setSearchText('')} accessibilityLabel="Clear search" hitSlop={10}>
-                        <X size={17} color="#64748b" />
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            {/* The navy top: Back, the title and the search. */}
+            <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="px-4 pb-3.5">
+                <View className="flex-row items-center gap-3">
+                    <Pressable
+                        onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin-home'))}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back"
+                        hitSlop={6}
+                        className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+                    >
+                        <ArrowLeft size={20} color="#ffffff" />
                     </Pressable>
-                )}
+                    <View className="flex-1">
+                        <Text className="font-sans-bold text-xl text-white">eStore Orders</Text>
+                        <Text className="font-sans text-xs text-slate-300">Every order uploaded, by what has arrived</Text>
+                    </View>
+                </View>
+                <View className="mt-3.5 h-12 flex-row items-center gap-2.5 rounded-xl bg-white px-3.5">
+                    <Search size={19} color="#94a3b8" />
+                    <TextInput
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        maxLength={40}
+                        placeholder="Type the Order #"
+                        placeholderTextColor="#94a3b8"
+                        keyboardType="number-pad"
+                        autoCorrect={false}
+                        accessibilityLabel="Search by Order #"
+                        className="h-12 flex-1 font-sans-semibold text-[15px] text-slate-900"
+                    />
+                    {searchText !== '' && (
+                        <Pressable
+                            onPress={() => setSearchText('')}
+                            accessibilityRole="button"
+                            accessibilityLabel="Clear the search"
+                            hitSlop={8}
+                            className="h-[26px] w-[26px] items-center justify-center rounded-full bg-slate-200 active:bg-slate-300"
+                        >
+                            <X size={15} color="#475569" />
+                        </Pressable>
+                    )}
+                </View>
             </View>
 
-            {error ? (
-                <LoadError message={error} onRetry={() => load(1)} className="" />
-            ) : answer === null ? (
-                <ActivityIndicator color="#0D6EFD" className="py-8" />
-            ) : rows.length === 0 ? (
-                search !== '' ? (
-                    <NoResults
-                        icon={<ClipboardList size={40} color="#cbd5e1" />}
-                        title={`No ${current?.label} order matches #${search}.`}
-                        hint={otherTabs.length > 0 ? `It is in ${otherTabs.map((option) => option.label).join(' and ')}.` : 'Check the Order #, or clear the search.'}
-                        onClearSearch={() => setSearchText('')}
-                    />
-                ) : (
-                    <Text className="rounded-3xl border border-slate-200 bg-white px-4 py-8 text-center font-sans text-sm text-slate-500">{emptyText[tab]}</Text>
-                )
-            ) : (
-                <View className="gap-2.5">
-                    {rows.map((row) => (
-                        <OrderRow key={row.id} row={row} lateDays={answer.late_days} onPress={() => setViewing(row.id)} />
-                    ))}
-                </View>
-            )}
+            <UnderlineTabs
+                tabs={DELIVERY_TABS.map((option) => ({ key: option.value, label: tabLabel[option.value], count: counts?.[option.value] }))}
+                chosen={tab}
+                onChoose={setTab}
+            />
 
-            {orders && orders.current_page < orders.last_page && (
-                <Pressable
-                    onPress={() => void load(orders.current_page + 1)}
-                    disabled={loadingMore}
-                    accessibilityRole="button"
-                    className="items-center rounded-2xl border border-slate-200 bg-white py-3"
-                >
-                    <Text className="font-sans-bold text-sm text-blue-700">
-                        {loadingMore ? 'Loading…' : `Show more (${rows.length} of ${orders.total})`}
-                    </Text>
-                </Pressable>
-            )}
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 32, gap: 10 }}
+                keyboardShouldPersistTaps="handled"
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
+            >
+                {error ? <LoadError message={error} onRetry={() => load(1)} className="mt-2" compact={answer !== null && shownTab} /> : null}
+
+                {answer === null || !shownTab ? (
+                    error ? null : (
+                        <SkeletonCards />
+                    )
+                ) : rows.length === 0 ? (
+                    search !== '' ? (
+                        <Empty
+                            icon={SearchX}
+                            circle="#e0e7ff"
+                            color={NAVY}
+                            title={`No ${DELIVERY_TABS.find((option) => option.value === tab)?.label} order matches #${search}`}
+                            line={
+                                otherTabs.length > 0
+                                    ? `It is in ${otherTabs.map((option) => tabLabel[option.value]).join(' and ')}.`
+                                    : 'Check the Order #, or clear the search.'
+                            }
+                            action={{ label: 'Clear Search', onPress: () => setSearchText('') }}
+                        />
+                    ) : (
+                        <Empty icon={Package} circle="#e2e8f0" color="#64748b" title={emptyText[tab].title} line={emptyText[tab].line} />
+                    )
+                ) : (
+                    <View className="gap-2.5" style={{ opacity: loading ? 0.6 : 1 }}>
+                        {rows.map((row) => (
+                            <OrderRow key={row.id} row={row} onPress={() => setViewing(row.id)} />
+                        ))}
+                        {orders && orders.current_page < orders.last_page && (
+                            <Pressable
+                                onPress={() => void load(orders.current_page + 1)}
+                                disabled={loadingMore}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: loadingMore, busy: loadingMore }}
+                                className="h-[46px] flex-row items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white active:bg-slate-50"
+                            >
+                                {loadingMore && <ActivityIndicator size="small" color={NAVY} />}
+                                <Text className="font-sans-bold text-sm text-slate-700">
+                                    {loadingMore ? 'Loading…' : `Show more (${rows.length} of ${orders.total.toLocaleString('en-PH')})`}
+                                </Text>
+                            </Pressable>
+                        )}
+                    </View>
+                )}
+            </ScrollView>
 
             <PurchaseOrderSheet
                 purchaseOrderId={viewing}
@@ -223,49 +249,104 @@ export default function AdminOrdersScreen() {
                 }}
                 onChanged={() => void load(1)}
             />
-        </ScrollView>
+        </View>
     );
 }
 
-function OrderRow({ row, lateDays, onPress }: { row: AdminOrderRow; lateDays: number; onPress: () => void }) {
-    const tone = statusTone[row.status];
+/** The tag beside the Order #: Late (red), Some missing (amber) or Completed (green). */
+function rowTag(row: AdminOrderRow): { label: string; box: string; text: string } | null {
+    if (row.is_late) {
+        return { label: 'Late', box: '#fee2e2', text: '#b91c1c' };
+    }
+
+    if (row.status === 'completed_short') {
+        return { label: 'Some missing', box: '#fef3c7', text: '#b45309' };
+    }
+
+    if (row.status === 'completed') {
+        return { label: 'Completed', box: '#d1fae5', text: '#047857' };
+    }
+
+    return null;
+}
+
+/** One order: the Order # and its tag, when, how many items, the pieces received and a thin bar. Tap for its details. */
+function OrderRow({ row, onPress }: { row: AdminOrderRow; onPress: () => void }) {
+    const tag = rowTag(row);
+    const items = `${row.items_count} ${row.items_count === 1 ? 'item' : 'items'}`;
+    const when = row.completed_at ? `Done ${formatDate(row.completed_at)}` : `Ordered ${formatDate(row.date_ordered)}`;
 
     return (
         <Pressable
             onPress={onPress}
             accessibilityRole="button"
-            style={{ borderLeftWidth: 5, borderLeftColor: row.is_late ? '#ef4444' : tone.bar }}
-            className="gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-3"
+            accessibilityLabel={`Order ${row.order_number ?? ''}, ${tag ? `${tag.label}, ` : ''}${row.quantity_received} of ${row.quantity_ordered} pieces received. View details.`}
+            className="rounded-2xl border border-slate-200 bg-white px-3.5 py-3 active:bg-slate-50"
         >
-            <View className="flex-row items-center justify-between gap-2">
-                <Text className="font-sans-bold text-base text-blue-700">{row.order_number ? `#${row.order_number}` : 'No Order #'}</Text>
+            <View className="flex-row items-center gap-2.5">
+                <View className="flex-1">
+                    <View className="flex-row flex-wrap items-center gap-2">
+                        <Text className="font-sans-bold text-[14.5px] text-slate-900">{row.order_number ? `Order #${row.order_number}` : 'No Order #'}</Text>
+                        {tag && (
+                            <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: tag.box }}>
+                                <Text className="font-sans-bold text-[11px]" style={{ color: tag.text }}>
+                                    {tag.label}
+                                </Text>
+                            </View>
+                        )}
+                    </View>
+                    <Text numberOfLines={1} className="mt-0.5 font-sans text-[12.5px] text-slate-500">
+                        {when} · {items}
+                    </Text>
+                </View>
+                <View className="items-end">
+                    <Text className="font-sans-bold text-sm text-slate-900">
+                        {row.quantity_received.toLocaleString('en-PH')} of {row.quantity_ordered.toLocaleString('en-PH')}
+                    </Text>
+                    <Text className="font-sans text-[12.5px] text-slate-500">pcs · {row.percent_received}%</Text>
+                </View>
                 <ChevronRight size={18} color="#94a3b8" />
             </View>
-            <Text className="font-sans text-xs text-slate-500">
-                Ordered {formatDate(row.date_ordered)}
-                {row.category ? ` · ${row.category}` : ''} · {row.items_count} {row.items_count === 1 ? 'item' : 'items'}
-            </Text>
-            <View className="h-2 overflow-hidden rounded-full bg-slate-200">
-                <View style={{ width: `${row.percent_received}%`, backgroundColor: tone.bar }} className="h-full rounded-full" />
+            <View className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200">
+                <View style={{ width: `${Math.max(row.percent_received, 2)}%`, backgroundColor: NAVY }} className="h-full rounded-full" />
             </View>
-            <Text className="font-sans text-xs text-slate-600">
-                {row.percent_received}% · {row.quantity_received.toLocaleString('en-PH')} of {row.quantity_ordered.toLocaleString('en-PH')} pcs received
-            </Text>
-            <View className="flex-row flex-wrap items-center gap-2">
-                <Text className={`rounded-full px-2.5 py-0.5 font-sans-bold text-xs ${tone.box} ${tone.text}`}>{row.status_label}</Text>
-                {row.is_late && (
-                    <View className="flex-row items-center gap-1">
-                        <CircleAlert size={13} color="#b91c1c" />
-                        <Text className="font-sans-bold text-xs text-red-700">Late: not complete after {lateDays} days</Text>
-                    </View>
-                )}
-            </View>
-            {row.completed_at && (
-                <Text className="font-sans text-xs text-slate-500">Completed {formatDateTime(row.completed_at)}</Text>
-            )}
-            {row.reminded_at && (
-                <Text className="font-sans text-[11px] text-slate-400">Specialist reminded {formatDateTime(row.reminded_at)}</Text>
-            )}
         </Pressable>
+    );
+}
+
+/** Nothing to list: a soft circle, the title, one line and maybe a button (as on Pending Payment). */
+function Empty({
+    icon: Icon,
+    circle,
+    color,
+    title,
+    line,
+    action,
+}: {
+    icon: LucideIcon;
+    circle: string;
+    color: string;
+    title: string;
+    line: string;
+    action?: { label: string; onPress: () => void };
+}) {
+    return (
+        <View className="items-center px-6 pt-16">
+            <View className="h-[72px] w-[72px] items-center justify-center rounded-full" style={{ backgroundColor: circle }}>
+                <Icon size={32} color={color} strokeWidth={2.2} />
+            </View>
+            <Text className="mt-3.5 text-center font-sans-bold text-lg text-slate-900">{title}</Text>
+            <Text className="mt-1.5 text-center font-sans text-sm leading-5 text-slate-500">{line}</Text>
+            {action && (
+                <Pressable
+                    onPress={action.onPress}
+                    accessibilityRole="button"
+                    className="mt-5 h-[46px] w-[200px] items-center justify-center rounded-2xl active:opacity-90"
+                    style={{ backgroundColor: NAVY }}
+                >
+                    <Text className="font-sans-bold text-[15px] text-white">{action.label}</Text>
+                </Pressable>
+            )}
+        </View>
     );
 }
