@@ -35,12 +35,7 @@ export default function ProfileTab() {
     return user ? (
         <MyAccountScreen user={user} />
     ) : (
-        <SignInPrompt
-            title="My Account"
-            subtitle="Your STI account"
-            heading="Sign in to see your account"
-            icon={<UserRound size={30} color={NAVY} />}
-        />
+        <SignInPrompt title="My Account" subtitle="Your STI account" heading="Sign in to see your account" icon={<UserRound size={30} color={NAVY} />} />
     );
 }
 
@@ -57,6 +52,8 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
     const { request, signOut, updateUser } = useAuth();
     const role = ROLES[user.role] ?? ROLES.student;
     const isBuyer = user.role === 'student' || user.role === 'employee';
+    // The School Admin's pop-ups open in the middle of the screen (27 Dec 2026).
+    const centered = user.role === 'school_admin';
     const idName = user.role === 'employee' ? 'Employee ID' : 'Student ID';
 
     const [sheet, setSheet] = useState<'name' | 'password' | null>(null);
@@ -219,9 +216,7 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
                     </View>
 
                     <LockedRow icon={<Mail size={17} color="#94a3b8" />} label="Email" value={user.email} />
-                    {isBuyer && (
-                        <LockedRow icon={<GraduationCap size={17} color="#94a3b8" />} label={idName} value={user.buyer_id ?? 'Not recorded'} />
-                    )}
+                    {isBuyer && <LockedRow icon={<GraduationCap size={17} color="#94a3b8" />} label={idName} value={user.buyer_id ?? 'Not recorded'} />}
                     <Text className="px-4 pb-3 pt-1 font-sans text-xs text-slate-500">{lockedNote}</Text>
                 </View>
 
@@ -247,13 +242,12 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
                     <Text className="font-sans-bold text-[15px] text-red-700">Log out</Text>
                 </Pressable>
 
-                <Text className="text-center font-sans text-xs text-slate-400">
-                    STI PROWARE V2 · version {Constants.expoConfig?.version ?? '2.0.0'}
-                </Text>
+                <Text className="text-center font-sans text-xs text-slate-400">STI PROWARE V2 · version {Constants.expoConfig?.version ?? '2.0.0'}</Text>
             </ScrollView>
 
             <BottomSheet
                 plain
+                center={centered}
                 open={sheet === 'name'}
                 onClose={close}
                 title="Edit Name"
@@ -266,10 +260,7 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
                 }
             >
                 <Field label="Name" error={nameError} hint="Use your full name, e.g. Juan Dela Cruz.">
-                    <View
-                        className="h-12 justify-center rounded-[10px] border bg-white px-3.5"
-                        style={{ borderColor: nameError ? '#f87171' : '#cbd5e1' }}
-                    >
+                    <View className="h-12 justify-center rounded-[10px] border bg-white px-3.5" style={{ borderColor: nameError ? '#f87171' : '#cbd5e1' }}>
                         <TextInput
                             value={name}
                             onChangeText={(text) => {
@@ -290,6 +281,7 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
 
             <BottomSheet
                 plain
+                center={centered}
                 open={sheet === 'password'}
                 onClose={close}
                 title="Change Password"
@@ -428,10 +420,7 @@ function PasswordField({
 
     return (
         <Field label={label} error={error} hint={hint}>
-            <View
-                className="h-12 flex-row items-center rounded-[10px] border bg-white pl-3.5 pr-1"
-                style={{ borderColor: error ? '#f87171' : '#cbd5e1' }}
-            >
+            <View className="h-12 flex-row items-center rounded-[10px] border bg-white pl-3.5 pr-1" style={{ borderColor: error ? '#f87171' : '#cbd5e1' }}>
                 <TextInput
                     value={value}
                     onChangeText={onChange}
@@ -460,19 +449,7 @@ function PasswordField({
 }
 
 /** The navy Save Name / Change Password button, with a spinner while saving. */
-function BigButton({
-    label,
-    busyLabel,
-    icon,
-    busy,
-    onPress,
-}: {
-    label: string;
-    busyLabel: string;
-    icon: ReactNode;
-    busy: boolean;
-    onPress: () => void;
-}) {
+function BigButton({ label, busyLabel, icon, busy, onPress }: { label: string; busyLabel: string; icon: ReactNode; busy: boolean; onPress: () => void }) {
     return (
         <Pressable
             onPress={onPress}
