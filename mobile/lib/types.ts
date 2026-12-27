@@ -705,6 +705,31 @@ export type WaitingDeliveryGroup = {
     }[];
 };
 
+/** An eStore order still waiting for (part of) its delivery: Stock In starts by choosing one. */
+export type WaitingOrder = {
+    id: number;
+    order_number: string | null;
+    date_ordered: string;
+    category: string | null;
+    items_count: number;
+    days_since_ordered: number;
+    delivery_status: string;
+    delivery_status_label: string;
+    quantity_ordered_total: number;
+    quantity_received_total: number;
+    percent_received: number;
+    quantity_remaining: number;
+};
+
+/** One order's items still waiting to arrive, so Stock In lists only what was ordered on it. */
+export type WaitingOrderItems = {
+    order_number: string | null;
+    date_ordered: string;
+    is_open: boolean;
+    groups: WaitingDeliveryGroup[];
+    today: string;
+};
+
 /** A delivery already recorded. */
 export type RecordedDelivery = {
     id: number;

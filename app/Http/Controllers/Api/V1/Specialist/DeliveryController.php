@@ -37,6 +37,16 @@ class DeliveryController extends Controller
         ]);
     }
 
+    /**
+     * The orders still waiting for (part of) their delivery, the oldest
+     * first, 20 at a time, searchable by Order #: Stock In starts by
+     * choosing the one that arrived, as on the website's Receive Stock.
+     */
+    public function waitingOrders(FilterDeliveriesRequest $request): JsonResponse
+    {
+        return response()->json(DeliveryScreens::waitingOrders($request->search()));
+    }
+
     public function store(RecordDeliveryRequest $request, RecordDelivery $recordDelivery): JsonResponse
     {
         $delivery = $recordDelivery->handle(
