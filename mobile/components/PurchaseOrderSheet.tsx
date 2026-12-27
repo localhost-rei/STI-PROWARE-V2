@@ -234,9 +234,7 @@ export default function PurchaseOrderSheet({
 
                     <SectionTitle text={`Delivery History (${order.deliveries.length})`} />
                     {order.deliveries.length === 0 ? (
-                        <Text className="rounded-[14px] border border-slate-200 px-3 py-4 text-center font-sans text-sm text-slate-500">
-                            Nothing has arrived yet.
-                        </Text>
+                        <Text className="font-sans text-sm text-slate-500">Nothing has arrived yet.</Text>
                     ) : (
                         <View className="gap-2">
                             {order.deliveries.map((delivery) => {
