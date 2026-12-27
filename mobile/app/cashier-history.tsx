@@ -140,7 +140,9 @@ export default function CashierHistoryScreen() {
                     </Pressable>
                     <View className="flex-1">
                         <Text className="font-sans-bold text-xl text-white">{isCashier ? 'Payment History' : 'Payments'}</Text>
-                        <Text className="font-sans text-xs text-slate-300">{isCashier ? 'Every payment recorded, with its OR#' : 'Every payment, with its OR#'}</Text>
+                        <Text className="font-sans text-xs text-slate-300">
+                            {isCashier ? 'Every payment recorded, with its OR#' : 'Every payment, with its OR#'}
+                        </Text>
                     </View>
                     {/* The School Admin's Payments: Collections is one tap away. */}
                     {!isCashier && (
@@ -247,7 +249,9 @@ export default function CashierHistoryScreen() {
                 {error ? <LoadError message={error} onRetry={() => load(filters)} compact={rows !== null} /> : null}
 
                 {rows === null ? (
-                    error ? null : <SkeletonCards />
+                    error ? null : (
+                        <SkeletonCards />
+                    )
                 ) : rows.length === 0 ? (
                     typed !== '' ? (
                         <EmptyState
@@ -257,7 +261,11 @@ export default function CashierHistoryScreen() {
                             action={{ label: 'Clear Search', onPress: () => setSearch('') }}
                         />
                     ) : onlyLabel !== null || filters.type !== '' ? (
-                        <EmptyState icon={ReceiptText} title="No payments to show" line={`No ${onlyLabel ?? ''}${onlyLabel ? ' ' : ''}payments ${filters.type === 'order' ? 'for orders ' : filters.type === 'preorder' ? 'for preorders ' : ''}in this period.`} />
+                        <EmptyState
+                            icon={ReceiptText}
+                            title="No payments to show"
+                            line={`No ${onlyLabel ?? ''}${onlyLabel ? ' ' : ''}payments ${filters.type === 'order' ? 'for orders ' : filters.type === 'preorder' ? 'for preorders ' : ''}in this period.`}
+                        />
                     ) : filters.period === 'today' ? (
                         <EmptyState icon={ReceiptText} title="No payments today" line="Payments recorded today appear here." />
                     ) : (
@@ -271,13 +279,19 @@ export default function CashierHistoryScreen() {
 
                             return (
                                 <Fragment key={row.id}>
-                                    {newDay && <Text className="mt-1 px-0.5 font-sans-bold text-[12.5px] tracking-wide text-slate-500">{formatDate(day).toUpperCase()}</Text>}
+                                    {newDay && (
+                                        <Text className="mt-1 px-0.5 font-sans-bold text-[12.5px] tracking-wide text-slate-500">
+                                            {formatDate(day).toUpperCase()}
+                                        </Text>
+                                    )}
                                     <PaymentCard row={row} onPress={() => setViewing(row)} />
                                 </Fragment>
                             );
                         })}
                         {onlyLabel !== null && (
-                            <Text className="mt-1 text-center font-sans text-[12.5px] text-slate-500">Showing only {onlyLabel} payments. Tap Total collected for all.</Text>
+                            <Text className="mt-1 text-center font-sans text-[12.5px] text-slate-500">
+                                Showing only {onlyLabel} payments. Tap Total collected for all.
+                            </Text>
                         )}
                         {payments !== null && payments.current_page < payments.last_page && (
                             <Pressable
@@ -296,7 +310,7 @@ export default function CashierHistoryScreen() {
                 )}
             </ScrollView>
 
-            <ReceiptSheet row={viewing} canOpenSlip={isCashier} onClose={() => setViewing(null)} />
+            <ReceiptSheet row={viewing} canOpenSlip={isCashier} center={!isCashier} onClose={() => setViewing(null)} />
             <DatesSheet
                 open={choosingDates}
                 filters={filters}
@@ -356,8 +370,11 @@ function PaymentCard({ row, onPress }: { row: PaymentRow; onPress: () => void })
     );
 }
 
-/** A payment's receipt: the status, the amount and its details; Open the Slip for the cashier. */
-function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; canOpenSlip: boolean; onClose: () => void }) {
+/**
+ * A payment's receipt: the status, the amount and its details; Open the Slip
+ * for the cashier. `center`: in the middle of the screen (the School Admin's).
+ */
+function ReceiptSheet({ row, canOpenSlip, center, onClose }: { row: PaymentRow | null; canOpenSlip: boolean; center: boolean; onClose: () => void }) {
     // Keep the last payment while the panel slides away.
     const [shown, setShown] = useState<PaymentRow | null>(row);
 
@@ -397,6 +414,7 @@ function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; c
     return (
         <BottomSheet
             plain
+            center={center}
             open={row !== null}
             onClose={onClose}
             title={payment ? paymentReference(payment) : ''}
@@ -418,7 +436,7 @@ function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; c
                             Open the Slip
                         </Text>
                     </Pressable>
-                ) : (
+                ) : center ? null : (
                     <Text className="pb-1 text-center font-sans text-[12.5px] text-slate-500">
                         {payment?.void ? 'Not counted in the totals.' : 'The buyer has the official receipt.'}
                     </Text>
@@ -435,7 +453,10 @@ function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; c
                         </View>
                         {payment.is_staff && <StaffTag />}
                     </View>
-                    <Text className="mt-2 font-sans-bold text-[30px]" style={payment.void ? { color: '#94a3b8', textDecorationLine: 'line-through' } : { color: '#0f172a' }}>
+                    <Text
+                        className="mt-2 font-sans-bold text-[30px]"
+                        style={payment.void ? { color: '#94a3b8', textDecorationLine: 'line-through' } : { color: '#0f172a' }}
+                    >
                         {formatPeso(payment.amount_centavos)}
                     </Text>
                     <View className="mt-3 rounded-2xl border border-slate-200">
@@ -448,6 +469,11 @@ function ReceiptSheet({ row, canOpenSlip, onClose }: { row: PaymentRow | null; c
                             </View>
                         ))}
                     </View>
+                    {center && (
+                        <Text className="mt-3 text-center font-sans text-[12.5px] text-slate-500">
+                            {payment.void ? 'Not counted in the totals.' : 'The buyer has the official receipt.'}
+                        </Text>
+                    )}
                 </View>
             )}
         </BottomSheet>

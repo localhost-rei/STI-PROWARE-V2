@@ -1,6 +1,10 @@
 <?php
 
+use App\Enums\ProductStatus;
 use App\Models\Delivery;
+use App\Models\Product;
+use App\Models\ProductOption;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\PurchaseOrderReminder;
 use Carbon\CarbonImmutable;
@@ -104,6 +108,29 @@ test('the School Admin views Stock In, Payment History and Collections, but not 
     $this->getJson(route('api.v1.cashier.dashboard'))->assertForbidden();
     $this->getJson(route('api.v1.cashier.awaiting'))->assertForbidden();
     $this->getJson(route('api.v1.specialist.orders.index'))->assertForbidden();
+});
+
+test('the phone is told whether a product comes in sizes or colors, so a tumbler reads "2 colors out"', function () {
+    $tumbler = Product::factory()->create(['name' => 'STI Thermal Tumbler', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 3]);
+    ProductOption::factory()->for($tumbler)->create(['name' => 'Color', 'choices' => ['Black', 'Silver']]);
+    ProductVariant::factory()->for($tumbler)->create(['combination' => 'Black', 'status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 10]);
+    ProductVariant::factory()->for($tumbler)->create(['combination' => 'Silver', 'status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 10]);
+    $shirt = Product::factory()->create(['name' => 'STI Department Shirt', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 3]);
+    ProductOption::factory()->for($shirt)->create(['name' => 'Size', 'choices' => ['S']]);
+    ProductOption::factory()->for($shirt)->create(['name' => 'Color', 'choices' => ['Navy Blue'], 'position' => 1]);
+    ProductVariant::factory()->for($shirt)->create(['combination' => 'S / Navy Blue', 'status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 10]);
+    Sanctum::actingAs($this->admin);
+
+    $this->getJson(route('api.v1.specialist.stock.index', ['stock' => 'out']))
+        ->assertJsonPath('data.0.name', 'STI Department Shirt')
+        ->assertJsonPath('data.0.option_name', null)
+        ->assertJsonPath('data.1.name', 'STI Thermal Tumbler')
+        ->assertJsonPath('data.1.option_name', 'color')
+        ->assertJsonPath('data.1.sold_out_sizes', 2);
+
+    $products = collect($this->getJson(route('api.v1.admin.dashboard'))->assertOk()->json('reorder.products'))->keyBy('product_name');
+    expect($products['STI Thermal Tumbler']['option_name'])->toBe('color')
+        ->and($products['STI Department Shirt']['option_name'])->toBeNull();
 });
 
 test('only the School Admin opens the School Admin screens', function () {

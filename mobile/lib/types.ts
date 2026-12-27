@@ -761,6 +761,8 @@ export type StockListProduct = {
     is_low: boolean;
     /** Sizes with nothing left to sell (the website's Out of stock). */
     sold_out_sizes: number;
+    /** "size" or "color"; null with several options (called variants). */
+    option_name: string | null;
 };
 
 /**
@@ -1084,6 +1086,8 @@ export type AdminDashboard = {
         products: {
             product_id: number;
             product_name: string;
+            /** "size" or "color"; null with several options (called variants). */
+            option_name: string | null;
             variants_count: number;
             out_of_stock_count: number;
             suggested: number;

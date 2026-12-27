@@ -34,7 +34,7 @@ class StockController extends Controller
         $matching = Product::query()->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%"));
 
         $products = (clone $matching)
-            ->with('mainPhoto')
+            ->with(['mainPhoto', 'options'])
             ->withSum('variants', 'stock_on_hand')
             ->withSum('variants', 'held_pieces')
             ->withCount([
@@ -66,6 +66,8 @@ class StockController extends Controller
                     'is_low' => $isSold && (int) $product->getAttribute('low_sizes_count') > 0,
                     // As the website's Out of stock list: sizes with nothing left to sell.
                     'sold_out_sizes' => $isSold ? (int) $product->getAttribute('sold_out_sizes_count') : 0,
+                    // "size" or "color", so the phone says "2 colors out" for a tumbler.
+                    'option_name' => $product->singleOptionName(),
                 ];
             });
 

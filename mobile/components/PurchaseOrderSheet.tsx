@@ -121,6 +121,7 @@ export default function PurchaseOrderSheet({
     return (
         <BottomSheet
             plain
+            center
             open={purchaseOrderId !== null}
             onClose={onClose}
             title={order ? (order.order_number ? `Order #${order.order_number}` : 'eStore order') : 'eStore order'}
