@@ -168,6 +168,16 @@ class Product extends Model
     }
 
     /**
+     * What its sizes or colors are called on the phone: the one option's
+     * name in lower case ("size", "color"); null without options or with
+     * several (Size + Color), which the phone calls variants.
+     */
+    public function singleOptionName(): ?string
+    {
+        return $this->options->count() === 1 ? mb_strtolower($this->options->first()->name) : null;
+    }
+
+    /**
      * @return HasMany<ProductVariant, $this>
      */
     public function variants(): HasMany

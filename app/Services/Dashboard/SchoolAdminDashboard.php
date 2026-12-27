@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
  * sales or profit. The phone app has its own overview (SchoolAdminOverview).
  *
  * @phpstan-type DeliveryRow array{id: int, order_number: string|null, date_ordered: string, quantity_ordered: int, quantity_received: int, is_late: bool, reminded_at: string|null, reminded_by: string|null, can_remind: bool, remind_again_on: string|null}
- * @phpstan-type ReorderProduct array{product_id: int, product_name: string, variants_count: int, out_of_stock_count: int, awaiting_delivery: bool, suggested: int, variants: list<array{label: string|null, left: int, suggested: int}>}
+ * @phpstan-type ReorderProduct array{product_id: int, product_name: string, option_name: string|null, variants_count: int, out_of_stock_count: int, awaiting_delivery: bool, suggested: int, variants: list<array{label: string|null, left: int, suggested: int}>}
  * @phpstan-type BackOrderRow array{variant_id: int, product_name: string, variant_label: string|null, pieces: int, buyers: int}
  */
 final class SchoolAdminDashboard
@@ -94,13 +94,22 @@ final class SchoolAdminDashboard
         $outOfStock = ProductVariant::query()->nothingLeft()->pluck('id')->flip();
         $low = ProductVariant::query()->lowOnShelf()->pluck('id')->flip();
 
-        $products = collect(ReorderList::page(null, null, 1, PHP_INT_MAX)['rows']->items())
+        $rows = collect(ReorderList::page(null, null, 1, PHP_INT_MAX)['rows']->items())
             // A Preorder size that never had stock is not counted on Products either.
-            ->filter(fn (array $row): bool => $outOfStock->has($row['variant_id']) || $low->has($row['variant_id']))
+            ->filter(fn (array $row): bool => $outOfStock->has($row['variant_id']) || $low->has($row['variant_id']));
+        $optionNames = Product::query()
+            ->with('options')
+            ->whereIn('id', $rows->pluck('product_id')->unique())
+            ->get()
+            ->mapWithKeys(fn (Product $product): array => [$product->id => $product->singleOptionName()]);
+
+        $products = $rows
             ->groupBy('product_id')
             ->map(fn (Collection $rows): array => [
                 'product_id' => $rows->first()['product_id'],
                 'product_name' => $rows->first()['product_name'],
+                // "size" or "color" (null: several options), for "2 colors out".
+                'option_name' => $optionNames->get($rows->first()['product_id']),
                 'variants_count' => $rows->count(),
                 'out_of_stock_count' => $rows->filter(fn (array $row): bool => $outOfStock->has($row['variant_id']))->count(),
                 // Enough of each is on its way already.

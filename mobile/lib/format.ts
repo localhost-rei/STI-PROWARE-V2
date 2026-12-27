@@ -14,20 +14,7 @@ export function formatPeso(centavos: number | null): string {
     return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${cents}`;
 }
 
-const MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
  * How long a slip has waited for payment, by calendar day on this phone,
@@ -153,13 +140,21 @@ export function formatUnits(quantity: number, unitName: string): string {
     return `${quantity.toLocaleString('en-PH')} ${unitWord(quantity, unitName)}`;
 }
 
+/**
+ * A product's sizes or colors counted by its option's name: "1 size",
+ * "2 colors"; "3 variants" when it has several options (Size + Color).
+ */
+export function countOptions(count: number, optionName: string | null | undefined): string {
+    const word = optionName ?? 'variant';
+
+    return `${count.toLocaleString('en-PH')} ${count === 1 ? word : `${word}s`}`;
+}
+
 /** "2 Boxes × 12 = 24 pcs", or "24 pcs" when sent by the piece (as on the website). */
 export function formatConversion(units: number, unitName: string, piecesPerUnit: number): string {
     const pieces = formatUnits(units * piecesPerUnit, 'Piece');
 
-    return piecesPerUnit === 1
-        ? pieces
-        : `${formatUnits(units, unitName)} × ${piecesPerUnit.toLocaleString('en-PH')} = ${pieces}`;
+    return piecesPerUnit === 1 ? pieces : `${formatUnits(units, unitName)} × ${piecesPerUnit.toLocaleString('en-PH')} = ${pieces}`;
 }
 
 /** "2026-10-04" for a day on this phone. */

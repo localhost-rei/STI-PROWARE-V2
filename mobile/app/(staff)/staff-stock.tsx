@@ -10,7 +10,7 @@ import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
 import UnderlineTabs from '@/components/UnderlineTabs';
 import { useAuth } from '@/lib/auth';
-import { formatUnits } from '@/lib/format';
+import { countOptions, formatUnits } from '@/lib/format';
 import type { StockListProduct } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
 
@@ -209,7 +209,7 @@ export default function StaffStockScreen() {
 function ProductRow({ product, tab }: { product: StockListProduct; tab: StockTab }) {
     const out = product.sold_out_sizes > 0 && tab !== 'low';
     const low = !out && product.is_low && tab !== 'out';
-    const note = out ? `${product.sold_out_sizes} ${product.sold_out_sizes === 1 ? 'size' : 'sizes'} out` : low ? 'Reorder now' : null;
+    const note = out ? `${countOptions(product.sold_out_sizes, product.option_name)} out` : low ? 'Reorder now' : null;
     const pieceColor = out ? '#dc2626' : low ? '#b45309' : product.stock_on_hand === 0 ? '#94a3b8' : '#0f172a';
 
     return (

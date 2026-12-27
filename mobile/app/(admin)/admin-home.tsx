@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
 import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
-import { formatClock, formatDate, initials } from '@/lib/format';
+import { countOptions, formatClock, formatDate, initials } from '@/lib/format';
 import type { AdminDashboard, LockedAccount } from '@/lib/types';
 
 const NAVY = '#0b1f4d';
@@ -392,10 +392,11 @@ export default function AdminHomeScreen() {
                 <>
                     <BottomSheet
                         plain
+                        center
                         open={sheet === 'out'}
                         onClose={() => setSheet(null)}
                         title="Out of stock"
-                        subtitle={`${count(soldOut.length, 'product', 'products')} with a sold-out size`}
+                        subtitle={`${count(soldOut.length, 'product', 'products')} with a sold-out size or color`}
                         footer={
                             <SheetLink
                                 label="Open Stock"
@@ -426,7 +427,7 @@ export default function AdminHomeScreen() {
                                                 <Text className="font-sans-bold text-xs text-red-700">
                                                     {product.variants_count === 1 && sizes.length === 0
                                                         ? 'Out of stock'
-                                                        : count(product.out_of_stock_count, 'size out', 'sizes out')}
+                                                        : `${countOptions(product.out_of_stock_count, product.option_name)} out`}
                                                 </Text>
                                             }
                                         />
@@ -438,6 +439,7 @@ export default function AdminHomeScreen() {
 
                     <BottomSheet
                         plain
+                        center
                         open={sheet === 'reorder'}
                         onClose={() => {
                             setSheet(null);
@@ -475,7 +477,7 @@ export default function AdminHomeScreen() {
                                         title={product.product_name}
                                         detail={
                                             product.variants_count > 1
-                                                ? `${product.variants_count} sizes${product.out_of_stock_count > 0 ? ` · ${product.out_of_stock_count} out of stock` : ''}`
+                                                ? `${countOptions(product.variants_count, product.option_name)}${product.out_of_stock_count > 0 ? ` · ${product.out_of_stock_count} out of stock` : ''}`
                                                 : product.out_of_stock_count > 0
                                                   ? 'Out of stock'
                                                   : `${product.variants[0]?.left ?? 0} left`
@@ -498,6 +500,7 @@ export default function AdminHomeScreen() {
 
                     <BottomSheet
                         plain
+                        center
                         open={sheet === 'back'}
                         onClose={() => setSheet(null)}
                         title="Back Orders"
@@ -527,6 +530,7 @@ export default function AdminHomeScreen() {
 
                     <BottomSheet
                         plain
+                        center
                         open={sheet === 'locked'}
                         onClose={() => setSheet(null)}
                         title="Locked accounts"
