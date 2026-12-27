@@ -714,7 +714,10 @@ export type RecordedDelivery = {
     note: string | null;
     recorded_by: string;
     recorded_at: string | null;
+    /** The eStore orders it was for (the School Admin opens the first one). */
+    orders: { id: number; order_number: string | null }[];
     order_numbers: string[];
+    items_count: number;
     pieces_added_to_stock: number;
     items_not_in_stock: number;
 };
