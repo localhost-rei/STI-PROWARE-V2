@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronRight, CircleCheck, ClipboardList, LockKeyhole, ReceiptText, Search, Truck, UserRound, X } from 'lucide-react-native';
+import { Bell, ChevronRight, CircleCheck, ClipboardList, LockKeyhole, ReceiptText, Search, Truck, UserRound, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -14,6 +14,7 @@ import PurchaseOrderSheet from '@/components/PurchaseOrderSheet';
 import UndoBar, { type BarMessage } from '@/components/UndoBar';
 import { actionError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useNotifications } from '@/lib/notifications';
 import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
 import { formatClock, formatDate, initials } from '@/lib/format';
@@ -55,6 +56,7 @@ export default function AdminHomeScreen() {
     const insets = useSafeAreaInsets();
     const isFocused = useIsFocused();
     const { user, request } = useAuth();
+    const { unreadCount, refresh: refreshNotifications } = useNotifications();
     const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
@@ -77,15 +79,17 @@ export default function AdminHomeScreen() {
         [request],
     );
 
+    // The bell's count is fresh every time she comes back (from Notifications too).
     useFocusEffect(
         useCallback(() => {
             void load();
-        }, [load]),
+            refreshNotifications().catch(() => undefined);
+        }, [load, refreshNotifications]),
     );
 
     const pullToRefresh = async (): Promise<void> => {
         setRefreshing(true);
-        await load();
+        await Promise.all([load(), refreshNotifications().catch(() => undefined)]);
         setRefreshing(false);
     };
 
@@ -182,6 +186,24 @@ export default function AdminHomeScreen() {
                             </Text>
                             <Text className="font-sans text-xs text-slate-300">Deliveries, stock and collections</Text>
                         </View>
+                        {/* The bell, the same as the buyer side's Home: a red count while notices are unread. */}
+                        <Pressable
+                            onPress={() => router.push('/notifications')}
+                            accessibilityRole="button"
+                            accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                            hitSlop={6}
+                            className="h-10 w-10 items-center justify-center rounded-full active:bg-white/15"
+                        >
+                            <Bell size={23} color="#ffffff" />
+                            {unreadCount > 0 && (
+                                <View
+                                    className="absolute right-0 top-0 min-w-[18px] items-center rounded-full border-2 bg-red-500 px-1"
+                                    style={{ borderColor: NAVY }}
+                                >
+                                    <Text className="font-sans-bold text-[10px] text-white">{unreadCount > 99 ? '99+' : unreadCount}</Text>
+                                </View>
+                            )}
+                        </Pressable>
                         <Pressable
                             onPress={() => router.push('/admin-account')}
                             accessibilityRole="button"
