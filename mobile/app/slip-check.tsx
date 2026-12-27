@@ -1,27 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-    ArrowLeft,
-    Ban,
-    CircleCheck,
-    ScanLine,
-    SearchX,
-    ShieldAlert,
-    TriangleAlert,
-} from 'lucide-react-native';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { ArrowLeft, Ban, Check, Hourglass, Package, ScanLine, SearchX, TriangleAlert } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import IssuanceSlipCard from '@/components/IssuanceSlipCard';
-import OrderStatusPill from '@/components/OrderStatusPill';
-import { ActionButton, ReleaseBox } from '@/components/StaffOrderActions';
-import StaffTag from '@/components/StaffTag';
+import LoadError from '@/components/LoadError';
+import { SkeletonCards } from '@/components/PageState';
+import { confirmRelease } from '@/components/StaffOrderActions';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
-import { useLiveReload } from '@/lib/use-live-reload';
-import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
+import { showDone } from '@/lib/done';
+import { formatDate, formatDateTime, formatPeso, formatUnits, waitingText } from '@/lib/format';
 import type { PreorderSlipData, SlipLookup, SpecialistOrder } from '@/lib/types';
+import { useLiveReload } from '@/lib/use-live-reload';
+
+const NAVY = '#0b1f4d';
+const YELLOW = '#FFD400';
 
 /** A scanned preorder slip (PR-0001), paid at the cashier. */
 type PreorderLookup = {
@@ -35,26 +33,41 @@ type PreorderLookup = {
     ready: { item: string; pieces: number }[];
 };
 
+type Tone = 'navy' | 'amber' | 'red';
+
+/** The answer's circle: navy (good news), amber (waiting) or red (stop). */
+const TONES: Record<Tone, { circle: string; ring: string; icon: string; title: string }> = {
+    navy: { circle: NAVY, ring: '#e0e7ff', icon: YELLOW, title: NAVY },
+    amber: { circle: '#f59e0b', ring: '#fef3c7', icon: '#ffffff', title: NAVY },
+    red: { circle: '#dc2626', ring: '#fee2e2', icon: '#ffffff', title: '#b91c1c' },
+};
+
+/** "5 days" from "waiting 5 days"; "Today" when it came in today. */
+function waitingDays(since: string | null): string {
+    const text = waitingText(since);
+
+    return text === 'came in today' ? 'Today' : text.replace(/^waiting /, '');
+}
+
 /**
- * A scanned issuance slip on the Specialist's phone, like the website's:
- * first a large banner that answers "can I release this?" (green OK, red
- * stop), then the student, the checks, and the release as numbered steps
- * (collect, tick paid, release: the items leave the shelf only then).
- * A release is final, and items already sold to buyers who paid first are
- * released short. Only the buyer can cancel an order.
- * After a step, Scan the next slip is the main button. Not a PROWARE slip:
- * says so.
+ * A scanned (or typed) slip on the Specialist's phone, new look (27 Dec
+ * 2026, the user's choice "C2", like the cashier's slip page): the navy top
+ * with the slip number, the buyer and their ID; one white card with the
+ * answer (navy circle: ready or released; amber: waiting for payment or
+ * nothing arrived; red: do not release), the amount and how it was paid;
+ * the items; and the main button fixed at the bottom (Release the Items,
+ * asked first and final, or Scan the Next Slip). A buyer's other open order
+ * can be opened from a note. Not a PROWARE slip: says so.
  */
 export default function SlipCheckScreen() {
-    const { code } = useLocalSearchParams<{ code: string }>();
-    const insets = useSafeAreaInsets();
+    const { code, from } = useLocalSearchParams<{ code: string; from?: string }>();
     const { request } = useAuth();
     const [result, setResult] = useState<SlipLookup | null>(null);
     const [preorder, setPreorder] = useState<PreorderLookup | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [done, setDone] = useState<string | null>(null);
+    const [released, setReleased] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const load = useCallback(async (): Promise<void> => {
@@ -74,9 +87,7 @@ export default function SlipCheckScreen() {
             if (caught instanceof ApiError && caught.status === 404) {
                 setNotFound(true);
             } else {
-                setLoadError(
-                    caught instanceof ApiError ? caught.message : 'The slip could not be loaded. Try again.',
-                );
+                setLoadError(caught instanceof ApiError ? caught.message : 'The slip could not be loaded. Try again.');
             }
         }
     }, [code, request]);
@@ -84,415 +95,473 @@ export default function SlipCheckScreen() {
     useEffect(() => {
         setResult(null);
         setPreorder(null);
-        setDone(null);
+        setNotFound(false);
+        setLoadError(null);
+        setReleased(false);
         setError(null);
         void load();
     }, [load]);
 
-    // Up to date by itself while the order is open: once it is released,
-    // cancelled or expires elsewhere, Release and Cancel go away.
+    // Up to date by itself while the order is open: once it is paid or
+    // released elsewhere, the answer and the button change.
     useLiveReload(load, (result?.order.status === 'placed' || result?.order.status === 'paid') && !busy);
 
-    const run = async (path: string, body?: Record<string, unknown>): Promise<boolean> => {
-        if (!result) {
-            return false;
-        }
-
+    const release = async (path: string): Promise<void> => {
         setBusy(true);
         setError(null);
-        setDone(null);
 
         try {
-            const answer = await request<{ message: string; order: SpecialistOrder }>(
-                `/specialist/orders/${result.order.id}/${path}`,
-                { method: 'POST', body },
-            );
-
-            setDone(answer.message);
-
-            return true;
+            await request<{ message: string }>(path, { method: 'POST' });
+            setReleased(true);
+            showDone('Items released');
         } catch (caught) {
-            setError(caught instanceof ApiError ? caught.message : 'It could not be done. Try again.');
-
-            return false;
+            setError(caught instanceof ApiError ? caught.message : 'The items could not be released. Try again.');
         } finally {
-            // The slip shows RELEASED (or what changed on the website meanwhile).
             await load();
             setBusy(false);
         }
     };
 
     const scanNext = (): void => {
-        if (router.canGoBack()) {
+        // Back to the camera only when the slip was opened from it; a typed slip opens the camera.
+        if (from === 'scan' && router.canGoBack()) {
             router.back();
         } else {
             router.replace('/scan-slip');
         }
     };
 
-    const order = result?.order;
-    // Release only once the cashier marked it paid (panel revision, 20 Nov 2026).
-    const isOpen = order?.status === 'paid';
+    const scanButton = <BottomButton label="Scan the Next Slip" icon={<ScanLine size={20} color="#ffffff" />} onPress={scanNext} />;
 
-    return (
-        <ScrollView
-            className="flex-1 bg-page"
-            contentContainerStyle={{
-                paddingTop: insets.top + 12,
-                paddingBottom: insets.bottom + 32,
-                paddingHorizontal: 16,
-                gap: 16,
-            }}
-        >
-            <Pressable
-                onPress={() => router.back()}
-                accessibilityRole="button"
-                className="flex-row items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2"
-            >
-                <ArrowLeft size={17} color="#334155" />
-                <Text className="font-sans-bold text-sm text-slate-700">Back</Text>
-            </Pressable>
-
-            {notFound ? (
-                <>
-                    <View
-                        style={{ borderLeftWidth: 5, borderLeftColor: '#ef4444' }}
-                        className="items-center gap-2 rounded-3xl border border-slate-200 bg-white px-6 py-10"
+    if (notFound) {
+        return (
+            <Page top={<Top title={code} name="Slip not found" />}>
+                <View className="items-center px-8 pt-24" accessibilityRole="alert">
+                    <View className="h-[74px] w-[74px] items-center justify-center rounded-full" style={{ backgroundColor: '#e0e7ff' }}>
+                        <SearchX size={34} color={NAVY} />
+                    </View>
+                    <Text className="mt-3.5 text-center font-sans-bold text-xl text-slate-900">Slip not found</Text>
+                    <Text className="mt-1.5 text-center font-sans text-[15px] leading-5 text-slate-500">
+                        No PROWARE slip matches {code}. Check the number or scan the QR code again.
+                    </Text>
+                    <Pressable
+                        onPress={scanNext}
+                        accessibilityRole="button"
+                        className="mt-5 h-[50px] w-[230px] flex-row items-center justify-center gap-2 rounded-[15px] active:opacity-90"
+                        style={{ backgroundColor: NAVY }}
                     >
-                        <SearchX size={40} color="#f87171" />
-                        <Text className="font-sans-bold text-lg text-slate-900">Not a PROWARE slip</Text>
-                        <Text className="text-center font-sans text-sm leading-5 text-slate-500">
-                            No order or preorder has the code{' '}
-                            <Text className="font-sans-bold text-slate-700">{code}</Text>. Scan the slip
-                            again, or type its number (PW-0042, or PR-0007 for a preorder). The buyer can also open the slip
-                            from My Orders.
-                        </Text>
-                    </View>
-                    <ScanNextButton main onPress={scanNext}>
-                        Scan again
-                    </ScanNextButton>
-                </>
-            ) : preorder ? (
-                <PreorderPayment lookup={preorder} onChanged={load} onScanNext={scanNext} />
-            ) : loadError && result === null ? (
-                <Text className="font-sans-semibold text-sm text-red-600">{loadError}</Text>
-            ) : result === null || order === undefined ? (
-                <ActivityIndicator color="#0D6EFD" className="mt-10" />
-            ) : (
-                <>
-                    {done ? (
-                        <View className="gap-3 rounded-3xl bg-emerald-600 p-5">
-                            <View className="flex-row items-start gap-3">
-                                <CircleCheck size={26} color="#ffffff" />
-                                <Text className="flex-1 font-sans-bold text-base leading-6 text-white">
-                                    {done}
-                                </Text>
-                            </View>
-                            <Pressable
-                                onPress={scanNext}
-                                accessibilityRole="button"
-                                className="flex-row items-center justify-center gap-2 rounded-2xl bg-white py-3.5"
-                            >
-                                <ScanLine size={18} color="#047857" />
-                                <Text className="font-sans-bold text-base text-emerald-700">
-                                    Scan the next slip
-                                </Text>
-                            </Pressable>
-                        </View>
-                    ) : (
-                        <ReleaseVerdict order={order} />
-                    )}
+                        <ScanLine size={19} color="#ffffff" />
+                        <Text className="font-sans-bold text-base text-white">Scan Again</Text>
+                    </Pressable>
+                </View>
+            </Page>
+        );
+    }
 
-                    {error && (
-                        <View className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-                            <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                        </View>
-                    )}
+    if (preorder) {
+        return <PreorderResult lookup={preorder} busy={busy} released={released} error={error} onRelease={release} scanButton={scanButton} />;
+    }
 
-                    <View className="flex-row items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4">
-                        <View className="h-12 w-12 items-center justify-center rounded-full border border-blue-200 bg-blue-50">
-                            <Text className="font-sans-bold text-base text-blue-700">
-                                {initials(order.student_name)}
-                            </Text>
-                        </View>
-                        <View className="flex-1">
-                            <View className="flex-row items-center gap-2">
-                                <Text numberOfLines={1} className="shrink font-sans-bold text-base text-slate-900">
-                                    {order.student_name}
-                                </Text>
-                                {order.is_staff && <StaffTag />}
-                            </View>
-                            <Text className="font-sans text-sm text-slate-500">
-                                <Text className="font-sans-bold text-slate-700">{order.number}</Text>
-                                {order.student_id ? ` · ID ${order.student_id}` : ''}
-                                {order.student_section ? ` · ${order.student_section}` : ''}
-                            </Text>
-                        </View>
-                        <OrderStatusPill order={order} />
-                    </View>
-
-                    {result.other_open_orders.length > 0 && (
-                        <View className="gap-2">
-                            {result.other_open_orders.length > 0 && (
-                                <>
-                                    <Check tone="amber">
-                                        {order.student_name} has{' '}
-                                        {result.other_open_orders.length === 1
-                                            ? 'another order'
-                                            : `${result.other_open_orders.length} other orders`}{' '}
-                                        waiting.
-                                    </Check>
-                                    <View className="flex-row flex-wrap gap-2">
-                                        {result.other_open_orders.map((other) => (
-                                            <Pressable
-                                                key={other.id}
-                                                onPress={() => router.setParams({ code: other.number ?? '' })}
-                                                accessibilityRole="button"
-                                                className="rounded-xl border border-amber-300 bg-white px-3 py-2"
-                                            >
-                                                <Text className="font-sans-bold text-sm text-amber-800">
-                                                    Open {other.number} ({other.status_label})
-                                                </Text>
-                                            </Pressable>
-                                        ))}
-                                    </View>
-                                </>
-                            )}
-                        </View>
-                    )}
-
-                    {isOpen && (
-                        <ReleaseBox
-                            order={order}
-                            busy={busy}
-                            onRelease={() => void run('release')}
-                        />
-                    )}
-
-                    <IssuanceSlipCard slip={result.slip} showQr={false} />
-
-                    {!done && (
-                        <ScanNextButton main={!isOpen} onPress={scanNext}>
-                            Scan the next slip
-                        </ScanNextButton>
-                    )}
-
-                </>
-            )}
-        </ScrollView>
-    );
-}
-
-/** "Juan Dela Cruz" -> "JC". */
-function initials(name: string): string {
-    const words = name.trim().split(/\s+/);
-
-    return `${words[0]?.[0] ?? ''}${words.length > 1 ? (words[words.length - 1][0] ?? '') : ''}`.toUpperCase();
-}
-
-/**
- * The answer first, in V1's colors: green while the items can still be
- * released, red when they were released already (so they are not handed
- * over twice) or the order was cancelled or expired.
- */
-function ReleaseVerdict({ order }: { order: SpecialistOrder }) {
-    const ok = order.status === 'paid';
-    const waiting = order.status === 'placed';
-    const title = ok
-        ? 'Ready for release'
-        : waiting
-          ? 'Awaiting payment'
-          : order.status === 'picked_up'
-          ? 'Do not release: already released'
-          : order.expired
-            ? 'Do not release: expired'
-            : 'Do not release: cancelled';
-    const text =
-        ok
-            ? `Paid at the cashier on ${formatDateTime(order.paid_at ?? null)}. Hand over the items, then tap Release.`
-            : waiting
-              ? 'Direct the buyer to the cashier. The items can be released once the payment is recorded.'
-              : order.status === 'picked_up'
-              ? `Released ${formatDateTime(order.picked_up_at)}${order.handled_by ? ` by ${order.handled_by}` : ''}. Do not hand the items over again.`
-              : `${order.expired ? `Not released by ${order.pick_up_by ? formatDate(order.pick_up_by) : 'its pick-up date'}.` : `Cancelled ${formatDateTime(order.cancelled_at)}.`} This slip can no longer be used.${!order.expired && order.cancel_reason ? ` ${order.cancel_reason}` : ''}`;
-
-    return (
-        <View className={`flex-row items-center gap-4 rounded-3xl p-5 ${ok ? 'bg-emerald-600' : waiting ? 'bg-amber-500' : 'bg-red-600'}`}>
-            <View className="h-14 w-14 items-center justify-center rounded-2xl bg-white/20">
-                {ok ? (
-                    <CircleCheck size={30} color="#ffffff" />
-                ) : waiting ? (
-                    <TriangleAlert size={30} color="#ffffff" />
-                ) : order.status === 'picked_up' ? (
-                    <ShieldAlert size={30} color="#ffffff" />
+    if (result === null) {
+        return (
+            <Page top={<Top title={code} name={loadError ? 'Could not open the slip' : 'Opening the slip…'} />}>
+                {loadError ? (
+                    <LoadError message={loadError} onRetry={load} className="mx-3.5 mt-6" />
                 ) : (
-                    <Ban size={30} color="#ffffff" />
+                    <View className="p-3.5">
+                        <SkeletonCards />
+                    </View>
                 )}
-            </View>
-            <View className="flex-1 gap-0.5">
-                <Text className="font-sans-bold text-lg uppercase tracking-wide text-white">{title}</Text>
-                <Text className="font-sans text-sm leading-5 text-white/90">{text}</Text>
-            </View>
-        </View>
-    );
-}
+            </Page>
+        );
+    }
 
-function ScanNextButton({ main, onPress, children }: { main: boolean; onPress: () => void; children: string }) {
+    const order = result.order;
+    const short = order.items.filter((item) => item.quantity_short > 0);
+    const others = result.other_open_orders;
+    const pieces = order.items.reduce((sum, item) => sum + item.quantity * item.pieces_per_unit, 0);
+    const buyerLine = [order.student_id ? `${order.is_staff ? 'Employee ID' : 'ID'} ${order.student_id}` : null, order.student_section]
+        .filter(Boolean)
+        .join(' · ');
+    const top = <Top title={order.number ?? code} name={order.student_name} sub={buyerLine} />;
+
+    const answer = released ? (
+        <Answer
+            tone="navy"
+            icon={Check}
+            title="Released"
+            amount={order.total_centavos}
+            rows={[
+                ['Released on', formatDateTime(order.picked_up_at)],
+                ['Released by', order.handled_by ?? '—'],
+            ]}
+        />
+    ) : order.status === 'paid' ? (
+        <Answer
+            tone="navy"
+            icon={Package}
+            title="Ready to release"
+            amount={order.total_centavos}
+            rows={[
+                ['Paid at the cashier', order.payment_method ?? 'Paid'],
+                ...(order.or_number ? [['OR#', order.or_number] as [string, string]] : []),
+                ['Paid on', formatDateTime(order.paid_at ?? null)],
+            ]}
+        />
+    ) : order.status === 'placed' ? (
+        <Answer
+            tone="amber"
+            icon={Hourglass}
+            title="Waiting for payment"
+            amount={order.total_centavos}
+            rows={[
+                ['Placed', formatDate(order.placed_at)],
+                ['Waiting', waitingDays(order.placed_at)],
+            ]}
+        />
+    ) : order.status === 'picked_up' ? (
+        <Answer
+            tone="red"
+            icon={Ban}
+            title="Do not release"
+            amount={order.total_centavos}
+            rows={[
+                ['Released on', formatDateTime(order.picked_up_at)],
+                ['Released by', order.handled_by ?? '—'],
+            ]}
+        />
+    ) : (
+        <Answer
+            tone="red"
+            icon={Ban}
+            title="Do not release"
+            amount={order.total_centavos}
+            rows={
+                order.expired
+                    ? [['Not released by', order.pick_up_by ? formatDate(order.pick_up_by) : 'its pick-up date']]
+                    : [
+                          ['Cancelled on', formatDateTime(order.cancelled_at)],
+                          ...(order.cancel_reason ? [['Reason', order.cancel_reason] as [string, string]] : []),
+                      ]
+            }
+        />
+    );
+
     return (
-        <ActionButton
-            tone={main ? 'blue' : 'plain'}
-            icon={<ScanLine size={18} color={main ? '#ffffff' : '#334155'} />}
-            busy={false}
-            onPress={onPress}
+        <Page
+            top={top}
+            bottom={
+                order.status === 'paid' && !released ? (
+                    <BottomButton
+                        label="Release the Items"
+                        icon={<Package size={20} color="#ffffff" />}
+                        busy={busy}
+                        error={error}
+                        hint="The items leave the stock. This cannot be undone."
+                        onPress={() => confirmRelease(order, () => void release(`/specialist/orders/${order.id}/release`))}
+                    />
+                ) : (
+                    scanButton
+                )
+            }
         >
-            {children}
-        </ActionButton>
-    );
-}
-
-function Check({ tone, children }: { tone: 'green' | 'amber'; children: ReactNode }) {
-    const style = {
-        green: { box: 'bg-emerald-50', text: 'text-emerald-900', icon: <CircleCheck size={16} color="#047857" /> },
-        amber: { box: 'bg-amber-50', text: 'text-amber-900', icon: <TriangleAlert size={16} color="#b45309" /> },
-    }[tone];
-
-    return (
-        <View className={`flex-row items-start gap-2 rounded-xl px-3 py-2.5 ${style.box}`}>
-            <View className="mt-0.5">{style.icon}</View>
-            <Text className={`flex-1 font-sans text-sm leading-5 ${style.text}`}>{children}</Text>
-        </View>
+            <View className="gap-3 p-3.5">
+                {answer}
+                {error && order.status !== 'paid' && <Text className="font-sans-semibold text-sm text-red-600">{error}</Text>}
+                {order.status === 'paid' && short.length > 0 && (
+                    <Note>
+                        Not paid for (sold out before payment). Do not hand over:{' '}
+                        {short
+                            .map(
+                                (item) =>
+                                    `${formatUnits(item.quantity_short, item.unit_name)} of ${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ''}`,
+                            )
+                            .join(', ')}
+                    </Note>
+                )}
+                {others.length > 0 && (
+                    <Note
+                        actions={others.map((other) => (
+                            <Pressable
+                                key={other.id}
+                                onPress={() => router.setParams({ code: other.number ?? '' })}
+                                accessibilityRole="button"
+                                className="h-9 justify-center rounded-[11px] border border-amber-300 bg-white px-3 active:bg-amber-50"
+                            >
+                                <Text className="font-sans-bold text-sm text-amber-800">Open {other.number}</Text>
+                            </Pressable>
+                        ))}
+                    >
+                        {order.student_name.split(' ')[0]} has {others.length === 1 ? 'another order' : `${others.length} other orders`}:{' '}
+                        {others.map((other) => `${other.number} (${other.status_label})`).join(', ')}
+                    </Note>
+                )}
+                <Items
+                    pieces={pieces}
+                    lines={order.items.map((item) => ({
+                        key: String(item.id),
+                        name: item.product_name,
+                        detail: [item.variant_label, formatUnits(item.quantity * item.pieces_per_unit, 'Piece')].filter(Boolean).join(' · '),
+                        amount: item.line_total_centavos,
+                    }))}
+                />
+            </View>
+        </Page>
     );
 }
 
 /**
- * A scanned preorder slip: not paid yet (the buyer pays at the cashier,
- * who marks it paid; panel revision, 20 Nov 2026), or paid, with Release
- * for its pieces that arrived. Once paid the slip says PAID.
+ * A scanned preorder slip: ready to release (pieces arrived and paid),
+ * nothing arrived yet, waiting for payment, or do not release (released
+ * already, not paid in time or closed). The cashier marks slips paid.
  */
-function PreorderPayment({
+function PreorderResult({
     lookup,
-    onChanged,
-    onScanNext,
+    busy,
+    released,
+    error,
+    onRelease,
+    scanButton,
 }: {
     lookup: PreorderLookup;
-    onChanged: () => Promise<void>;
-    onScanNext: () => void;
+    busy: boolean;
+    released: boolean;
+    error: string | null;
+    onRelease: (path: string) => Promise<void>;
+    scanButton: ReactNode;
 }) {
-    const { request } = useAuth();
     const { slip } = lookup;
-    const released = slip.status === 'released';
-    const paid = slip.status === 'paid' || released;
-    const [busy, setBusy] = useState(false);
-    const [done, setDone] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
-
     const readyPieces = lookup.ready.reduce((sum, line) => sum + line.pieces, 0);
+    const piecesWord = `${readyPieces} ${readyPieces === 1 ? 'Piece' : 'Pieces'}`;
+    const paidRows: [string, string][] = [...(slip.or_number ? [['OR#', slip.or_number] as [string, string]] : []), ['Paid on', formatDate(slip.paid_on)]];
 
-    const release = async (): Promise<void> => {
-        setBusy(true);
-        setError(null);
-
-        try {
-            const answer = await request<{ message: string }>(`/specialist/preorder-slips/${slip.slip_id}/release`, { method: 'POST' });
-            setDone(answer.message);
-        } catch (caught) {
-            setError(caught instanceof ApiError ? caught.message : 'It could not be released. Try again.');
-        } finally {
-            await onChanged();
-            setBusy(false);
-        }
-    };
-
-    const confirmRelease = async (): Promise<void> => {
+    const askRelease = async (): Promise<void> => {
         const yes = await confirm({
             title: `Release ${formatUnits(readyPieces, 'Piece')} to ${slip.student_name}?`,
             message: 'This cannot be undone.',
-            cancelLabel: 'Not yet',
+            cancelLabel: 'Check again',
             confirmLabel: 'Release',
         });
 
         if (yes) {
-            void release();
+            void onRelease(`/specialist/preorder-slips/${slip.slip_id}/release`);
         }
     };
 
+    const answer = released ? (
+        <Answer tone="navy" icon={Check} title="Released" amount={slip.total_centavos} rows={paidRows} />
+    ) : lookup.can_release ? (
+        <Answer
+            tone="navy"
+            icon={Package}
+            title="Ready to release"
+            amount={slip.total_centavos}
+            rows={[
+                ['Arrived', lookup.ready.map((line) => `${line.item} · ${formatUnits(line.pieces, 'Piece')}`).join('\n')],
+                ['Paid on', formatDate(slip.paid_on)],
+            ]}
+        />
+    ) : slip.status === 'released' ? (
+        <Answer tone="red" icon={Ban} title="Do not release" amount={slip.total_centavos} rows={paidRows} />
+    ) : slip.status === 'paid' ? (
+        <Answer tone="amber" icon={Hourglass} title="Nothing to release yet" amount={slip.total_centavos} rows={paidRows} />
+    ) : lookup.can_mark_paid ? (
+        <Answer
+            tone="amber"
+            icon={Hourglass}
+            title="Waiting for payment"
+            amount={slip.total_centavos}
+            rows={[['Preordered', formatDate(slip.date)], ...(slip.closed_on ? [['Pay by', formatDate(slip.closed_on)] as [string, string]] : [])]}
+        />
+    ) : (
+        <Answer tone="red" icon={Ban} title="Do not release" amount={slip.total_centavos} rows={[['Status', slip.status_label]]} />
+    );
+
     return (
-        <>
-            {done ? (
-                <View className="gap-3 rounded-3xl bg-emerald-600 p-5">
-                    <View className="flex-row items-start gap-3">
-                        <CircleCheck size={26} color="#ffffff" />
-                        <Text className="flex-1 font-sans-bold text-base leading-6 text-white">{done}</Text>
+        <Page
+            top={<Top title={slip.number ?? ''} name={slip.student_name} sub="Preorder slip" />}
+            bottom={
+                lookup.can_release && !released ? (
+                    <BottomButton
+                        label={`Release ${piecesWord}`}
+                        icon={<Package size={20} color="#ffffff" />}
+                        busy={busy}
+                        error={error}
+                        hint="The items leave the stock. This cannot be undone."
+                        onPress={() => void askRelease()}
+                    />
+                ) : (
+                    scanButton
+                )
+            }
+        >
+            <View className="gap-3 p-3.5">
+                {answer}
+                {error && !lookup.can_release && <Text className="font-sans-semibold text-sm text-red-600">{error}</Text>}
+                <Items
+                    pieces={slip.items.reduce((sum, line) => sum + line.quantity, 0)}
+                    lines={slip.items.map((line, index) => {
+                        // "STI Sweatpants (XL)": the size goes under the name, as on order items.
+                        const [, name, variant] = line.item.match(/^(.*) \(([^()]+)\)$/) ?? [null, line.item, null];
+
+                        return {
+                            key: String(index),
+                            name,
+                            detail: [variant, formatUnits(line.quantity, 'Piece')].filter(Boolean).join(' · '),
+                            amount: line.amount_centavos,
+                        };
+                    })}
+                />
+            </View>
+        </Page>
+    );
+}
+
+/** The answer card: the circle, the title, the amount and its rows. */
+function Answer({ tone, icon: Icon, title, amount, rows }: { tone: Tone; icon: LucideIcon; title: string; amount: number; rows: [string, string][] }) {
+    const look = TONES[tone];
+
+    return (
+        <View className="rounded-[20px] border border-slate-200 bg-white px-4 pb-1.5 pt-5" accessibilityRole="summary">
+            <View className="items-center">
+                <View className="h-[74px] w-[74px] items-center justify-center rounded-full" style={{ backgroundColor: look.ring }}>
+                    <View className="h-[60px] w-[60px] items-center justify-center rounded-full" style={{ backgroundColor: look.circle }}>
+                        <Icon size={28} color={look.icon} strokeWidth={Icon === Check ? 3 : 2} />
                     </View>
-                    <Pressable
-                        onPress={onScanNext}
-                        accessibilityRole="button"
-                        className="flex-row items-center justify-center gap-2 rounded-2xl bg-white py-3.5"
-                    >
-                        <ScanLine size={18} color="#047857" />
-                        <Text className="font-sans-bold text-base text-emerald-700">Scan the next slip</Text>
-                    </Pressable>
                 </View>
+                <Text accessibilityRole="header" className="mt-2.5 font-sans-bold text-[21px]" style={{ color: look.title }}>
+                    {title}
+                </Text>
+                <Text className="mb-2 mt-1 font-sans-bold text-[33px] text-slate-900">{formatPeso(amount)}</Text>
+            </View>
+            {rows.map(([label, value]) => (
+                <View key={label} className="flex-row items-start justify-between gap-3 border-t border-slate-100 py-3">
+                    <Text className="font-sans text-[15.5px] text-slate-500">{label}</Text>
+                    <Text className="flex-shrink text-right font-sans-bold text-[15.5px] text-slate-900">{value}</Text>
+                </View>
+            ))}
+        </View>
+    );
+}
+
+function Items({ pieces, lines }: { pieces: number; lines: { key: string; name: string; detail: string; amount: number }[] }) {
+    return (
+        <View className="rounded-[18px] border border-slate-200 bg-white px-4 pb-1 pt-1.5">
+            <View className="flex-row items-center justify-between pb-1 pt-2">
+                <Text className="font-sans-bold text-sm text-slate-500">ITEMS</Text>
+                <Text className="font-sans-bold text-sm text-slate-500">{formatUnits(pieces, 'Piece')}</Text>
+            </View>
+            {lines.length === 0 ? (
+                <Text className="border-t border-slate-100 py-3 font-sans text-[15px] text-slate-500">No items.</Text>
             ) : (
-                <View
-                    className={`flex-row items-start gap-3 rounded-3xl p-5 ${paid ? 'bg-emerald-600' : lookup.can_mark_paid ? 'bg-amber-500' : 'bg-red-600'}`}
-                >
-                    {paid ? (
-                        <CircleCheck size={26} color="#ffffff" />
-                    ) : lookup.can_mark_paid ? (
-                        <TriangleAlert size={26} color="#ffffff" />
-                    ) : (
-                        <ShieldAlert size={26} color="#ffffff" />
-                    )}
-                    <View className="flex-1">
-                        <Text className="font-sans-bold text-lg text-white">
-                            {paid && lookup.can_release
-                                ? `Preorder ${slip.number}: ready for release`
-                                : released
-                                ? `Preorder ${slip.number} is released`
-                                : paid
-                                ? `Preorder ${slip.number} is paid`
-                                : lookup.can_mark_paid
-                                  ? `Preorder ${slip.number}: awaiting payment`
-                                  : `Preorder ${slip.number} cannot be paid`}
-                        </Text>
-                        <Text className="font-sans text-sm leading-5 text-white">
-                            {paid
-                                ? lookup.can_release
-                                    ? `${formatUnits(readyPieces, 'Piece')} arrived for ${slip.student_name} and ${readyPieces === 1 ? 'has' : 'have'} been paid. Hand ${readyPieces === 1 ? 'it' : 'them'} over, then tap Release.`
-                                    : lookup.release_refusal
-                                : !lookup.can_mark_paid
-                                ? lookup.refusal
-                                : `${slip.student_name} must pay ${formatPeso(slip.total_centavos)} for ${slip.product_name} at the cashier. The cashier records the payment.`}
-                        </Text>
+                lines.map((line) => (
+                    <View key={line.key} className="flex-row items-start justify-between gap-3 border-t border-slate-100 py-3">
+                        <View className="min-w-0 flex-1">
+                            <Text className="font-sans-bold text-base text-slate-900">{line.name}</Text>
+                            <Text className="font-sans text-sm text-slate-500">{line.detail}</Text>
+                        </View>
+                        <Text className="font-sans-bold text-base text-slate-900">{formatPeso(line.amount)}</Text>
                     </View>
+                ))
+            )}
+        </View>
+    );
+}
+
+/** An amber note (the buyer's other orders; items not to hand over). */
+function Note({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+    return (
+        <View className="flex-row items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-3">
+            <TriangleAlert size={20} color="#b45309" />
+            <Text className="flex-1 font-sans text-[14.5px] leading-5 text-amber-900">{children}</Text>
+            {actions && <View className="gap-1.5">{actions}</View>}
+        </View>
+    );
+}
+
+/** The navy top: Back, the slip number, the buyer and one line under it. */
+function Top({ title, name, sub }: { title: string; name: string; sub?: string }) {
+    const insets = useSafeAreaInsets();
+
+    return (
+        <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4 pb-4">
+            <Pressable
+                onPress={() => (router.canGoBack() ? router.back() : router.replace('/todo'))}
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                hitSlop={6}
+                className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+            >
+                <ArrowLeft size={20} color="#ffffff" />
+            </Pressable>
+            <View className="min-w-0 flex-1">
+                <Text numberOfLines={1} className="font-sans-bold text-[22px] text-white">
+                    {title}
+                </Text>
+                <Text numberOfLines={1} className="font-sans text-[14.5px] text-slate-300">
+                    {name}
+                </Text>
+                {sub ? (
+                    <Text numberOfLines={1} className="font-sans text-[13.5px]" style={{ color: '#b9c6e4' }}>
+                        {sub}
+                    </Text>
+                ) : null}
+            </View>
+        </View>
+    );
+}
+
+/** The page: the navy top, what scrolls, and a button fixed at the bottom. */
+function Page({ top, bottom, children }: { top: ReactNode; bottom?: ReactNode; children: ReactNode }) {
+    const insets = useSafeAreaInsets();
+
+    return (
+        <View className="flex-1 bg-page">
+            <StatusBar style="light" />
+            {top}
+            <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: bottom ? 24 : insets.bottom + 32 }}>
+                {children}
+            </ScrollView>
+            {bottom && (
+                <View className="border-t border-slate-100 bg-white px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+                    {bottom}
                 </View>
             )}
+        </View>
+    );
+}
 
-            {error && (
-                <View className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-                    <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                </View>
-            )}
-
-            {lookup.can_release && !done && (
-                <Pressable
-                    onPress={() => void confirmRelease()}
-                    disabled={busy}
-                    accessibilityRole="button"
-                    className={`flex-row items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 ${busy ? 'opacity-60' : ''}`}
-                >
-                    {busy && <ActivityIndicator size="small" color="#ffffff" />}
-                    <Text className="font-sans-bold text-base text-white">Release {formatUnits(readyPieces, 'Piece')}</Text>
-                </Pressable>
-            )}
-
-            <IssuanceSlipCard
-                slip={{ ...slip, order_id: slip.slip_id, status: released ? 'picked_up' : 'placed', pick_up_by: null, released_on: null, issued_by: null }}
-                title="PREORDER SLIP"
-                paid={slip.status === 'paid'}
-                showQr={false}
-            />
-        </>
+function BottomButton({
+    label,
+    icon,
+    busy = false,
+    error = null,
+    hint,
+    onPress,
+}: {
+    label: string;
+    icon: ReactNode;
+    busy?: boolean;
+    error?: string | null;
+    hint?: string;
+    onPress: () => void;
+}) {
+    return (
+        <View>
+            {error && <Text className="mb-2 font-sans-semibold text-[13px] text-red-600">{error}</Text>}
+            <Pressable
+                onPress={onPress}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy, busy }}
+                className="h-[54px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
+                style={{ backgroundColor: NAVY, opacity: busy ? 0.6 : 1 }}
+            >
+                {busy ? <ActivityIndicator color="#ffffff" /> : icon}
+                <Text className="font-sans-bold text-[17px] text-white">{label}</Text>
+            </Pressable>
+            {hint && <Text className="mt-2 text-center font-sans text-[13.5px] text-slate-500">{hint}</Text>}
+        </View>
     );
 }

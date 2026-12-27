@@ -318,6 +318,8 @@ export type PreorderSlipData = Omit<IssuanceSlipData, 'order_id' | 'status' | 'p
     /** The product's last day to preorder and pay. */
     closed_on: string | null;
     paid_on: string | null;
+    /** The OR# the cashier typed when it was paid. */
+    or_number?: string | null;
     /** The Specialist who marked it paid. */
     received_by: string | null;
     qr_svg: string;
@@ -678,6 +680,8 @@ export type SpecialistOrder = Omit<StudentOrder, 'can_cancel'> & {
     handled_by: string | null;
     /** The OR# the cashier typed when it was paid (none before 25 Nov 2026). */
     or_number?: string | null;
+    /** "Cash" or "GCash" once paid. */
+    payment_method?: string | null;
 };
 
 /** A scanned slip (or typed order number): the order, its slip, and the student's other open orders. */

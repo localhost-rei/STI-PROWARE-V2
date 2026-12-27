@@ -52,38 +52,28 @@ export function ActionButton({
     );
 }
 
-
 /**
  * Release, like the website's order popup: once the cashier marked the
  * order paid (panel revision, 20 Nov 2026), one green box shows what was
  * paid and Release the items (they leave the shelf only now). There is no
  * receipt box any more: the cashier's Paid is the check.
  */
-export function ReleaseBox({
-    order,
-    busy,
-    onRelease,
-}: {
-    order: SpecialistOrder;
-    busy: boolean;
-    onRelease: () => void;
-}) {
+export function ReleaseBox({ order, busy, onRelease }: { order: SpecialistOrder; busy: boolean; onRelease: () => void }) {
     const short = order.items.filter((item) => item.quantity_short > 0);
 
     return (
         <View className="gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
             <Text className="font-sans-bold text-xs uppercase tracking-wide text-emerald-800">Paid at the cashier</Text>
             <Text className="font-sans-bold text-3xl text-emerald-700">{formatPeso(order.total_centavos)}</Text>
-            {order.paid_at ? (
-                <Text className="font-sans-semibold text-xs text-emerald-900">
-                    {formatDateTime(order.paid_at)}
-                </Text>
-            ) : null}
+            {order.paid_at ? <Text className="font-sans-semibold text-xs text-emerald-900">{formatDateTime(order.paid_at)}</Text> : null}
             {short.length > 0 && (
                 <Text className="rounded-xl bg-amber-50 px-3 py-2 font-sans-semibold text-sm leading-5 text-amber-900">
                     Not paid for (sold out before payment). Do not hand over:{' '}
                     {short
-                        .map((item) => `${formatUnits(item.quantity_short, item.unit_name)} of ${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ''}`)
+                        .map(
+                            (item) =>
+                                `${formatUnits(item.quantity_short, item.unit_name)} of ${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ''}`,
+                        )
                         .join(', ')}
                 </Text>
             )}
@@ -106,7 +96,7 @@ export function ReleaseBox({
  * "Release Order PW-0042 to Juan Dela Cruz?": the items leave the stock and a
  * release is final, so the Specialist answers first, like the website.
  */
-function confirmRelease(order: SpecialistOrder, onRelease: () => void): void {
+export function confirmRelease(order: SpecialistOrder, onRelease: () => void): void {
     // What was paid for (a line short at payment is not handed over).
     const pieces = order.items.reduce((sum, item) => sum + (item.quantity - item.quantity_short) * item.pieces_per_unit, 0);
     const piecesText = `${pieces} ${pieces === 1 ? 'pc' : 'pcs'}`;
