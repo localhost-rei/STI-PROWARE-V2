@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PreorderController;
 use App\Http\Controllers\Api\V1\SchoolAdmin\OverviewController;
+use App\Http\Controllers\Api\V1\Specialist\DashboardController as SpecialistDashboardController;
 use App\Http\Controllers\Api\V1\Specialist\DeliveryController;
 use App\Http\Controllers\Api\V1\Specialist\LockedAccountController;
 use App\Http\Controllers\Api\V1\Specialist\OrderController as SpecialistOrderController;
@@ -115,6 +116,7 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
 
     Route::middleware(['auth:sanctum', 'role:specialist'])->prefix('specialist')->name('specialist.')->group(function () {
         Route::get('tasks', TaskController::class)->name('tasks');
+        Route::get('dashboard', SpecialistDashboardController::class)->name('dashboard');
 
         Route::get('orders', [SpecialistOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [SpecialistOrderController::class, 'show'])->name('orders.show');

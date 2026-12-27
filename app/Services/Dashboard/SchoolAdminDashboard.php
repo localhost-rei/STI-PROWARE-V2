@@ -85,11 +85,12 @@ final class SchoolAdminDashboard
     /**
      * The products counted by Products > Reorder now and Out of stock, with
      * their sizes or colors to reorder and the Reorder Report's suggested
-     * order, the largest order first.
+     * order, the largest order first. The Specialist's phone Dashboard lists
+     * the same products under To reorder.
      *
      * @return array{out_of_stock: int, low: int, products: list<ReorderProduct>}
      */
-    private static function reorder(): array
+    public static function reorder(): array
     {
         $outOfStock = ProductVariant::query()->nothingLeft()->pluck('id')->flip();
         $low = ProductVariant::query()->lowOnShelf()->pluck('id')->flip();

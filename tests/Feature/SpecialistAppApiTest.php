@@ -55,6 +55,37 @@ test('the Specialist\'s screens need the Specialist, and the shop needs a studen
     $this->getJson(route('api.v1.notifications.index'))->assertOk();
 });
 
+test('the phone Dashboard shows the website\'s sales this month, the orders to release and to pay, and the products to reorder', function () {
+    $released = juansOrder(OrderStatus::PickedUp);
+    $released->forceFill(['picked_up_at' => now()->subDay()])->save();
+    $released->items()->update(['quantity' => 1, 'pieces_per_unit' => 1, 'cost_centavos' => 50000]);
+    $paid = juansOrder(OrderStatus::Paid);
+    $placed = juansOrder();
+    $mug = Product::factory()->create(['name' => 'STI Mug', 'status' => ProductStatus::Available]);
+    ProductVariant::factory()->for($mug)->create(['status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 5]);
+    $specialist = User::factory()->specialist()->create();
+
+    $websiteTotals = $this->actingAs($specialist)->get(route('dashboard'))->inertiaProps('salesGraph.totals');
+    Sanctum::actingAs($specialist);
+
+    $this->getJson(route('api.v1.specialist.dashboard'))
+        ->assertOk()
+        ->assertJsonPath('sales.totals', $websiteTotals)
+        ->assertJsonPath('sales.totals.sales_centavos', 70000)
+        ->assertJsonPath('sales.totals.profit_centavos', 20000)
+        ->assertJsonCount(4, 'sales.days')
+        ->assertJsonPath('to_release.count', 1)
+        ->assertJsonPath('to_release.orders.0.id', $paid->id)
+        ->assertJsonPath('to_pay.count', 1)
+        ->assertJsonPath('to_pay.orders.0.id', $placed->id)
+        ->assertJsonPath('reorder.count', 1)
+        ->assertJsonPath('reorder.products.0.product_name', 'STI Mug')
+        ->assertJsonPath('reorder.products.0.out_of_stock_count', 1);
+
+    Sanctum::actingAs(User::factory()->student()->create());
+    $this->getJson(route('api.v1.specialist.dashboard'))->assertForbidden();
+});
+
 test('the to-do list is the website dashboard\'s, and says which phone screen opens each task', function () {
     $order = juansOrder();
     $lanyard = Product::factory()->create(['name' => 'STI Lanyard', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 5]);

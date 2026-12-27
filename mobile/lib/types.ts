@@ -43,11 +43,7 @@ export type StorefrontTileProduct = {
     available_soon: boolean;
 };
 
-export type StorefrontVariantAvailability =
-    | 'coming_soon'
-    | 'in_stock'
-    | 'almost_sold_out'
-    | 'sold_out';
+export type StorefrontVariantAvailability = 'coming_soon' | 'in_stock' | 'almost_sold_out' | 'sold_out';
 
 export type StorefrontProductDetails = StorefrontTileProduct & {
     photos: { url: string; label: string | null }[];
@@ -459,7 +455,7 @@ export type StudentNotificationData =
           email: string;
           locked_until: string;
           locks_today: number;
-      }    // The Specialist's notices.
+      } // The Specialist's notices.
     | {
           kind: 'order_cancelled_by_student';
           order_id: number;
@@ -657,6 +653,22 @@ export type StockCardsData = {
             sent_by: string | null;
         } | null;
     };
+};
+
+/** The Specialist's phone Dashboard (27 Dec 2026): sales this month, orders to release and to pay, products to reorder. */
+export type SpecialistDashboard = {
+    sales: {
+        from: string;
+        to: string;
+        days: { date: string; label: string; sales_centavos: number }[];
+        /** profit_centavos is null when no sold item has a Cost. */
+        totals: { orders: number; sales_centavos: number; profit_centavos: number | null };
+    };
+    /** Paid at the cashier, to hand over (the first 8). */
+    to_release: { count: number; orders: SpecialistOrder[] };
+    /** Placed, not paid at the cashier yet (the first 8). */
+    to_pay: { count: number; orders: SpecialistOrder[] };
+    reorder: { count: number; products: AdminDashboard['reorder']['products'] };
 };
 
 export type OrderCardKey = 'waiting' | 'paid' | 'released_today';

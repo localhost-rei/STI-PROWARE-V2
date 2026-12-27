@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Specialist;
+
+use App\Http\Controllers\Controller;
+use App\Services\Dashboard\SchoolAdminDashboard;
+use App\Services\Dashboard\SpecialistDashboard;
+use App\Services\Shop\SpecialistOrders;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * The Specialist's Dashboard on the phone (27 Dec 2026, the user's design):
+ *
+ * - Sales this month, as on the website dashboard's graph (released orders).
+ * - To release: orders paid at the cashier, waiting to be handed over.
+ * - To pay: orders placed, not paid at the cashier yet.
+ * - To reorder: the products with a size or color low or out of stock, with
+ *   the Reorder Report's suggested order (the School Admin's list).
+ */
+class DashboardController extends Controller
+{
+    public function __invoke(): JsonResponse
+    {
+        $sales = SpecialistDashboard::salesGraph(SpecialistDashboard::DEFAULT_SALES_PERIOD);
+        $orders = SpecialistOrders::dashboardCards();
+        $reorder = SchoolAdminDashboard::reorder();
+
+        return response()->json([
+            'sales' => [
+                'from' => $sales['from'],
+                'to' => $sales['to'],
+                'days' => array_map(fn (array $day): array => [
+                    'date' => $day['date'],
+                    'label' => $day['label'],
+                    'sales_centavos' => $day['sales_centavos'],
+                ], $sales['days']),
+                'totals' => $sales['totals'],
+            ],
+            'to_release' => $orders['paid'],
+            'to_pay' => $orders['waiting'],
+            'reorder' => [
+                'count' => count($reorder['products']),
+                'products' => $reorder['products'],
+            ],
+        ]);
+    }
+}

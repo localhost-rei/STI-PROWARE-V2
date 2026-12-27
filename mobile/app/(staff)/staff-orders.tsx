@@ -1,16 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Package, ScanLine, Search, X } from 'lucide-react-native';
+import { ArrowLeft, Package, ScanLine, Search, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    FlatList,
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    Text,
-    TextInput,
-    View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
@@ -57,9 +48,7 @@ export default function StaffOrdersScreen() {
         query.set('search', search);
     }
 
-    const orders = usePagedList<SpecialistOrder, { counts: SpecialistOrderCounts }>(
-        `/specialist/orders?${query.toString()}`,
-    );
+    const orders = usePagedList<SpecialistOrder, { counts: SpecialistOrderCounts }>(`/specialist/orders?${query.toString()}`);
     const { reload } = orders;
     const counts = orders.extra?.counts;
 
@@ -78,11 +67,20 @@ export default function StaffOrdersScreen() {
 
     const header = (
         <View className="gap-3 pb-2">
-            <View>
-                <Text className="font-sans-bold text-2xl text-slate-900">Orders</Text>
-                <Text className="mt-1 font-sans text-sm text-slate-500">
-                    Release an order once the cashier has marked it paid.
-                </Text>
+            <View className="flex-row items-center gap-3">
+                <Pressable
+                    onPress={() => (router.canGoBack() ? router.back() : router.replace('/todo'))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={6}
+                    className="h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white active:bg-slate-100"
+                >
+                    <ArrowLeft size={20} color="#0f172a" />
+                </Pressable>
+                <View className="flex-1">
+                    <Text className="font-sans-bold text-2xl text-slate-900">Orders</Text>
+                    <Text className="mt-1 font-sans text-sm text-slate-500">Release an order once the cashier has marked it paid.</Text>
+                </View>
             </View>
 
             <Pressable
@@ -98,7 +96,8 @@ export default function StaffOrdersScreen() {
                 <Search size={17} color="#94a3b8" />
                 <TextInput
                     value={searchText}
-                    onChangeText={setSearchText} maxLength={120}
+                    onChangeText={setSearchText}
+                    maxLength={120}
                     placeholder="Order number or name"
                     placeholderTextColor="#94a3b8"
                     autoCorrect={false}
@@ -106,11 +105,7 @@ export default function StaffOrdersScreen() {
                     className="flex-1 py-3 font-sans-medium text-sm text-slate-900"
                 />
                 {searchText !== '' && (
-                    <Pressable
-                        onPress={() => setSearchText('')}
-                        accessibilityLabel="Clear search"
-                        hitSlop={10}
-                    >
+                    <Pressable onPress={() => setSearchText('')} accessibilityLabel="Clear search" hitSlop={10}>
                         <X size={17} color="#64748b" />
                     </Pressable>
                 )}
@@ -129,21 +124,12 @@ export default function StaffOrdersScreen() {
                             accessibilityState={{ selected: chosen }}
                             className={`flex-row items-center gap-1.5 rounded-full border px-4 py-2 ${chosen ? 'border-brand bg-brand' : 'border-slate-200 bg-white'}`}
                         >
-                            <Text
-                                numberOfLines={1}
-                                className={`font-sans-bold text-xs ${chosen ? 'text-white' : 'text-slate-600'}`}
-                            >
+                            <Text numberOfLines={1} className={`font-sans-bold text-xs ${chosen ? 'text-white' : 'text-slate-600'}`}>
                                 {tab.label}
                             </Text>
                             {count != null && count > 0 && (
-                                <View
-                                    className={`min-w-5 items-center rounded-full px-1.5 ${chosen ? 'bg-white/25' : 'bg-slate-100'}`}
-                                >
-                                    <Text
-                                        className={`font-sans-bold text-[11px] ${chosen ? 'text-white' : 'text-slate-600'}`}
-                                    >
-                                        {count}
-                                    </Text>
+                                <View className={`min-w-5 items-center rounded-full px-1.5 ${chosen ? 'bg-white/25' : 'bg-slate-100'}`}>
+                                    <Text className={`font-sans-bold text-[11px] ${chosen ? 'text-white' : 'text-slate-600'}`}>{count}</Text>
                                 </View>
                             )}
                         </Pressable>
@@ -151,9 +137,7 @@ export default function StaffOrdersScreen() {
                 })}
             </ScrollView>
 
-            {orders.error && (
-                <LoadError message={orders.error} onRetry={orders.reload} className="" compact={(orders.items?.length ?? 0) > 0} />
-            )}
+            {orders.error && <LoadError message={orders.error} onRetry={orders.reload} className="" compact={(orders.items?.length ?? 0) > 0} />}
         </View>
     );
 
@@ -173,12 +157,12 @@ export default function StaffOrdersScreen() {
             onEndReached={orders.loadMore}
             onEndReachedThreshold={0.5}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
-            ListFooterComponent={
-                orders.loadingMore ? <ActivityIndicator color="#0D6EFD" className="py-4" /> : null
-            }
+            ListFooterComponent={orders.loadingMore ? <ActivityIndicator color="#0D6EFD" className="py-4" /> : null}
             ListEmptyComponent={
                 orders.error || orders.items === null ? (
-                    orders.error ? null : <LoadingState />
+                    orders.error ? null : (
+                        <LoadingState />
+                    )
                 ) : search !== '' ? (
                     <NoResults
                         icon={<Package size={40} color="#cbd5e1" />}
@@ -193,7 +177,9 @@ export default function StaffOrdersScreen() {
                 ) : (
                     <NoResults
                         icon={<Package size={40} color="#cbd5e1" />}
-                        title={show === 'paid' ? 'No paid orders are awaiting release.' : show === 'placed' ? 'No orders are awaiting payment.' : 'No orders here.'}
+                        title={
+                            show === 'paid' ? 'No paid orders are awaiting release.' : show === 'placed' ? 'No orders are awaiting payment.' : 'No orders here.'
+                        }
                         hint="New orders show here when buyers place them, and you get a notification."
                     />
                 )
@@ -202,4 +188,3 @@ export default function StaffOrdersScreen() {
         />
     );
 }
-
