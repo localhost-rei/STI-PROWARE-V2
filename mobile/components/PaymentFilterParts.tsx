@@ -6,6 +6,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import BottomSheet from '@/components/BottomSheet';
 import { datesProblem } from '@/components/PaymentPeriodPicker';
 import SheetButton from '@/components/SheetButton';
+import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import type { PaymentFilters } from '@/lib/types';
 
@@ -47,7 +48,15 @@ export function onlyWords(card: FigureCard): string | null {
 }
 
 /** Today / This Week / This Month / All Time, the calendar button, and the chosen days under them. */
-export function PeriodChips({ filters, onChoose, onCalendar }: { filters: PaymentFilters; onChoose: (period: PaymentFilters['period']) => void; onCalendar: () => void }) {
+export function PeriodChips({
+    filters,
+    onChoose,
+    onCalendar,
+}: {
+    filters: PaymentFilters;
+    onChoose: (period: PaymentFilters['period']) => void;
+    onCalendar: () => void;
+}) {
     const custom = filters.period === 'custom';
 
     return (
@@ -91,8 +100,22 @@ export function PeriodChips({ filters, onChoose, onCalendar }: { filters: Paymen
     );
 }
 
-/** Choose Dates: From and To (YYYY-MM-DD), at most one year, not after today. */
-export function DatesSheet({ open, filters, onClose, onShow }: { open: boolean; filters: PaymentFilters; onClose: () => void; onShow: (from: string, to: string) => void }) {
+/**
+ * Choose Dates: From and To (YYYY-MM-DD), at most one year, not after today.
+ * In the middle of the screen for the School Admin (27 Dec 2026).
+ */
+export function DatesSheet({
+    open,
+    filters,
+    onClose,
+    onShow,
+}: {
+    open: boolean;
+    filters: PaymentFilters;
+    onClose: () => void;
+    onShow: (from: string, to: string) => void;
+}) {
+    const { user } = useAuth();
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -121,6 +144,7 @@ export function DatesSheet({ open, filters, onClose, onShow }: { open: boolean; 
     return (
         <BottomSheet
             plain
+            center={user?.role === 'school_admin'}
             open={open}
             onClose={onClose}
             title="Choose Dates"
@@ -174,7 +198,17 @@ function DateField({ label, value, onChange, example }: { label: string; value: 
 }
 
 /** Nothing to list: a soft circle, the title, one line and maybe a button. */
-export function EmptyState({ icon: Icon, title, line, action }: { icon: LucideIcon; title: string; line: string; action?: { label: string; onPress: () => void } }) {
+export function EmptyState({
+    icon: Icon,
+    title,
+    line,
+    action,
+}: {
+    icon: LucideIcon;
+    title: string;
+    line: string;
+    action?: { label: string; onPress: () => void };
+}) {
     return (
         <View className="items-center px-6 pt-8">
             <View className="h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: '#e0e7ff' }}>
