@@ -16,23 +16,25 @@ import { usePagedList } from '@/lib/use-paged-list';
 
 const NAVY = '#0b1f4d';
 
-type StockTab = 'all' | 'low';
+type StockTab = 'all' | 'low' | 'out';
 
 /**
  * The stock lookup (new look, 27 Dec 2026, the user's choice "A"): the navy
  * top has the search (Back too for the School Admin, who opens it from her
- * Dashboard; it is a tab for the Specialist); All products | Reorder now tabs
- * with their counts; photo rows A to Z with the pieces on the right, amber with
- * "Reorder now" at or below a Reorder Point (as the website's Reorder now
- * list). Tapping one shows each size or color's pieces and the latest changes.
+ * Dashboard; it is a tab for the Specialist); All products | Reorder now |
+ * Out of stock tabs with their counts, the same lists and numbers as the
+ * website and the Dashboard cards; photo rows A to Z with the pieces on the
+ * right: red "N sizes out" when a size has nothing left, amber "Reorder now"
+ * when one is at or below its Reorder Point. Tapping one shows each size or
+ * color's pieces and the latest changes.
  */
 export default function StaffStockScreen() {
     const insets = useSafeAreaInsets();
     const isSchoolAdmin = useAuth().user?.role === 'school_admin';
-    // The Dashboard's and To-do's links open the Reorder now tab.
-    const params = useLocalSearchParams<{ low?: string }>();
-    const tab: StockTab = params.low === '1' ? 'low' : 'all';
-    const chooseTab = (next: StockTab): void => router.setParams({ low: next === 'low' ? '1' : '0' });
+    // The Dashboard's Out of stock card opens Out of stock; the To-do's link, Reorder now.
+    const params = useLocalSearchParams<{ tab?: string }>();
+    const tab: StockTab = params.tab === 'low' || params.tab === 'out' ? params.tab : 'all';
+    const chooseTab = (next: StockTab): void => router.setParams({ tab: next });
     const [searchText, setSearchText] = useState('');
     const [search, setSearch] = useState('');
     const [refreshing, setRefreshing] = useState(false);
@@ -49,11 +51,13 @@ export default function StaffStockScreen() {
         query.set('search', search);
     }
 
-    if (tab === 'low') {
-        query.set('low', '1');
+    if (tab !== 'all') {
+        query.set('stock', tab);
     }
 
-    const products = usePagedList<StockListProduct, { total: number; counts: { all: number; low: number } }>(`/specialist/stock?${query.toString()}`);
+    const products = usePagedList<StockListProduct, { total: number; counts: { all: number; low: number; out: number } }>(
+        `/specialist/stock?${query.toString()}`,
+    );
     const { reload } = products;
 
     useFocusEffect(
@@ -126,6 +130,7 @@ export default function StaffStockScreen() {
                 tabs={[
                     { key: 'all', label: 'All products', count: counts?.all },
                     { key: 'low', label: 'Reorder now', count: counts?.low },
+                    { key: 'out', label: 'Out of stock', count: counts?.out },
                 ]}
                 chosen={tab}
                 onChoose={chooseTab}
@@ -146,7 +151,7 @@ export default function StaffStockScreen() {
                         )}
                     </View>
                 }
-                renderItem={({ item }) => <ProductRow product={item} />}
+                renderItem={({ item }) => <ProductRow product={item} tab={tab} />}
                 onEndReached={products.loadMore}
                 onEndReachedThreshold={0.5}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
@@ -163,7 +168,9 @@ export default function StaffStockScreen() {
                             line={
                                 tab === 'low'
                                     ? 'It may not need reordering. Check All products, or try another name.'
-                                    : 'Try another name, e.g. Polo or Lanyard.'
+                                    : tab === 'out'
+                                      ? 'It may have pieces left. Check All products, or try another name.'
+                                      : 'Try another name, e.g. Polo or Lanyard.'
                             }
                             action={{ label: 'Clear Search', onPress: () => setSearchText('') }}
                         />
@@ -175,6 +182,14 @@ export default function StaffStockScreen() {
                             title="Nothing to reorder"
                             line="Every product is above its Reorder Point."
                         />
+                    ) : tab === 'out' ? (
+                        <Empty
+                            icon={PackageCheck}
+                            circle="#dcfce7"
+                            color="#16a34a"
+                            title="Nothing is out of stock"
+                            line="Every size or color in the store has pieces left."
+                        />
                     ) : (
                         <Empty icon={Boxes} circle="#e2e8f0" color="#64748b" title="No products yet" line="Products added on the website show here." />
                     )
@@ -185,16 +200,23 @@ export default function StaffStockScreen() {
     );
 }
 
-/** One product: photo, name and status; its pieces on the right (amber with "Reorder now", red when none are left). */
-function ProductRow({ product }: { product: StockListProduct }) {
-    const out = product.is_sold && product.stock_on_hand === 0;
-    const pieceColor = out ? '#dc2626' : product.is_low ? '#b45309' : product.stock_on_hand === 0 ? '#94a3b8' : '#0f172a';
+/**
+ * One product: photo, name and status; its pieces on the right, red with
+ * "N sizes out" when a size has nothing left (first, even if another is low),
+ * amber with "Reorder now" when one is at or below its Reorder Point. On the
+ * Reorder now tab only that is said, on Out of stock only the sizes out.
+ */
+function ProductRow({ product, tab }: { product: StockListProduct; tab: StockTab }) {
+    const out = product.sold_out_sizes > 0 && tab !== 'low';
+    const low = !out && product.is_low && tab !== 'out';
+    const note = out ? `${product.sold_out_sizes} ${product.sold_out_sizes === 1 ? 'size' : 'sizes'} out` : low ? 'Reorder now' : null;
+    const pieceColor = out ? '#dc2626' : low ? '#b45309' : product.stock_on_hand === 0 ? '#94a3b8' : '#0f172a';
 
     return (
         <Pressable
             onPress={() => router.push(`/stock/${product.id}`)}
             accessibilityRole="button"
-            accessibilityLabel={`${product.name}, ${out ? 'Out of stock' : formatUnits(product.stock_on_hand, 'Piece')}${product.is_low && !out ? ', Reorder now' : ''}. View stock.`}
+            accessibilityLabel={`${product.name}, ${formatUnits(product.stock_on_hand, 'Piece')}${note ? `, ${note}` : ''}. View stock.`}
             className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 active:bg-slate-50"
         >
             <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
@@ -214,9 +236,9 @@ function ProductRow({ product }: { product: StockListProduct }) {
                 <Text className="font-sans-bold text-[15px]" style={{ color: pieceColor }}>
                     {formatUnits(product.stock_on_hand, 'Piece')}
                 </Text>
-                {(out || product.is_low) && (
+                {note && (
                     <Text className="font-sans-bold text-[11.5px]" style={{ color: pieceColor }}>
-                        {out ? 'Out of stock' : 'Reorder now'}
+                        {note}
                     </Text>
                 )}
             </View>

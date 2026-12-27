@@ -757,7 +757,10 @@ export type StockListProduct = {
     low_stock_alert_at: number;
     /** Available or On Sale; Draft and Preorder items are not out or low. */
     is_sold: boolean;
+    /** A size with some pieces left at or below its Reorder Point (the website's Reorder now). */
     is_low: boolean;
+    /** Sizes with nothing left to sell (the website's Out of stock). */
+    sold_out_sizes: number;
 };
 
 /**
