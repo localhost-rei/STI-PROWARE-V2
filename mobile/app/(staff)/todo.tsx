@@ -13,6 +13,7 @@ import { SkeletonCards } from '@/components/PageState';
 import { ApiError, actionError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { countOptions, formatPeso, initials } from '@/lib/format';
+import { sizesLine } from '@/lib/preorders';
 import { useNotifications } from '@/lib/notifications';
 import type { SpecialistDashboard, SpecialistOrder } from '@/lib/types';
 
@@ -26,7 +27,7 @@ const RELEASE_SHOWN = 3;
 /** The graph's height, without the date labels. */
 const GRAPH_HEIGHT = 61;
 
-type OpenSheet = 'release' | 'pay' | 'reorder' | null;
+type OpenSheet = 'release' | 'pay' | 'reorder' | 'preorders' | null;
 
 /** "Good morning" until noon, "Good afternoon" until 6 PM, then "Good evening". */
 function greeting(now: Date = new Date()): string {
@@ -57,7 +58,9 @@ function itemsCount(order: SpecialistOrder): string {
  * with the greeting, the bell, the initials (My Account) and the slip
  * number search; Sales this month in the big navy card with a line for
  * each day (the website dashboard's This Month graph); To release, To pay
- * and To reorder in small cards, each opening a pop-up in the center; and
+ * To reorder and Preorders in small cards, two by two, each opening a pop-up
+ * in the center (Preorders, 29 Dec 2026: what to order in the eStore, then
+ * Open Preorders); and
  * the first orders to release. The bar at the bottom opens Orders, Stock
  * In, Scan (the yellow button in the middle), Products and Profile; Back
  * returns here.
@@ -134,6 +137,7 @@ export default function SpecialistDashboardScreen() {
     const release = dashboard?.to_release;
     const pay = dashboard?.to_pay;
     const reorder = dashboard?.reorder;
+    const preorders = dashboard?.preorders;
     const firstName = (user?.name ?? '').split(' ')[0];
 
     return (
@@ -275,12 +279,21 @@ export default function SpecialistDashboardScreen() {
                                     unit={pay!.count === 1 ? 'order' : 'orders'}
                                     onPress={() => setSheet('pay')}
                                 />
+                            </View>
+                            <View className="flex-row gap-2">
                                 <SmallCard
                                     label="To reorder"
                                     color="#fca5a5"
                                     number={reorder!.count}
                                     unit={reorder!.count === 1 ? 'product' : 'products'}
                                     onPress={() => setSheet('reorder')}
+                                />
+                                <SmallCard
+                                    label="Preorders"
+                                    color="#93c5fd"
+                                    number={preorders!.pieces}
+                                    unit={preorders!.pieces === 1 ? 'pc to order' : 'pcs to order'}
+                                    onPress={() => setSheet('preorders')}
                                 />
                             </View>
 
@@ -480,6 +493,60 @@ export default function SpecialistDashboardScreen() {
                                         )}
                                     </View>
                                 ))}
+                            </View>
+                        )}
+                    </BottomSheet>
+
+                    <BottomSheet
+                        plain
+                        center
+                        open={sheet === 'preorders'}
+                        onClose={() => setSheet(null)}
+                        title={`Preorders · ${count(preorders!.pieces, 'pc', 'pcs')} to order`}
+                        subtitle="Closed. Order them in the eStore."
+                        footer={
+                            <SheetButton
+                                label="Open Preorders"
+                                navy
+                                onPress={() => {
+                                    setSheet(null);
+                                    router.push('/staff-preorders');
+                                }}
+                            />
+                        }
+                    >
+                        {preorders!.products.length === 0 ? (
+                            <EmptyLine text="Nothing to order in the eStore." />
+                        ) : (
+                            <View>
+                                {preorders!.products.map((product, index) => (
+                                    <Pressable
+                                        key={product.id}
+                                        onPress={() => {
+                                            setSheet(null);
+                                            router.push({ pathname: '/staff-preorder/[id]', params: { id: String(product.id), stage: 'to_order' } });
+                                        }}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Open ${product.name}`}
+                                        className={`flex-row items-center gap-2.5 py-3 active:bg-slate-50 ${index === 0 ? '' : 'border-t border-slate-100'}`}
+                                    >
+                                        <View className="min-w-0 flex-1">
+                                            <Text numberOfLines={1} className="font-sans-bold text-base text-slate-900">
+                                                {product.name}
+                                            </Text>
+                                            <Text numberOfLines={1} className="font-sans text-sm text-slate-500">
+                                                {sizesLine(product) || count(product.students_count, 'student', 'students')}
+                                            </Text>
+                                        </View>
+                                        <Text className="font-sans-bold text-base text-slate-900">{count(product.pieces_total, 'pc', 'pcs')}</Text>
+                                        <ChevronRight size={18} color="#94a3b8" />
+                                    </Pressable>
+                                ))}
+                                {preorders!.count > preorders!.products.length && (
+                                    <Text className="border-t border-slate-100 pt-3 text-center font-sans text-sm text-slate-500">
+                                        {`${preorders!.products.length} of ${preorders!.count} products · Open Preorders for the rest`}
+                                    </Text>
+                                )}
                             </View>
                         )}
                     </BottomSheet>

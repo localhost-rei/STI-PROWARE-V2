@@ -70,6 +70,7 @@ function RootNavigator() {
             <Stack.Protected guard={isSpecialist}>
                 <Stack.Screen name="(staff)" />
                 <Stack.Screen name="staff-order/[id]" />
+                <Stack.Screen name="staff-preorder/[id]" />
                 <Stack.Screen name="slip-check" />
             </Stack.Protected>
 

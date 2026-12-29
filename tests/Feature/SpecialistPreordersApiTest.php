@@ -124,3 +124,14 @@ test('the phone Dashboard shows the pieces to order in the eStore and those prod
         ->assertJsonPath('preorders.count', 1)
         ->assertJsonPath('preorders.products.0.name', 'STI Drawstring Bag');
 });
+
+test('the phone Dashboard leaves out a closed preorder nobody bought, as it has nothing to order', function () {
+    Product::factory()->create(['name' => 'STI Mouse Pad', 'status' => ProductStatus::Preorder, 'preorders_close_on' => '2026-12-20']);
+
+    $this->getJson(route('api.v1.specialist.preorders.index'))->assertJsonPath('counts.to_order', 2);
+
+    $this->getJson(route('api.v1.specialist.dashboard'))
+        ->assertJsonPath('preorders.count', 1)
+        ->assertJsonCount(1, 'preorders.products')
+        ->assertJsonPath('preorders.products.0.name', 'STI Drawstring Bag');
+});
