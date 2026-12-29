@@ -74,6 +74,7 @@ function RootNavigator() {
                 <Stack.Screen name="staff-preorder/[id]" />
                 <Stack.Screen name="free-uniform-group/[id]" />
                 <Stack.Screen name="record-free-uniform-group" />
+                <Stack.Screen name="scan-estore-po" />
                 <Stack.Screen name="slip-check" />
             </Stack.Protected>
 
