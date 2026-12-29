@@ -73,6 +73,45 @@ final class FreeUniformScreens
     }
 
     /**
+     * What Record a Group says once saved, the same on the website and the
+     * phone: how many pieces were given, and those out of stock (pending).
+     *
+     * @param  array{given: int, still_to_give: list<string>}  $result
+     */
+    public static function recordedMessage(int $students, array $result): string
+    {
+        $message = "The group of {$students} students has been recorded. ".self::givenWords($result['given']).'.';
+
+        if ($result['still_to_give'] !== []) {
+            $message .= ' Pending (out of stock): '.implode('; ', $result['still_to_give']).'. Give them from the group\'s details after Stock In.';
+        }
+
+        return $message;
+    }
+
+    /**
+     * What Give Now says once given, and what is still out of stock.
+     *
+     * @param  array{given: int, still_to_give: list<string>}  $result
+     */
+    public static function givenMessage(string $studentName, array $result): string
+    {
+        $message = self::givenWords($result['given'])." to {$studentName}.";
+
+        if ($result['still_to_give'] !== []) {
+            $message .= ' Still out of stock: '.implode(', ', $result['still_to_give']).'.';
+        }
+
+        return $message;
+    }
+
+    /** "1 piece has been given" or "10 pieces have been given". */
+    private static function givenWords(int $pieces): string
+    {
+        return $pieces === 1 ? '1 piece has been given' : "{$pieces} pieces have been given";
+    }
+
+    /**
      * The numbers at the top of the page.
      *
      * @return array{this_month: int, students: int, groups: int, still_to_give: int, groups_pending: int, groups_given: int, group_size: int}

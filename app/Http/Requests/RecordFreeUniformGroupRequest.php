@@ -65,11 +65,16 @@ class RecordFreeUniformGroupRequest extends FormRequest
     }
 
     /**
-     * "The group was not saved." in a popup, so it is clear nothing was
-     * saved even when the cards with a problem are out of sight.
+     * "The group was not saved." in a popup on the website, so it is clear
+     * nothing was saved even when the cards with a problem are out of sight.
+     * The phone shows each reason itself.
      */
     protected function failedValidation(ValidatorContract $validator): void
     {
+        if ($this->expectsJson()) {
+            parent::failedValidation($validator);
+        }
+
         // Every card's field counts, e.g. 5 names missing are 5 fields.
         $problems = count($validator->errors()->keys());
 

@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\PreorderController;
 use App\Http\Controllers\Api\V1\SchoolAdmin\OverviewController;
 use App\Http\Controllers\Api\V1\Specialist\DashboardController as SpecialistDashboardController;
 use App\Http\Controllers\Api\V1\Specialist\DeliveryController;
+use App\Http\Controllers\Api\V1\Specialist\FreeUniformController as SpecialistFreeUniformController;
 use App\Http\Controllers\Api\V1\Specialist\LockedAccountController;
 use App\Http\Controllers\Api\V1\Specialist\OrderController as SpecialistOrderController;
 use App\Http\Controllers\Api\V1\Specialist\PreorderController as SpecialistPreorderController;
@@ -136,6 +137,13 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         Route::get('preorders/{product}/buyers', [SpecialistPreorderController::class, 'buyers'])->whereNumber('product')->name('preorders.buyers');
         Route::patch('preorders/{product}/payment-dates', [SpecialistPreorderController::class, 'paymentDates'])->whereNumber('product')->name('preorders.payment-dates');
         Route::post('preorders/variants/{variant}/not-restocked', [SpecialistPreorderController::class, 'notRestocked'])->whereNumber('variant')->name('preorders.not-restocked');
+
+        // Free Uniforms (the enrollment promo); Uniform Sets and the export stay on the website.
+        Route::get('free-uniforms', [SpecialistFreeUniformController::class, 'index'])->name('free-uniforms.index');
+        Route::get('free-uniforms/form', [SpecialistFreeUniformController::class, 'form'])->name('free-uniforms.form');
+        Route::get('free-uniforms/{group}', [SpecialistFreeUniformController::class, 'show'])->whereNumber('group')->name('free-uniforms.show');
+        Route::post('free-uniforms', [SpecialistFreeUniformController::class, 'store'])->name('free-uniforms.store');
+        Route::post('free-uniforms/students/{student}/give', [SpecialistFreeUniformController::class, 'giveRest'])->whereNumber('student')->name('free-uniforms.give');
     });
 
     // Stock In at the counter and the stock lookup: the Specialist and the

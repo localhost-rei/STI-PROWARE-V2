@@ -17,6 +17,7 @@ export default function StaffLayout() {
             <Stack.Screen name="staff-deliveries" />
             <Stack.Screen name="staff-stock" />
             <Stack.Screen name="staff-preorders" />
+            <Stack.Screen name="staff-free-uniforms" />
             <Stack.Screen name="account" />
         </Stack>
     );

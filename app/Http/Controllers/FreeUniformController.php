@@ -48,12 +48,7 @@ class FreeUniformController extends Controller
             $request->students(),
         );
 
-        $students = count($request->students());
-        $message = "The group of {$students} students has been recorded. ".self::givenWords($result['given']).'.';
-
-        if ($result['still_to_give'] !== []) {
-            $message .= ' Pending (out of stock): '.implode('; ', $result['still_to_give']).'. Give them from the group\'s details after Stock In.';
-        }
+        $message = FreeUniformScreens::recordedMessage(count($request->students()), $result);
 
         Inertia::flash('toast', ['type' => $result['still_to_give'] === [] ? 'success' : 'warning', 'message' => $message]);
 
@@ -67,11 +62,7 @@ class FreeUniformController extends Controller
     {
         $result = $giveRest->handle($student, $request->user());
 
-        $message = self::givenWords($result['given'])." to {$student->name}.";
-
-        if ($result['still_to_give'] !== []) {
-            $message .= ' Still out of stock: '.implode(', ', $result['still_to_give']).'.';
-        }
+        $message = FreeUniformScreens::givenMessage($student->name, $result);
 
         Inertia::flash('toast', ['type' => $result['still_to_give'] === [] ? 'success' : 'warning', 'message' => $message]);
 
@@ -115,11 +106,5 @@ class FreeUniformController extends Controller
 
             fclose($file);
         }, 'free-uniforms-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /** "1 piece given" or "10 pieces given". */
-    private static function givenWords(int $pieces): string
-    {
-        return $pieces === 1 ? '1 piece has been given' : "{$pieces} pieces have been given";
     }
 }
