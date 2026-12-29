@@ -16,6 +16,7 @@ import { pickChoice, pickedVariant, startingPicks, type Picked } from '@/lib/opt
 import { PREORDER_PRICE_MAY_CHANGE } from '@/lib/preorder-price';
 import { typedQuantity } from '@/lib/quantity';
 import type { CartView, StorefrontProductDetails } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 
@@ -133,6 +134,10 @@ export default function AddToCartSheet({
             replaceCart(result.cart);
             onAdded(result.message, 'cart');
         } catch (caught) {
+            if (offlineAction(caught, addToCart)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'It could not be added. Try again.');
         } finally {
             setSaving(false);
@@ -155,6 +160,10 @@ export default function AddToCartSheet({
 
             onAdded(result.message, 'preorder');
         } catch (caught) {
+            if (offlineAction(caught, preorder)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The preorder could not be placed. Try again.');
         } finally {
             setSaving(false);

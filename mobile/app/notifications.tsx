@@ -47,6 +47,7 @@ import { useNotifications } from '@/lib/notifications';
 import { heldPriceText } from '@/lib/preorder-price';
 import type { StudentNotification, StudentNotificationData } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const BAR_MS = 4000;
@@ -526,6 +527,10 @@ export default function NotificationsScreen() {
 
             showDone(result.unlocked ? 'Account unlocked' : 'Already unlocked');
         } catch (caught) {
+            if (offlineAction(caught, () => askUnlock(userId, name))) {
+                return;
+            }
+
             setBar({ type: 'error', message: actionError(caught, 'The account was not unlocked. Try again.') });
         }
     };
@@ -539,6 +544,10 @@ export default function NotificationsScreen() {
             await reload();
             showBar({ type: 'success', message: 'All notifications have been marked as read.' });
         } catch (caught) {
+            if (offlineAction(caught, markAllRead)) {
+                return;
+            }
+
             showBar({
                 type: 'error',
                 message: caught instanceof ApiError ? caught.message : 'The notifications could not be marked as read. Try again.',

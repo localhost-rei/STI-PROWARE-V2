@@ -35,11 +35,12 @@ import ProductTile, { type TileHeart } from '@/components/ProductTile';
 import StoreBanner from '@/components/StoreBanner';
 import StoreSpotlight from '@/components/StoreSpotlight';
 import UniformSetSheet from '@/components/UniformSetSheet';
-import { actionError, ApiError } from '@/lib/api';
+import { actionError, ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatPeso } from '@/lib/format';
 import { useNotifications } from '@/lib/notifications';
 import type { Page, StorefrontHome, StorefrontTileProduct, StorefrontUniformSet } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -267,7 +268,7 @@ export default function HomeScreen() {
 
             Promise.all(loads)
                 .then(() => setError(null))
-                .catch(() => setError('The search could not be done. Try again.'));
+                .catch((caught) => setError(loadErrorMessage(caught, 'The search could not be done. Try again.')));
         }, 400);
 
         return () => clearTimeout(timer);
@@ -349,6 +350,10 @@ export default function HomeScreen() {
             setSaved(result.wishlisted_ids);
             setBar({ type: 'success', message: result.wishlisted_ids.includes(product.id) ? 'Added to wishlist' : 'Removed from wishlist' });
         } catch (caught) {
+            if (offlineAction(caught, () => toggleHeart(product))) {
+                return;
+            }
+
             setBar({ type: 'error', message: actionError(caught, 'The wishlist could not be changed. Try again.') });
         } finally {
             setSaving((current) => current.filter((id) => id !== product.id));

@@ -10,6 +10,7 @@ import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
 import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
 import type { AdminDeliveryTab, PurchaseOrderDetails } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -94,6 +95,10 @@ export default function PurchaseOrderSheet({
             await load();
             onChanged?.();
         } catch (caught) {
+            if (offlineAction(caught, remind)) {
+                return;
+            }
+
             setRemindError(actionError(caught, 'The reminder was not sent. Try again.'));
         } finally {
             setSending(false);

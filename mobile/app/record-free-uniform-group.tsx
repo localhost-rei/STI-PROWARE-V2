@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { showDone } from '@/lib/done';
 import type { FreeUniformForm, FreeUniformSet, FreeUniformSetPiece } from '@/lib/types';
 import { useUnsavedChanges } from '@/lib/unsaved-changes';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const AMBER = '#b45309';
@@ -309,6 +310,10 @@ export default function RecordFreeUniformGroupScreen() {
             showDone(recorded.message);
             setSaved(true);
         } catch (caught) {
+            if (offlineAction(caught, record)) {
+                return;
+            }
+
             setConfirming(false);
 
             if (caught instanceof ApiError && Object.keys(caught.fieldErrors).length > 0) {

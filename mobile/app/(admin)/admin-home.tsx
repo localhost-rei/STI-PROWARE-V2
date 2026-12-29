@@ -19,6 +19,7 @@ import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
 import { countOptions, formatClock, formatDate, initials } from '@/lib/format';
 import type { AdminDashboard, LockedAccount } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -108,6 +109,10 @@ export default function AdminHomeScreen() {
             setViewing(found.id);
             setTyped('');
         } catch (caught) {
+            if (offlineAction(caught, findOrder)) {
+                return;
+            }
+
             setNotFound(actionError(caught, 'The order could not be looked up. Try again.'));
         } finally {
             setSearching(false);
@@ -138,6 +143,10 @@ export default function AdminHomeScreen() {
             });
             showDone(result.unlocked ? 'Account unlocked' : 'Already unlocked');
         } catch (caught) {
+            if (offlineAction(caught, () => askUnlock(account))) {
+                return;
+            }
+
             setBar({
                 type: 'error',
                 message: actionError(caught, 'The account was not unlocked. Try again.'),

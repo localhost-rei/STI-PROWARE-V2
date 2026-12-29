@@ -14,6 +14,7 @@ import { pickChoice, pickedVariant, startingPicks, type Picked } from '@/lib/opt
 import { PREORDER_PRICE_MAY_CHANGE } from '@/lib/preorder-price';
 import { typedQuantity } from '@/lib/quantity';
 import type { StorefrontProductDetails } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 
@@ -176,6 +177,10 @@ export default function PreorderSheet({
 
             onPlaced(result.message);
         } catch (caught) {
+            if (offlineAction(caught, place)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The preorder could not be placed. Try again.');
         } finally {
             setSaving(false);

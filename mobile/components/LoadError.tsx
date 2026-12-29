@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { PageState, type SkeletonShape } from '@/components/PageState';
 import { OFFLINE_MESSAGE, TOO_SLOW_MESSAGE } from '@/lib/api';
-import { getServerUrl } from '@/lib/config';
+import { serverAnswers, showNoInternet } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 
@@ -14,22 +14,6 @@ const CHECK_EVERY_MS = 5000;
 /** How long Back online stays before the page reloads. */
 const SHOW_BACK_ONLINE_MS = 1200;
 
-/** True when PROWARE answers again (its health page), checked a moment at a time. */
-async function serverAnswers(): Promise<boolean> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-
-    try {
-        const response = await fetch(`${getServerUrl()}/up`, { signal: controller.signal });
-
-        return response.ok;
-    } catch {
-        return false;
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
 /**
  * Something could not be loaded (22 Dec 2026, the user's choice): in the
  * middle of the page over faded grey cards, "No internet" (red) with Try
@@ -38,7 +22,8 @@ async function serverAnswers(): Promise<boolean> {
  * PROWARE answers it says "Back online · Loading your page…" (green) and
  * loads the page by itself. compact: the page already shows what it had,
  * so a one-line navy bar inside the page says it instead (the look of the
- * error bar, Message B).
+ * error bar, Message B); with no internet it is the app's one No internet
+ * box instead (29 Dec 2026), which reloads the page once PROWARE is back.
  */
 export default function LoadError({
     message,
@@ -82,9 +67,16 @@ export default function LoadError({
         }
     };
 
+    // On a page that is already open, no internet is the app's one box (it checks by itself).
+    useEffect(() => {
+        if (compact && offline) {
+            showNoInternet(() => reload.current(), { page: true });
+        }
+    }, [compact, offline]);
+
     // No internet: check now and then, and load the page once it is back.
     useEffect(() => {
-        if (!offline) {
+        if (!offline || compact) {
             return;
         }
 
@@ -128,16 +120,18 @@ export default function LoadError({
             stopped = true;
             clearInterval(timer);
         };
-    }, [offline]);
+    }, [offline, compact]);
+
+    if (compact && offline) {
+        return null;
+    }
 
     if (compact) {
         const tone = backOnline
             ? { sign: '#10b981', icon: Wifi, words: 'Back online' }
-            : offline
-              ? { sign: '#ef4444', icon: WifiOff, words: 'No internet' }
-              : message === TOO_SLOW_MESSAGE
-                ? { sign: '#f59e0b', icon: Hourglass, words: 'Slow internet' }
-                : { sign: '#ef4444', icon: CircleAlert, words: message };
+            : message === TOO_SLOW_MESSAGE
+              ? { sign: '#f59e0b', icon: Hourglass, words: 'Slow internet' }
+              : { sign: '#ef4444', icon: CircleAlert, words: message };
         const Icon = tone.icon;
 
         return (

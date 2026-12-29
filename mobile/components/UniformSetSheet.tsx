@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { buyerLimitMessage, mostPerItem } from '@/lib/buyer-limit';
 import { useCart } from '@/lib/cart';
 import type { CartView, StorefrontSetPiece, StorefrontUniformSet } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 /**
  * Buy the Set, like the website's picker: for boys or girls, the top's
@@ -96,6 +97,10 @@ export default function UniformSetSheet({
             replaceCart(result.cart);
             onAdded(result.message);
         } catch (caught) {
+            if (offlineAction(caught, add)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The set could not be added. Try again.');
         } finally {
             setSaving(false);

@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { formatPeso } from '@/lib/format';
 import type { SpecialistOrder, SpecialistOrderCounts } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -127,7 +128,11 @@ export default function StaffOrdersScreen() {
             try {
                 await request(`/specialist/slips/${encodeURIComponent(typed)}`);
                 router.push({ pathname: '/slip-check', params: { code: typed.toUpperCase() } });
-            } catch {
+            } catch (caught) {
+                if (offlineAction(caught, openTyped)) {
+                    return;
+                }
+
                 // Not a slip: the list below says nothing matches.
             } finally {
                 setOpening(false);

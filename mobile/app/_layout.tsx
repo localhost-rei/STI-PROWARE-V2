@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { ConfirmHost } from '@/lib/confirm';
 import { DoneHost } from '@/lib/done';
+import { NoInternetHost } from '@/lib/no-internet';
 import { CartProvider } from '@/lib/cart';
 import { NotificationsProvider } from '@/lib/notifications';
 import PushHandler from '@/lib/push';
@@ -142,6 +143,7 @@ export default function RootLayout() {
                         <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
                             <RootNavigator />
                             <DoneHost />
+                            <NoInternetHost />
                         </View>
                         <ConfirmHost />
                         <PushHandler />

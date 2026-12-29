@@ -14,6 +14,7 @@ import { confirm } from '@/lib/confirm';
 import { formatConversion, formatDate, formatUnits, unitWord } from '@/lib/format';
 import type { WaitingDeliveryGroup, WaitingOrderItems } from '@/lib/types';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved-changes';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 
@@ -179,6 +180,10 @@ export default function StockInOrderScreen() {
             draft.clear();
             setResult(saved);
         } catch (caught) {
+            if (offlineAction(caught, record)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The delivery could not be recorded. Try again.');
         } finally {
             setSaving(false);
