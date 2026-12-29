@@ -673,7 +673,77 @@ export type SpecialistDashboard = {
     reorder: { count: number; products: AdminDashboard['reorder']['products'] };
     /** The pieces to order in the eStore for closed preorders, and those products (the first 10). */
     preorders: { pieces: number; count: number; products: PreorderProduct[] };
+    /** Students still waiting for a piece of their free set, and the groups recorded. */
+    free_uniforms: { still_to_give: number; groups: number };
 };
+
+/** The Free Uniforms tabs on the phone (29 Dec 2026), as on the website. */
+export type FreeUniformTab = 'all' | 'still_to_give' | 'given';
+
+/** A group of students who enrolled together, on the Free Uniforms list. */
+export type FreeUniformGroupRow = {
+    id: number;
+    enrolled_on: string;
+    note: string | null;
+    students_count: number;
+    /** The first two students' names. */
+    names: string[];
+    more_names: number;
+    /** e.g. "BSIT × 3 · BSTM × 2" */
+    sets: string;
+    /** Students still waiting for a piece. */
+    still_to_give: number;
+    recorded_by: string;
+    recorded_at: string | null;
+};
+
+/** A size of a uniform product, with how many are free to give. */
+export type FreeUniformSize = { id: number; label: string; free_to_sell: number };
+
+/** A student's top or bottom: its size, whether it was given, and (while still to give) the sizes. */
+export type FreeUniformPiece = {
+    name: string;
+    product_name: string;
+    size: string;
+    variant_id: number;
+    given: boolean;
+    sizes: FreeUniformSize[];
+};
+
+/** One group opened: each student's set, what was given and what is still to give. */
+export type FreeUniformGroupDetails = {
+    id: number;
+    enrolled_on: string;
+    note: string | null;
+    recorded_by: string;
+    recorded_at: string | null;
+    students: {
+        id: number;
+        name: string;
+        enrollment_form_number: string;
+        course_section: string | null;
+        set_name: string;
+        top: FreeUniformPiece;
+        pants: FreeUniformPiece;
+    }[];
+};
+
+/** A uniform set's product (its blouse, polo, pants, ladies' pants or skirt) and its sizes. */
+export type FreeUniformSetPiece = { product_id: number; product_name: string; sizes: FreeUniformSize[] };
+
+/** A uniform set, for Record a Group. */
+export type FreeUniformSet = {
+    id: number;
+    name: string;
+    blouse: FreeUniformSetPiece | null;
+    polo: FreeUniformSetPiece | null;
+    pants: FreeUniformSetPiece | null;
+    ladies_pants: FreeUniformSetPiece | null;
+    skirt: FreeUniformSetPiece | null;
+};
+
+/** What Record a Group needs. */
+export type FreeUniformForm = { sets: FreeUniformSet[]; group_size: number; max_students: number; today: string };
 
 /** The Specialist's Preorders tabs on the phone (29 Dec 2026), the website's stages. */
 export type PreorderTab = 'to_order' | 'sold_out' | 'open' | 'arrived';

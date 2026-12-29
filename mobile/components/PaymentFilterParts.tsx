@@ -175,10 +175,26 @@ export function DatesSheet({
     );
 }
 
-export function DateField({ label, value, onChange, example }: { label: string; value: string; onChange: (value: string) => void; example: string }) {
+export function DateField({
+    label,
+    value,
+    onChange,
+    example,
+    required = false,
+}: {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    example: string;
+    /** Shows a red star after the label. */
+    required?: boolean;
+}) {
     return (
         <View className="flex-1">
-            <Text className="mb-1.5 font-sans-bold text-[12.5px] text-slate-700">{label}</Text>
+            <Text className="mb-1.5 font-sans-bold text-[12.5px] text-slate-700">
+                {label}
+                {required && <Text style={{ color: '#dc2626' }}> *</Text>}
+            </Text>
             <View className="h-12 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white" style={{ paddingHorizontal: 12 }}>
                 <CalendarDays size={16} color="#94a3b8" />
                 <TextInput

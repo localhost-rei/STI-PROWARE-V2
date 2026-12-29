@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Bell, Boxes, ChevronRight, CircleCheck, ClipboardList, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
+import { Bell, Boxes, ChevronRight, CircleCheck, ClipboardList, Gift, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -296,6 +296,7 @@ export default function SpecialistDashboardScreen() {
                                     onPress={() => setSheet('preorders')}
                                 />
                             </View>
+                            <FreeUniformsRow figures={dashboard!.free_uniforms} />
 
                             <View className="mt-1.5">
                                 <View className="min-h-9 flex-row items-center justify-between px-0.5 pb-2">
@@ -598,6 +599,38 @@ function SalesLine({ days }: { days: SpecialistDashboard['sales']['days'] }) {
                 </View>
             )}
         </View>
+    );
+}
+
+/** Free Uniforms under the cards: the students still waiting for a piece (amber) and the groups; opens the Free Uniforms page. */
+function FreeUniformsRow({ figures }: { figures: SpecialistDashboard['free_uniforms'] }) {
+    const waiting = figures.still_to_give;
+    const groups = `${figures.groups.toLocaleString('en-PH')} ${figures.groups === 1 ? 'group' : 'groups'}`;
+    const line =
+        waiting > 0
+            ? `${waiting.toLocaleString('en-PH')} ${waiting === 1 ? 'student' : 'students'} pending · ${groups}`
+            : figures.groups === 0
+              ? 'No groups yet'
+              : `All sets given · ${groups}`;
+
+    return (
+        <Pressable
+            onPress={() => router.push('/staff-free-uniforms')}
+            accessibilityRole="button"
+            accessibilityLabel={`Free Uniforms, ${line}. Open.`}
+            className="min-h-[60px] flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 active:bg-slate-50"
+        >
+            <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: '#fef3c7' }}>
+                <Gift size={20} color="#b45309" />
+            </View>
+            <View className="min-w-0 flex-1">
+                <Text className="font-sans-bold text-[16px] text-slate-900">Free Uniforms</Text>
+                <Text numberOfLines={1} className="font-sans-semibold text-[13.5px]" style={{ color: waiting > 0 ? '#b45309' : '#64748b' }}>
+                    {line}
+                </Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+        </Pressable>
     );
 }
 
