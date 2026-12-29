@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\ProductPack;
 use App\Models\ProductVariant;
 use App\Services\Sales\HeadOfficeCost;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -84,6 +85,22 @@ class ProductSaleController extends Controller
         return count($prices) === 1 ? $prices[0] : null;
     }
 
+    /**
+     * Said once a product is put on sale or its sale is changed (the website and the phone).
+     */
+    public static function onSaleMessage(Product $product, CarbonInterface $endsAt): string
+    {
+        return "{$product->name} is On Sale until {$endsAt->format('M j, Y g:i A')}. Buyers see it under On Sale in the store.";
+    }
+
+    /**
+     * Said once a sale is ended early (the website and the phone).
+     */
+    public static function endedMessage(Product $product): string
+    {
+        return "The sale of {$product->name} has ended. It is back to its normal price.";
+    }
+
     public function store(PutOnSaleRequest $request, Product $product, PutOnSale $putOnSale): RedirectResponse
     {
         $endsAt = $putOnSale->handle(
@@ -96,7 +113,7 @@ class ProductSaleController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => "{$product->name} is On Sale until {$endsAt->format('M j, Y g:i A')}. Buyers see it under On Sale in the store.",
+            'message' => self::onSaleMessage($product, $endsAt),
         ]);
 
         return back();
@@ -110,7 +127,7 @@ class ProductSaleController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => "The sale of {$product->name} has ended. It is back to its normal price.",
+            'message' => self::endedMessage($product),
         ]);
 
         return back();
