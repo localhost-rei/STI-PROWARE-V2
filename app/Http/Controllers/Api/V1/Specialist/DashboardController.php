@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Specialist;
 
 use App\Enums\PreorderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\FreeUniformGroup;
+use App\Models\FreeUniformStudent;
 use App\Models\Product;
 use App\Services\Dashboard\SchoolAdminDashboard;
 use App\Services\Dashboard\SpecialistDashboard;
@@ -23,6 +25,8 @@ use Illuminate\Http\JsonResponse;
  * - Preorders (29 Dec 2026): the pieces to order in the eStore and the
  *   products with pieces to order, from the website's Preorders page (To
  *   order); a closed preorder nobody bought has nothing to order.
+ * - Free Uniforms (29 Dec 2026): the students still waiting for a piece of
+ *   their free set and the groups recorded, as on the Free Uniforms page.
  */
 class DashboardController extends Controller
 {
@@ -61,6 +65,10 @@ class DashboardController extends Controller
                 'pieces' => $toOrder['pieces'],
                 'count' => $withPieces(PreorderStages::inStage(Product::query(), 'to_order'))->count(),
                 'products' => PreorderStages::rows($withPieces(PreorderStages::products('to_order'))->limit(self::PREORDERS_SHOWN)->get(), 'to_order'),
+            ],
+            'free_uniforms' => [
+                'still_to_give' => FreeUniformStudent::query()->stillOwed()->count(),
+                'groups' => FreeUniformGroup::query()->count(),
             ],
         ]);
     }
