@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Specialist\OrderController as SpecialistOrderCon
 use App\Http\Controllers\Api\V1\Specialist\PreorderController as SpecialistPreorderController;
 use App\Http\Controllers\Api\V1\Specialist\ProductAnnouncementController;
 use App\Http\Controllers\Api\V1\Specialist\ProductSaleController as SpecialistProductSaleController;
+use App\Http\Controllers\Api\V1\Specialist\PurchaseOrderScanController;
 use App\Http\Controllers\Api\V1\Specialist\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\Specialist\StockController;
 use App\Http\Controllers\Api\V1\Specialist\TaskController;
@@ -165,6 +166,9 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         Route::get('deliveries/waiting-orders', [DeliveryController::class, 'waitingOrders'])->name('deliveries.waiting-orders');
         Route::get('purchase-orders/{purchaseOrder}/waiting-items', [PurchaseOrderDeliveryController::class, 'waiting'])->whereNumber('purchaseOrder')->name('purchase-orders.waiting-items');
         Route::post('deliveries', [DeliveryController::class, 'store'])->name('deliveries.store');
+        // Scan eStore PO, as on the website: paste the email, check, save.
+        Route::post('purchase-orders/scan', [PurchaseOrderScanController::class, 'scan'])->name('purchase-orders.scan');
+        Route::post('purchase-orders', [PurchaseOrderScanController::class, 'store'])->name('purchase-orders.store');
 
         Route::get('stock', [StockController::class, 'index'])->name('stock.index');
         Route::get('stock/{product}', [StockController::class, 'show'])->name('stock.show');
