@@ -13,6 +13,8 @@ export type ConfirmOptions = {
     confirmLabel: string;
     /** Red removes, cancels or leaves; navy goes ahead. */
     tone?: 'red' | 'navy';
+    /** What will change, one line each (e.g. "Blue  9 pcs → 7 pcs"), in a box under the line. */
+    lines?: { label: string; from: string; to: string; toColor?: string }[];
 };
 
 type Request = ConfirmOptions & { answer: (yes: boolean) => void };
@@ -86,6 +88,24 @@ export function ConfirmHost() {
                             </Text>
                             {request.message ? (
                                 <Text className="mt-1.5 text-center font-sans text-sm leading-5 text-slate-500">{request.message}</Text>
+                            ) : null}
+                            {request.lines && request.lines.length > 0 ? (
+                                <View className="mt-3 w-full rounded-xl border border-slate-200">
+                                    {request.lines.map((line, index) => (
+                                        <View
+                                            key={line.label}
+                                            className={`flex-row justify-between gap-3 px-3.5 py-2.5 ${index > 0 ? 'border-t border-slate-100' : ''}`}
+                                        >
+                                            <Text className="shrink font-sans text-[14px] text-slate-900">{line.label}</Text>
+                                            <Text className="font-sans text-[14px] text-slate-900">
+                                                {line.from} →{' '}
+                                                <Text className="font-sans-bold" style={{ color: line.toColor ?? '#0f172a' }}>
+                                                    {line.to}
+                                                </Text>
+                                            </Text>
+                                        </View>
+                                    ))}
+                                </View>
                             ) : null}
                         </View>
                         <View className="flex-row gap-2.5 px-4 pb-4">

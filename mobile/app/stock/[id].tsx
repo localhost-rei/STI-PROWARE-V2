@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Check, Flame, History, Monitor } from 'lucide-react-native';
+import { ArrowLeft, Check, Flame, History, Monitor, SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CenterPopup from '@/components/CenterPopup';
 import LoadError from '@/components/LoadError';
+import AdjustStockSheet from '@/components/AdjustStockSheet';
 import PutOnSaleSheet from '@/components/PutOnSaleSheet';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -68,7 +69,8 @@ function optionWords(stock: ProductStockView): { title: string; one: string; man
  * the 5 newest first, with Show more. The Specialist also sees the Price
  * card (29 Dec 2026, design C: green Available or yellow On Sale, the sale
  * price and its last day) and Put on Sale / Change Sale beside Latest
- * changes, as on the website.
+ * changes, as on the website; Adjust Stock under them opens the website's
+ * Stock Adjustments in a pop-up (29 Dec 2026, design A).
  */
 export default function StockScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -76,6 +78,7 @@ export default function StockScreen() {
     const { request, user } = useAuth();
     const [stock, setStock] = useState<ProductStockView | null>(null);
     const [saleOpen, setSaleOpen] = useState(false);
+    const [adjustOpen, setAdjustOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
     const [popup, setPopup] = useState<CardPopup | null>(null);
@@ -232,6 +235,19 @@ export default function StockScreen() {
                             </Pressable>
                         )}
                     </View>
+                    {price && (
+                        <Pressable
+                            onPress={() => setAdjustOpen(true)}
+                            accessibilityRole="button"
+                            className="h-12 flex-row items-center justify-center gap-2 rounded-xl border-2 bg-white active:bg-slate-50"
+                            style={{ borderColor: NAVY }}
+                        >
+                            <SlidersHorizontal size={17} color={NAVY} />
+                            <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
+                                Adjust Stock
+                            </Text>
+                        </Pressable>
+                    )}
                 </ScrollView>
             )}
 
@@ -246,6 +262,15 @@ export default function StockScreen() {
                             onSale={price.status === 'on_sale'}
                             open={saleOpen}
                             onClose={() => setSaleOpen(false)}
+                            onSaved={() => void load()}
+                        />
+                    )}
+                    {price && (
+                        <AdjustStockSheet
+                            productId={stock.product.id}
+                            productName={stock.product.name}
+                            open={adjustOpen}
+                            onClose={() => setAdjustOpen(false)}
                             onSaved={() => void load()}
                         />
                     )}

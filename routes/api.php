@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Specialist\OrderController as SpecialistOrderCon
 use App\Http\Controllers\Api\V1\Specialist\PreorderController as SpecialistPreorderController;
 use App\Http\Controllers\Api\V1\Specialist\ProductAnnouncementController;
 use App\Http\Controllers\Api\V1\Specialist\ProductSaleController as SpecialistProductSaleController;
+use App\Http\Controllers\Api\V1\Specialist\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\Specialist\StockController;
 use App\Http\Controllers\Api\V1\Specialist\TaskController;
 use App\Http\Controllers\Api\V1\StorefrontController;
@@ -150,6 +151,10 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         Route::get('products/{product}/sale', [SpecialistProductSaleController::class, 'show'])->whereNumber('product')->name('products.sale.show');
         Route::post('products/{product}/sale', [SpecialistProductSaleController::class, 'store'])->whereNumber('product')->name('products.sale.store');
         Route::delete('products/{product}/sale', [SpecialistProductSaleController::class, 'destroy'])->whereNumber('product')->name('products.sale.destroy');
+
+        // Adjust Stock, as on the website's Stock Adjustments (29 Dec 2026).
+        Route::get('products/{product}/adjustments', [StockAdjustmentController::class, 'show'])->whereNumber('product')->name('products.adjustments.show');
+        Route::post('products/{product}/adjustments', [StockAdjustmentController::class, 'store'])->whereNumber('product')->name('products.adjustments.store');
     });
 
     // Stock In at the counter and the stock lookup: the Specialist and the

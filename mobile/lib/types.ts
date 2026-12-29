@@ -984,6 +984,22 @@ export type ProductPrice = {
     can_sell: boolean;
 };
 
+/** What the Adjust Stock pop-up needs, the same as the website's Stock Adjustments. */
+export type StockAdjustmentDetails = {
+    product: { id: number; name: string; stock_on_hand: number };
+    /** Damaged, Lost, Recount, Returned to Head Office, Other. */
+    reasons: { value: string; label: string; removes_pieces: boolean }[];
+    variants: {
+        id: number;
+        label: string;
+        stock_on_hand: number;
+        /** Held for orders and arrived preorders: the shelf cannot have fewer. */
+        held_pieces: number;
+        /** What a piece last cost on the eStore; null when never delivered (asked when pieces are added). */
+        last_piece_cost_centavos: number | null;
+    }[];
+};
+
 /** What the Put on Sale pop-up needs, the same as the website's. */
 export type ProductSaleDetails = {
     id: number;
