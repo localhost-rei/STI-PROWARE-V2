@@ -161,9 +161,9 @@ export default function OrderScreen() {
                         )}
 
                         {error && !sheetOpen && (
-                            <View className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
-                                <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                            </View>
+                            <Text accessibilityRole="alert" className="text-center font-sans-bold text-[13.5px] text-red-600">
+                                {error}
+                            </Text>
                         )}
 
                         {order.can_cancel && (

@@ -248,7 +248,8 @@ export default function CashierSlipScreen() {
         );
     }
 
-    const hint =
+    // Why Mark as Paid cannot be pressed yet, above it (as on Stock In).
+    const notReady =
         method === ''
             ? 'Choose Cash or GCash first.'
             : !paymentReady
@@ -257,9 +258,7 @@ export default function CashierSlipScreen() {
                   : 'Enter the GCash reference number first.'
               : !orReady
                 ? 'Enter the OR# of the official receipt first.'
-                : isOrder
-                  ? 'The items will be reserved for the buyer.'
-                  : 'The preorder can no longer be changed or cancelled.';
+                : null;
 
     return (
         <Page
@@ -271,7 +270,7 @@ export default function CashierSlipScreen() {
                     enabled={ready}
                     busy={busy}
                     error={error}
-                    hint={hint}
+                    notReady={notReady}
                     onPress={() => void confirmPaid()}
                 />
             }
@@ -651,7 +650,7 @@ function BottomButton({
     enabled,
     busy = false,
     error = null,
-    hint,
+    notReady = null,
     onPress,
 }: {
     label: string;
@@ -659,12 +658,20 @@ function BottomButton({
     enabled: boolean;
     busy?: boolean;
     error?: string | null;
-    hint?: string;
+    /** Why the button cannot be pressed yet. */
+    notReady?: string | null;
     onPress: () => void;
 }) {
     return (
         <View>
-            {error && <Text className="mb-2 font-sans-semibold text-[13px] text-red-600">{error}</Text>}
+            {/* What went wrong (red) or what is still missing (amber): plain, centered, just above the button. */}
+            {error ? (
+                <Text accessibilityRole="alert" className="mb-2 text-center font-sans-bold text-[13.5px] text-red-600">
+                    {error}
+                </Text>
+            ) : notReady ? (
+                <Text className="mb-2 text-center font-sans-bold text-[13.5px] text-amber-700">{notReady}</Text>
+            ) : null}
             <Pressable
                 onPress={onPress}
                 disabled={!enabled || busy}
@@ -676,7 +683,6 @@ function BottomButton({
                 {busy ? <ActivityIndicator color="#ffffff" /> : icon}
                 <Text className="font-sans-bold text-base text-white">{label}</Text>
             </Pressable>
-            {hint && <Text className="mt-2 text-center font-sans text-[12.5px] text-slate-500">{hint}</Text>}
         </View>
     );
 }
