@@ -671,6 +671,60 @@ export type SpecialistDashboard = {
     /** Placed, not paid at the cashier yet (the first 8). */
     to_pay: { count: number; orders: SpecialistOrder[] };
     reorder: { count: number; products: AdminDashboard['reorder']['products'] };
+    /** The pieces to order in the eStore for closed preorders, and those products (the first 10). */
+    preorders: { pieces: number; count: number; products: PreorderProduct[] };
+};
+
+/** The Specialist's Preorders tabs on the phone (29 Dec 2026), the website's stages. */
+export type PreorderTab = 'to_order' | 'sold_out' | 'open' | 'arrived';
+
+/** A size or color of a preorder product: the students and pieces counted there. */
+export type PreorderVariantCount = {
+    id: number;
+    label: string | null;
+    estore_item_code: string | null;
+    students: number;
+    pieces: number;
+    paid_pieces: number;
+    free_to_sell: number;
+    not_restocked: boolean;
+};
+
+/** A product on the Preorders page, as on the website. */
+export type PreorderProduct = {
+    id: number;
+    name: string;
+    photo_url: string | null;
+    status: string;
+    status_label: string;
+    stage: PreorderTab;
+    preorders_close_on: string | null;
+    preorder_pay_from: string | null;
+    accepts_preorders: boolean;
+    students_count: number;
+    pieces_total: number;
+    paid_pieces: number;
+    arrived_at: string | null;
+    variants: PreorderVariantCount[];
+};
+
+/** One preorder product opened on the phone. */
+export type PreorderProductView = PreorderProduct & { buyers_count: number };
+
+/** One student's preorder of the product. */
+export type PreorderBuyer = {
+    id: number;
+    student_name: string;
+    student_email: string;
+    variant_label: string | null;
+    quantity: number;
+    /** active, arrived, ordered, expired, gave_up, … */
+    status: string;
+    status_label: string;
+    created_at: string | null;
+    arrived_at: string | null;
+    held_until: string | null;
+    order_number: string | null;
 };
 
 export type OrderCardKey = 'waiting' | 'paid' | 'released_today';

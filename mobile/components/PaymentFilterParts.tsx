@@ -175,7 +175,7 @@ export function DatesSheet({
     );
 }
 
-function DateField({ label, value, onChange, example }: { label: string; value: string; onChange: (value: string) => void; example: string }) {
+export function DateField({ label, value, onChange, example }: { label: string; value: string; onChange: (value: string) => void; example: string }) {
     return (
         <View className="flex-1">
             <Text className="mb-1.5 font-sans-bold text-[12.5px] text-slate-700">{label}</Text>

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Specialist\DashboardController as SpecialistDash
 use App\Http\Controllers\Api\V1\Specialist\DeliveryController;
 use App\Http\Controllers\Api\V1\Specialist\LockedAccountController;
 use App\Http\Controllers\Api\V1\Specialist\OrderController as SpecialistOrderController;
+use App\Http\Controllers\Api\V1\Specialist\PreorderController as SpecialistPreorderController;
 use App\Http\Controllers\Api\V1\Specialist\ProductAnnouncementController;
 use App\Http\Controllers\Api\V1\Specialist\StockController;
 use App\Http\Controllers\Api\V1\Specialist\TaskController;
@@ -128,6 +129,13 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         Route::post('product-announcements', [ProductAnnouncementController::class, 'store'])->name('product-announcements.store');
 
         Route::get('deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
+
+        // Preorders, as on the website (29 Dec 2026): the tabs, one product, Change Dates, Won't be restocked.
+        Route::get('preorders', [SpecialistPreorderController::class, 'index'])->name('preorders.index');
+        Route::get('preorders/{product}', [SpecialistPreorderController::class, 'show'])->whereNumber('product')->name('preorders.show');
+        Route::get('preorders/{product}/buyers', [SpecialistPreorderController::class, 'buyers'])->whereNumber('product')->name('preorders.buyers');
+        Route::patch('preorders/{product}/payment-dates', [SpecialistPreorderController::class, 'paymentDates'])->whereNumber('product')->name('preorders.payment-dates');
+        Route::post('preorders/variants/{variant}/not-restocked', [SpecialistPreorderController::class, 'notRestocked'])->whereNumber('variant')->name('preorders.not-restocked');
     });
 
     // Stock In at the counter and the stock lookup: the Specialist and the
