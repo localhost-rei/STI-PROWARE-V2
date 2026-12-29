@@ -965,6 +965,44 @@ export type ProductStockView = {
         order: { number: string | null; student_name: string } | null;
         recorded_by: string | null;
     }>;
+    /** The Price card (the Specialist's phone, 29 Dec 2026); missing on an older server. */
+    price?: ProductPrice;
+};
+
+/** A product's price on its stock page: normal, on sale, and whether it can be put on sale. */
+export type ProductPrice = {
+    status: 'draft' | 'preorder' | 'available' | 'on_sale';
+    status_label: string;
+    /** Lowest and highest normal price per piece (or per pack when sold only in packs). */
+    normal_low: number | null;
+    normal_high: number | null;
+    /** While On Sale only. */
+    sale_low: number | null;
+    sale_high: number | null;
+    sale_ends_at: string | null;
+    /** On Sale, or Available with stock (as on the website). */
+    can_sell: boolean;
+};
+
+/** What the Put on Sale pop-up needs, the same as the website's. */
+export type ProductSaleDetails = {
+    id: number;
+    name: string;
+    status: ProductPrice['status'];
+    sold_by_piece: boolean;
+    piece_price_centavos: number | null;
+    stock_on_hand: number;
+    /** What PROWARE paid per piece on the eStore order; null when unknown. */
+    cost_per_piece_centavos: number | null;
+    packs: { id: number; name: string; pieces: number; price_centavos: number; sale_price_centavos: number | null }[];
+    /** Variants by normal price, lowest first; one group when every variant costs the same. */
+    price_groups: {
+        price_centavos: number;
+        sale_price_centavos: number | null;
+        variants: { id: number; label: string; stock_on_hand: number }[];
+    }[];
+    sale: { sale_price_centavos: number | null; ends_at: string | null } | null;
+    max_days: number;
 };
 
 /** One product in the store pop-up: a size that came back in stock, or a sale. */

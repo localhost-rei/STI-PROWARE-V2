@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Specialist\LockedAccountController;
 use App\Http\Controllers\Api\V1\Specialist\OrderController as SpecialistOrderController;
 use App\Http\Controllers\Api\V1\Specialist\PreorderController as SpecialistPreorderController;
 use App\Http\Controllers\Api\V1\Specialist\ProductAnnouncementController;
+use App\Http\Controllers\Api\V1\Specialist\ProductSaleController as SpecialistProductSaleController;
 use App\Http\Controllers\Api\V1\Specialist\StockController;
 use App\Http\Controllers\Api\V1\Specialist\TaskController;
 use App\Http\Controllers\Api\V1\StorefrontController;
@@ -144,6 +145,11 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         Route::get('free-uniforms/{group}', [SpecialistFreeUniformController::class, 'show'])->whereNumber('group')->name('free-uniforms.show');
         Route::post('free-uniforms', [SpecialistFreeUniformController::class, 'store'])->name('free-uniforms.store');
         Route::post('free-uniforms/students/{student}/give', [SpecialistFreeUniformController::class, 'giveRest'])->whereNumber('student')->name('free-uniforms.give');
+
+        // Put on Sale, Change Sale and End Sale, as on the website (29 Dec 2026).
+        Route::get('products/{product}/sale', [SpecialistProductSaleController::class, 'show'])->whereNumber('product')->name('products.sale.show');
+        Route::post('products/{product}/sale', [SpecialistProductSaleController::class, 'store'])->whereNumber('product')->name('products.sale.store');
+        Route::delete('products/{product}/sale', [SpecialistProductSaleController::class, 'destroy'])->whereNumber('product')->name('products.sale.destroy');
     });
 
     // Stock In at the counter and the stock lookup: the Specialist and the

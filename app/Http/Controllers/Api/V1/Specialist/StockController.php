@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\Specialist;
 
+use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FilterStockHistoryRequest;
 use App\Models\Product;
+use App\Models\ProductPack;
+use App\Models\ProductVariant;
 use App\Services\Stock\LowStockAlerts;
 use App\Services\Stock\ProductStock;
 use Illuminate\Database\Eloquent\Builder;
@@ -90,6 +93,43 @@ class StockController extends Controller
         return response()->json([
             ...ProductStock::summary($product),
             'movements' => ProductStock::history($product, $request->variantId()),
+            'price' => $this->price($product),
         ]);
+    }
+
+    /**
+     * The Price card (the Specialist's phone, 29 Dec 2026): the normal price
+     * (lowest to highest when sizes differ), the sale price while On Sale and
+     * its last day, and whether Put on Sale can be offered (as on the
+     * website: On Sale, or Available with stock).
+     *
+     * @return array{status: string, status_label: string, normal_low: int|null, normal_high: int|null, sale_low: int|null, sale_high: int|null, sale_ends_at: string|null, can_sell: bool}
+     */
+    private function price(Product $product): array
+    {
+        $product->loadMissing(['variants', 'packs']);
+        $onSale = $product->isOnSale();
+
+        if ($product->sold_by_piece) {
+            $variants = $product->variants->each(fn (ProductVariant $variant): ProductVariant => $variant->setRelation('product', $product));
+            $normal = $variants->map(fn (ProductVariant $variant): ?int => $variant->normalPiecePrice())->filter();
+            $sale = $variants->map(fn (ProductVariant $variant): ?int => $variant->salePiecePrice())->filter();
+        } else {
+            $packs = $product->packs->where('sold_to_students', true);
+            $normal = $packs->map(fn (ProductPack $pack): ?int => $pack->price_centavos === null ? null : (int) $pack->price_centavos)->filter();
+            $sale = $onSale ? $packs->map(fn (ProductPack $pack): ?int => $pack->sale_price_centavos === null ? null : (int) $pack->sale_price_centavos)->filter() : collect();
+        }
+
+        return [
+            'status' => $product->status->value,
+            'status_label' => $product->status->label(),
+            'normal_low' => $normal->min(),
+            'normal_high' => $normal->max(),
+            'sale_low' => $onSale ? $sale->min() : null,
+            'sale_high' => $onSale ? $sale->max() : null,
+            'sale_ends_at' => $onSale ? $product->sale_ends_at?->toIso8601String() : null,
+            'can_sell' => $product->status === ProductStatus::OnSale
+                || ($product->status === ProductStatus::Available && (int) $product->variants->sum('stock_on_hand') > 0),
+        ];
     }
 }
