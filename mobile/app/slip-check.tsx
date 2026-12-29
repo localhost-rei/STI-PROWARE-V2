@@ -1,25 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Ban, Check, Hourglass, Package, ScanLine, SearchX, TriangleAlert } from 'lucide-react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import { Ban, Check, Hourglass, Package, ScanLine, SearchX } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, Text, View } from 'react-native';
 
 import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
+import { Answer, BottomButton, Items, Note, Page, Top, waitingDays } from '@/components/SlipResult';
 import { confirmRelease } from '@/components/StaffOrderActions';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
-import { formatDate, formatDateTime, formatPeso, formatUnits, waitingText } from '@/lib/format';
+import { formatDate, formatDateTime, formatUnits } from '@/lib/format';
 import type { PreorderSlipData, SlipLookup, SpecialistOrder } from '@/lib/types';
 import { useLiveReload } from '@/lib/use-live-reload';
 
 const NAVY = '#0b1f4d';
-const YELLOW = '#FFD400';
 
 /** A scanned preorder slip (PR-0001), paid at the cashier. */
 type PreorderLookup = {
@@ -32,22 +29,6 @@ type PreorderLookup = {
     release_refusal: string | null;
     ready: { item: string; pieces: number }[];
 };
-
-type Tone = 'navy' | 'amber' | 'red';
-
-/** The answer's circle: navy (good news), amber (waiting) or red (stop). */
-const TONES: Record<Tone, { circle: string; ring: string; icon: string; title: string }> = {
-    navy: { circle: NAVY, ring: '#e0e7ff', icon: YELLOW, title: NAVY },
-    amber: { circle: '#f59e0b', ring: '#fef3c7', icon: '#ffffff', title: NAVY },
-    red: { circle: '#dc2626', ring: '#fee2e2', icon: '#ffffff', title: '#b91c1c' },
-};
-
-/** "5 days" from "waiting 5 days"; "Today" when it came in today. */
-function waitingDays(since: string | null): string {
-    const text = waitingText(since);
-
-    return text === 'came in today' ? 'Today' : text.replace(/^waiting /, '');
-}
 
 /**
  * A scanned (or typed) slip on the Specialist's phone, new look (27 Dec
@@ -131,7 +112,7 @@ export default function SlipCheckScreen() {
         }
     };
 
-    const scanButton = <BottomButton label="Scan the Next Slip" icon={<ScanLine size={20} color="#ffffff" />} onPress={scanNext} />;
+    const scanButton = <BottomButton label="Scan the Next Slip" icon={ScanLine} onPress={scanNext} />;
 
     if (notFound) {
         return (
@@ -254,10 +235,9 @@ export default function SlipCheckScreen() {
                 order.status === 'paid' && !released ? (
                     <BottomButton
                         label="Release the Items"
-                        icon={<Package size={20} color="#ffffff" />}
+                        icon={Package}
                         busy={busy}
                         error={error}
-                        hint="The items leave the stock. This cannot be undone."
                         onPress={() => confirmRelease(order, () => void release(`/specialist/orders/${order.id}/release`))}
                     />
                 ) : (
@@ -382,14 +362,7 @@ function PreorderResult({
             top={<Top title={slip.number ?? ''} name={slip.student_name} sub="Preorder slip" />}
             bottom={
                 lookup.can_release && !released ? (
-                    <BottomButton
-                        label={`Release ${piecesWord}`}
-                        icon={<Package size={20} color="#ffffff" />}
-                        busy={busy}
-                        error={error}
-                        hint="The items leave the stock. This cannot be undone."
-                        onPress={() => void askRelease()}
-                    />
+                    <BottomButton label={`Release ${piecesWord}`} icon={Package} busy={busy} error={error} onPress={() => void askRelease()} />
                 ) : (
                     scanButton
                 )
@@ -414,154 +387,5 @@ function PreorderResult({
                 />
             </View>
         </Page>
-    );
-}
-
-/** The answer card: the circle, the title, the amount and its rows. */
-function Answer({ tone, icon: Icon, title, amount, rows }: { tone: Tone; icon: LucideIcon; title: string; amount: number; rows: [string, string][] }) {
-    const look = TONES[tone];
-
-    return (
-        <View className="rounded-[20px] border border-slate-200 bg-white px-4 pb-1.5 pt-5" accessibilityRole="summary">
-            <View className="items-center">
-                <View className="h-[74px] w-[74px] items-center justify-center rounded-full" style={{ backgroundColor: look.ring }}>
-                    <View className="h-[60px] w-[60px] items-center justify-center rounded-full" style={{ backgroundColor: look.circle }}>
-                        <Icon size={28} color={look.icon} strokeWidth={Icon === Check ? 3 : 2} />
-                    </View>
-                </View>
-                <Text accessibilityRole="header" className="mt-2.5 font-sans-bold text-[21px]" style={{ color: look.title }}>
-                    {title}
-                </Text>
-                <Text className="mb-2 mt-1 font-sans-bold text-[33px] text-slate-900">{formatPeso(amount)}</Text>
-            </View>
-            {rows.map(([label, value]) => (
-                <View key={label} className="flex-row items-start justify-between gap-3 border-t border-slate-100 py-3">
-                    <Text className="font-sans text-[15.5px] text-slate-500">{label}</Text>
-                    <Text className="flex-shrink text-right font-sans-bold text-[15.5px] text-slate-900">{value}</Text>
-                </View>
-            ))}
-        </View>
-    );
-}
-
-function Items({ pieces, lines }: { pieces: number; lines: { key: string; name: string; detail: string; amount: number }[] }) {
-    return (
-        <View className="rounded-[18px] border border-slate-200 bg-white px-4 pb-1 pt-1.5">
-            <View className="flex-row items-center justify-between pb-1 pt-2">
-                <Text className="font-sans-bold text-sm text-slate-500">ITEMS</Text>
-                <Text className="font-sans-bold text-sm text-slate-500">{formatUnits(pieces, 'Piece')}</Text>
-            </View>
-            {lines.length === 0 ? (
-                <Text className="border-t border-slate-100 py-3 font-sans text-[15px] text-slate-500">No items.</Text>
-            ) : (
-                lines.map((line) => (
-                    <View key={line.key} className="flex-row items-start justify-between gap-3 border-t border-slate-100 py-3">
-                        <View className="min-w-0 flex-1">
-                            <Text className="font-sans-bold text-base text-slate-900">{line.name}</Text>
-                            <Text className="font-sans text-sm text-slate-500">{line.detail}</Text>
-                        </View>
-                        <Text className="font-sans-bold text-base text-slate-900">{formatPeso(line.amount)}</Text>
-                    </View>
-                ))
-            )}
-        </View>
-    );
-}
-
-/** An amber note (the buyer's other orders; items not to hand over). */
-function Note({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
-    return (
-        <View className="flex-row items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-3">
-            <TriangleAlert size={20} color="#b45309" />
-            <Text className="flex-1 font-sans text-[14.5px] leading-5 text-amber-900">{children}</Text>
-            {actions && <View className="gap-1.5">{actions}</View>}
-        </View>
-    );
-}
-
-/** The navy top: Back, the slip number, the buyer and one line under it. */
-function Top({ title, name, sub }: { title: string; name: string; sub?: string }) {
-    const insets = useSafeAreaInsets();
-
-    return (
-        <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="flex-row items-center gap-3 px-4 pb-4">
-            <Pressable
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/todo'))}
-                accessibilityRole="button"
-                accessibilityLabel="Back"
-                hitSlop={6}
-                className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-                style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
-            >
-                <ArrowLeft size={20} color="#ffffff" />
-            </Pressable>
-            <View className="min-w-0 flex-1">
-                <Text numberOfLines={1} className="font-sans-bold text-[22px] text-white">
-                    {title}
-                </Text>
-                <Text numberOfLines={1} className="font-sans text-[14.5px] text-slate-300">
-                    {name}
-                </Text>
-                {sub ? (
-                    <Text numberOfLines={1} className="font-sans text-[13.5px]" style={{ color: '#b9c6e4' }}>
-                        {sub}
-                    </Text>
-                ) : null}
-            </View>
-        </View>
-    );
-}
-
-/** The page: the navy top, what scrolls, and a button fixed at the bottom. */
-function Page({ top, bottom, children }: { top: ReactNode; bottom?: ReactNode; children: ReactNode }) {
-    const insets = useSafeAreaInsets();
-
-    return (
-        <View className="flex-1 bg-page">
-            <StatusBar style="light" />
-            {top}
-            <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: bottom ? 24 : insets.bottom + 32 }}>
-                {children}
-            </ScrollView>
-            {bottom && (
-                <View className="border-t border-slate-100 bg-white px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-                    {bottom}
-                </View>
-            )}
-        </View>
-    );
-}
-
-function BottomButton({
-    label,
-    icon,
-    busy = false,
-    error = null,
-    hint,
-    onPress,
-}: {
-    label: string;
-    icon: ReactNode;
-    busy?: boolean;
-    error?: string | null;
-    hint?: string;
-    onPress: () => void;
-}) {
-    return (
-        <View>
-            {error && <Text className="mb-2 font-sans-semibold text-[13px] text-red-600">{error}</Text>}
-            <Pressable
-                onPress={onPress}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy, busy }}
-                className="h-[54px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
-                style={{ backgroundColor: NAVY, opacity: busy ? 0.6 : 1 }}
-            >
-                {busy ? <ActivityIndicator color="#ffffff" /> : icon}
-                <Text className="font-sans-bold text-[17px] text-white">{label}</Text>
-            </Pressable>
-            {hint && <Text className="mt-2 text-center font-sans text-[13.5px] text-slate-500">{hint}</Text>}
-        </View>
     );
 }

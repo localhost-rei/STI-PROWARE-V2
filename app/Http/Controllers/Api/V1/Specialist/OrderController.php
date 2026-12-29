@@ -33,9 +33,12 @@ class OrderController extends Controller
         ]);
     }
 
+    /**
+     * One order, with the buyer's other open orders (the note on the phone's order page).
+     */
     public function show(Order $order): JsonResponse
     {
-        return response()->json(self::row($order));
+        return response()->json([...self::row($order), 'other_open_orders' => SpecialistOrders::otherOpenOrders($order)]);
     }
 
     /**

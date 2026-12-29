@@ -115,6 +115,20 @@ test('the app lists the Specialist\'s orders exactly as the website does', funct
         ->and($app['counts'])->toBe($website['counts']);
 });
 
+test('an order on the app comes with the buyer\'s other open orders, not their closed ones', function () {
+    $order = juansOrder(OrderStatus::Paid);
+    $waiting = Order::factory()->for($order->student, 'student')->create(['status' => OrderStatus::Placed]);
+    Order::factory()->for($order->student, 'student')->create(['status' => OrderStatus::PickedUp]);
+    Order::factory()->create(['status' => OrderStatus::Placed]);
+    Sanctum::actingAs(User::factory()->specialist()->create());
+
+    $this->getJson(route('api.v1.specialist.orders.show', $order))
+        ->assertOk()
+        ->assertJsonPath('id', $order->id)
+        ->assertJsonPath('status', 'paid')
+        ->assertJsonPath('other_open_orders', [['id' => $waiting->id, 'number' => $waiting->number, 'status_label' => $waiting->status->staffLabel()]]);
+});
+
 test('the Specialist releases once paid on the app, and a release is final', function () {
     Notification::fake();
     $order = juansOrder();
