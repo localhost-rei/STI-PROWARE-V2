@@ -399,7 +399,7 @@ export default function AdminHomeScreen() {
                         subtitle={`${count(soldOut.length, 'product', 'products')} with a sold-out size or color`}
                         footer={
                             <SheetLink
-                                label="Open Stock"
+                                label="Open Products"
                                 onPress={() => {
                                     setSheet(null);
                                     router.push({

@@ -93,7 +93,7 @@ export default function StaffStockScreen() {
                         <ArrowLeft size={20} color="#ffffff" />
                     </Pressable>
                     <View className="flex-1">
-                        <Text className="font-sans-bold text-xl text-white">Stock</Text>
+                        <Text className="font-sans-bold text-xl text-white">Products</Text>
                         <Text className="font-sans text-xs text-slate-300">How many pieces are left, by size or color.</Text>
                     </View>
                 </View>
