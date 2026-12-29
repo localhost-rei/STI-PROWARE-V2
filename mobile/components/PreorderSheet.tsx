@@ -191,19 +191,27 @@ export default function PreorderSheet({
             plain
             title={product.options.length > 0 ? `Choose your ${optionNames}` : product.name}
             footer={
-                <Pressable
-                    onPress={() => void place()}
-                    disabled={!canPlace}
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: !canPlace }}
-                    className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl active:opacity-90 ${canPlace ? '' : 'opacity-40'}`}
-                    style={{ backgroundColor: NAVY }}
-                >
-                    {saving ? <ActivityIndicator color="#ffffff" /> : <CalendarClock size={19} color="#ffffff" />}
-                    <Text className="font-sans-bold text-[15.5px] text-white">
-                        {lines.length > 1 ? `Preorder ${piecesText(totalPieces)}` : 'Preorder'}
-                    </Text>
-                </Pressable>
+                <View className="gap-2.5">
+                    {/* What went wrong: plain, centered, just above the button. */}
+                    {error && (
+                        <Text accessibilityRole="alert" className="text-center font-sans-bold text-[13.5px] text-red-600">
+                            {error}
+                        </Text>
+                    )}
+                    <Pressable
+                        onPress={() => void place()}
+                        disabled={!canPlace}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: !canPlace }}
+                        className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl active:opacity-90 ${canPlace ? '' : 'opacity-40'}`}
+                        style={{ backgroundColor: NAVY }}
+                    >
+                        {saving ? <ActivityIndicator color="#ffffff" /> : <CalendarClock size={19} color="#ffffff" />}
+                        <Text className="font-sans-bold text-[15.5px] text-white">
+                            {lines.length > 1 ? `Preorder ${piecesText(totalPieces)}` : 'Preorder'}
+                        </Text>
+                    </Pressable>
+                </View>
             }
         >
             {oneOption !== null && (
@@ -294,12 +302,6 @@ export default function PreorderSheet({
             )}
 
             <Text className="font-sans text-xs leading-[18px] text-slate-500">{PREORDER_PRICE_MAY_CHANGE}</Text>
-
-            {error && (
-                <View className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                    <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
-                </View>
-            )}
         </BottomSheet>
     );
 }

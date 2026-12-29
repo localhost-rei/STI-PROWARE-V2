@@ -171,9 +171,9 @@ export function BottomButton({
     return (
         <View>
             {error && (
-                <View className="mb-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5" accessibilityRole="alert">
-                    <Text className="font-sans-bold text-[14.5px] text-red-700">{error}</Text>
-                </View>
+                <Text accessibilityRole="alert" className="mb-2.5 text-center font-sans-bold text-[13.5px] text-red-600">
+                    {error}
+                </Text>
             )}
             <Pressable
                 onPress={onPress}

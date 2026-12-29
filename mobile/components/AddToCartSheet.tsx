@@ -179,25 +179,31 @@ export default function AddToCartSheet({
                         <Text className="font-sans-bold text-[15px] text-slate-500">Will not be restocked</Text>
                     </View>
                 ) : (
-                    <Pressable
-                        onPress={() => void (preordering ? preorder() : addToCart())}
-                        disabled={!enabled}
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: !enabled }}
-                        className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl active:opacity-90 ${enabled ? '' : 'opacity-40'}`}
-                        style={{ backgroundColor: NAVY }}
-                    >
-                        {saving ? (
-                            <ActivityIndicator color="#ffffff" />
-                        ) : preordering ? (
-                            <CalendarClock size={19} color="#ffffff" />
-                        ) : (
-                            <ShoppingCart size={19} color="#ffffff" />
+                    <View className="gap-2.5">
+                        {/* What went wrong: plain, centered, just above the button. */}
+                        {error && (
+                            <Text accessibilityRole="alert" className="text-center font-sans-bold text-[13.5px] text-red-600">
+                                {error}
+                            </Text>
                         )}
-                        <Text className="font-sans-bold text-[15.5px] text-white">
-                            {preordering ? 'Preorder' : 'Add to Cart'}
-                        </Text>
-                    </Pressable>
+                        <Pressable
+                            onPress={() => void (preordering ? preorder() : addToCart())}
+                            disabled={!enabled}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: !enabled }}
+                            className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl active:opacity-90 ${enabled ? '' : 'opacity-40'}`}
+                            style={{ backgroundColor: NAVY }}
+                        >
+                            {saving ? (
+                                <ActivityIndicator color="#ffffff" />
+                            ) : preordering ? (
+                                <CalendarClock size={19} color="#ffffff" />
+                            ) : (
+                                <ShoppingCart size={19} color="#ffffff" />
+                            )}
+                            <Text className="font-sans-bold text-[15.5px] text-white">{preordering ? 'Preorder' : 'Add to Cart'}</Text>
+                        </Pressable>
+                    </View>
                 )
             }
         >
@@ -313,12 +319,6 @@ export default function AddToCartSheet({
                     {preordering && (
                         <Text className="font-sans text-xs leading-[18px] text-slate-500">{PREORDER_PRICE_MAY_CHANGE}</Text>
                     )}
-                </View>
-            )}
-
-            {error && (
-                <View className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                    <Text className="font-sans-semibold text-sm text-red-700">{error}</Text>
                 </View>
             )}
         </BottomSheet>

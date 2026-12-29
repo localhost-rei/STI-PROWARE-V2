@@ -28,7 +28,11 @@ export default function SheetButton({
 }) {
     return (
         <View className="gap-2.5">
-            {error && <Text className="font-sans-semibold text-[13px] text-red-600">{error}</Text>}
+            {error && (
+                <Text accessibilityRole="alert" className="text-center font-sans-bold text-[13.5px] text-red-600">
+                    {error}
+                </Text>
+            )}
             <Pressable
                 onPress={onPress}
                 disabled={!enabled || busy}
