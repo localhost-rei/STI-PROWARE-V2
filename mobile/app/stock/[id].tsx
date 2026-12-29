@@ -1,21 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Check, History, Monitor } from 'lucide-react-native';
+import { ArrowLeft, Check, Flame, History, Monitor } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CenterPopup from '@/components/CenterPopup';
 import LoadError from '@/components/LoadError';
+import PutOnSaleSheet from '@/components/PutOnSaleSheet';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatDate, formatDateTime, formatUnits } from '@/lib/format';
-import type { ProductStockView, ReorderView } from '@/lib/types';
+import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
+import type { ProductPrice, ProductStockView, ReorderView } from '@/lib/types';
 
 const NAVY = '#0b1f4d';
 const RED = '#dc2626';
 const AMBER = '#b45309';
 const BLUE = '#1d4ed8';
+const YELLOW = '#FFD400';
 
 type Variant = ProductStockView['variants'][number];
 type Movement = ProductStockView['movements']['data'][number];
@@ -63,13 +65,17 @@ function optionWords(stock: ProductStockView): { title: string; one: string; man
  * screen, To order listing only the sizes or colors to reorder with their
  * eStore item codes; each size or color with its Reorder Point and pieces to
  * sell (red Out of stock, amber Reorder now); and Latest changes in a pop-up,
- * the 5 newest first, with Show more.
+ * the 5 newest first, with Show more. The Specialist also sees the Price
+ * card (29 Dec 2026, design C: green Available or yellow On Sale, the sale
+ * price and its last day) and Put on Sale / Change Sale beside Latest
+ * changes, as on the website.
  */
 export default function StockScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const insets = useSafeAreaInsets();
-    const { request } = useAuth();
+    const { request, user } = useAuth();
     const [stock, setStock] = useState<ProductStockView | null>(null);
+    const [saleOpen, setSaleOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
     const [popup, setPopup] = useState<CardPopup | null>(null);
@@ -106,6 +112,8 @@ export default function StockScreen() {
     const watched = product?.is_sold ?? false;
     const toOrder = stock?.variants.reduce((sum, variant) => sum + (variant.reorder?.suggested ?? 0), 0) ?? 0;
     const words = stock ? optionWords(stock) : null;
+    // Only the Specialist puts products on sale (the School Admin's page stays as it was).
+    const price = user?.role === 'specialist' ? (stock?.price ?? null) : null;
 
     return (
         <View className="flex-1 bg-page">
@@ -151,16 +159,34 @@ export default function StockScreen() {
                 >
                     {error && <LoadError message={error} onRetry={load} className="" compact />}
 
-                    <View className="flex-row gap-2">
-                        <FigureCard label="On hand" labelColor="#93c5fd" value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
-                        <FigureCard
-                            label="To sell"
-                            labelColor="#86efac"
-                            value={pieces(product.free_to_sell ?? product.stock_on_hand)}
-                            onPress={() => setPopup('to_sell')}
-                        />
-                        <FigureCard label="To order" labelColor="#fcd34d" value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
-                    </View>
+                    {price ? (
+                        <>
+                            <View className="flex-row gap-2">
+                                <FigureCard label="On hand" labelColor="#93c5fd" value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
+                                <FigureCard
+                                    label="To sell"
+                                    labelColor="#86efac"
+                                    value={pieces(product.free_to_sell ?? product.stock_on_hand)}
+                                    onPress={() => setPopup('to_sell')}
+                                />
+                            </View>
+                            <View className="flex-row gap-2">
+                                <FigureCard label="To order" labelColor="#fcd34d" value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
+                                <PriceCard price={price} onPress={price.can_sell ? () => setSaleOpen(true) : undefined} />
+                            </View>
+                        </>
+                    ) : (
+                        <View className="flex-row gap-2">
+                            <FigureCard label="On hand" labelColor="#93c5fd" value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
+                            <FigureCard
+                                label="To sell"
+                                labelColor="#86efac"
+                                value={pieces(product.free_to_sell ?? product.stock_on_hand)}
+                                onPress={() => setPopup('to_sell')}
+                            />
+                            <FigureCard label="To order" labelColor="#fcd34d" value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
+                        </View>
+                    )}
 
                     <Text className="mx-0.5 mt-1 font-sans-bold text-xs uppercase tracking-wide text-slate-500">
                         {product.has_options ? `${words.title} (${stock.variants.length})` : words.title} · pieces to sell
@@ -176,14 +202,36 @@ export default function StockScreen() {
                         ))}
                     </View>
 
-                    <Pressable
-                        onPress={() => setChangesOpen(true)}
-                        accessibilityRole="button"
-                        className="mt-1 h-12 flex-row items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white active:bg-slate-50"
-                    >
-                        <History size={17} color="#334155" />
-                        <Text className="font-sans-bold text-sm text-slate-700">Latest changes ({stock.movements.total.toLocaleString('en-PH')})</Text>
-                    </Pressable>
+                    {price && !price.can_sell && (
+                        <Text className="mt-1 text-center font-sans-bold text-[13.5px]" style={{ color: AMBER }}>
+                            {price.status === 'available' ? 'There is nothing in stock to put on sale.' : 'Only Available products can be put on sale.'}
+                        </Text>
+                    )}
+                    <View className="mt-1 flex-row gap-2">
+                        <Pressable
+                            onPress={() => setChangesOpen(true)}
+                            accessibilityRole="button"
+                            className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white active:bg-slate-50"
+                        >
+                            <History size={17} color="#334155" />
+                            <Text className="font-sans-bold text-sm text-slate-700">
+                                {price ? 'Latest changes' : `Latest changes (${stock.movements.total.toLocaleString('en-PH')})`}
+                            </Text>
+                        </Pressable>
+                        {price && (
+                            <Pressable
+                                onPress={() => setSaleOpen(true)}
+                                disabled={!price.can_sell}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: !price.can_sell }}
+                                className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl active:opacity-90"
+                                style={{ backgroundColor: NAVY, opacity: price.can_sell ? 1 : 0.4 }}
+                            >
+                                <Flame size={17} color="#ffffff" />
+                                <Text className="font-sans-bold text-sm text-white">{price.status === 'on_sale' ? 'Change Sale' : 'Put on Sale'}</Text>
+                            </Pressable>
+                        )}
+                    </View>
                 </ScrollView>
             )}
 
@@ -191,6 +239,16 @@ export default function StockScreen() {
                 <>
                     <CardPopups stock={stock} words={words} toOrder={toOrder} open={popup} onClose={() => setPopup(null)} />
                     <LatestChanges stock={stock} productId={id} open={changesOpen} onClose={() => setChangesOpen(false)} />
+                    {price && (
+                        <PutOnSaleSheet
+                            productId={stock.product.id}
+                            productName={stock.product.name}
+                            onSale={price.status === 'on_sale'}
+                            open={saleOpen}
+                            onClose={() => setSaleOpen(false)}
+                            onSaved={() => void load()}
+                        />
+                    )}
                 </>
             )}
         </View>
@@ -213,6 +271,55 @@ function FigureCard({ label, labelColor, value, onPress }: { label: string; labe
             <Text numberOfLines={1} className="mt-0.5 font-sans-bold text-[17px] text-white">
                 {value}
             </Text>
+        </Pressable>
+    );
+}
+
+/** The Price card (design C): white label, green Available or yellow On Sale, the sale price over the crossed-out normal one and its last day. */
+function PriceCard({ price, onPress }: { price: ProductPrice; onPress?: () => void }) {
+    const onSale = price.status === 'on_sale' && price.sale_low !== null;
+    const normal = price.normal_low === price.normal_high ? formatPeso(price.normal_low) : `from ${formatPeso(price.normal_low)}`;
+    const pill =
+        price.status === 'on_sale'
+            ? { text: NAVY, background: YELLOW }
+            : price.status === 'available'
+              ? { text: '#047857', background: '#d1fae5' }
+              : { text: '#334155', background: '#e2e8f0' };
+
+    return (
+        <Pressable
+            onPress={onPress}
+            disabled={!onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`Price, ${onSale ? formatPeso(price.sale_low) : normal}, ${price.status_label}`}
+            className="flex-1 rounded-2xl px-3 py-2.5 active:opacity-85"
+            style={{ backgroundColor: NAVY }}
+        >
+            <View className="flex-row items-center justify-between gap-1">
+                <Text className="font-sans-bold text-[11.5px] text-slate-200">Price</Text>
+                <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: pill.background }}>
+                    <Text className="font-sans-bold text-[10.5px]" style={{ color: pill.text }}>
+                        {price.status_label}
+                    </Text>
+                </View>
+            </View>
+            {onSale ? (
+                <>
+                    <View className="mt-0.5 flex-row items-baseline gap-1.5">
+                        <Text numberOfLines={1} className="font-sans-bold text-[17px]" style={{ color: YELLOW }}>
+                            {formatPeso(price.sale_low)}
+                        </Text>
+                        <Text numberOfLines={1} className="font-sans text-[11.5px] text-slate-400 line-through">
+                            {formatPeso(price.normal_low)}
+                        </Text>
+                    </View>
+                    {price.sale_ends_at && <Text className="font-sans text-[11px] text-slate-300">until {formatDate(price.sale_ends_at)}</Text>}
+                </>
+            ) : (
+                <Text numberOfLines={1} adjustsFontSizeToFit className="mt-0.5 font-sans-bold text-[17px] text-white">
+                    {normal}
+                </Text>
+            )}
         </Pressable>
     );
 }
