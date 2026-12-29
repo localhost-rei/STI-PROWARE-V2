@@ -8,9 +8,7 @@ import type { Page } from './types';
  * A long list from the server, 20 at a time: the first page, more as the
  * student scrolls, and a reload (pull down, or coming back to the screen).
  */
-export function usePagedList<T extends { id: number | string }, Extra = Record<string, never>>(
-    path: string,
-) {
+export function usePagedList<T extends { id: number | string }, Extra = Record<string, never>>(path: string) {
     const { request } = useAuth();
     const [items, setItems] = useState<T[] | null>(null);
     /** Anything else the server sent with the latest page (e.g. counts). */
@@ -18,17 +16,18 @@ export function usePagedList<T extends { id: number | string }, Extra = Record<s
     const [page, setPage] = useState(1);
     const [lastPage, setLastPage] = useState(1);
     const [loadingMore, setLoadingMore] = useState(false);
+    /** True while the first page is loading again (another tab, a search, coming back). */
+    const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const latestRequest = useRef(0);
+    const latestReload = useRef(0);
     // Which list (tab, filter, search) the rows shown belong to.
     const itemsPath = useRef<string | null>(null);
 
     const load = useCallback(
         async (pageToLoad: number) => {
             const requestNumber = ++latestRequest.current;
-            const result = await request<Page<T> & Extra>(
-                `${path}${path.includes('?') ? '&' : '?'}page=${pageToLoad}`,
-            );
+            const result = await request<Page<T> & Extra>(`${path}${path.includes('?') ? '&' : '?'}page=${pageToLoad}`);
 
             // A reload started after this one wins.
             if (requestNumber !== latestRequest.current) {
@@ -36,9 +35,7 @@ export function usePagedList<T extends { id: number | string }, Extra = Record<s
             }
 
             itemsPath.current = path;
-            setItems((current) =>
-                pageToLoad === 1 ? result.data : [...(current ?? []), ...result.data],
-            );
+            setItems((current) => (pageToLoad === 1 ? result.data : [...(current ?? []), ...result.data]));
             setPage(result.current_page);
             setLastPage(result.last_page);
             setExtra(result);
@@ -47,6 +44,9 @@ export function usePagedList<T extends { id: number | string }, Extra = Record<s
     );
 
     const reload = useCallback(async () => {
+        const reloadNumber = ++latestReload.current;
+        setLoading(true);
+
         try {
             await load(1);
             setError(null);
@@ -57,11 +57,12 @@ export function usePagedList<T extends { id: number | string }, Extra = Record<s
                 setItems(null);
             }
 
-            setError(
-                caught instanceof ApiError
-                    ? caught.message
-                    : 'The list could not be loaded. Pull down to try again.',
-            );
+            setError(caught instanceof ApiError ? caught.message : 'The list could not be loaded. Pull down to try again.');
+        } finally {
+            // Only the latest reload ends the loading.
+            if (latestReload.current === reloadNumber) {
+                setLoading(false);
+            }
         }
     }, [load, path]);
 
@@ -83,10 +84,8 @@ export function usePagedList<T extends { id: number | string }, Extra = Record<s
 
     /** Show a row the server just answered with (after Cancel). */
     const replaceItem = useCallback((item: T) => {
-        setItems((current) =>
-            current?.map((existing) => (existing.id === item.id ? item : existing)) ?? null,
-        );
+        setItems((current) => current?.map((existing) => (existing.id === item.id ? item : existing)) ?? null);
     }, []);
 
-    return { items, extra, error, loadingMore, reload, loadMore, replaceItem };
+    return { items, extra, error, loading, loadingMore, reload, loadMore, replaceItem };
 }
