@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Bell, Boxes, ChevronRight, CircleCheck, ClipboardList, Gift, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
+import { Bell, Boxes, ChevronRight, CircleCheck, ClipboardList, ClipboardPaste, Gift, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -302,6 +302,7 @@ export default function SpecialistDashboardScreen() {
                                 />
                             </View>
                             <FreeUniformsRow figures={dashboard!.free_uniforms} />
+                            <ScanPoRow />
 
                             <View className="mt-1.5">
                                 <View className="min-h-9 flex-row items-center justify-between px-0.5 pb-2">
@@ -632,6 +633,29 @@ function FreeUniformsRow({ figures }: { figures: SpecialistDashboard['free_unifo
                 <Text className="font-sans-bold text-[16px] text-slate-900">Free Uniforms</Text>
                 <Text numberOfLines={1} className="font-sans-semibold text-[13.5px]" style={{ color: waiting > 0 ? '#b45309' : '#64748b' }}>
                     {line}
+                </Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+        </Pressable>
+    );
+}
+
+/** Scan eStore PO under Free Uniforms (as the website's Quick Actions): paste the order email, check it, save it. */
+function ScanPoRow() {
+    return (
+        <Pressable
+            onPress={() => router.push('/scan-estore-po')}
+            accessibilityRole="button"
+            accessibilityLabel="Scan eStore PO. Paste the order email. Open."
+            className="min-h-[60px] flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 active:bg-slate-50"
+        >
+            <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: '#e0e7ff' }}>
+                <ClipboardPaste size={20} color={NAVY} />
+            </View>
+            <View className="min-w-0 flex-1">
+                <Text className="font-sans-bold text-[16px] text-slate-900">Scan eStore PO</Text>
+                <Text numberOfLines={1} className="font-sans-semibold text-[13.5px] text-slate-500">
+                    Paste the order email
                 </Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />

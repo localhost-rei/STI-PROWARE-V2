@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\PurchaseOrders\SavePurchaseOrder;
 use App\Enums\DeliveryStatus;
 use App\Http\Requests\FilterPurchaseOrdersRequest;
 use App\Models\Delivery;
@@ -9,25 +10,18 @@ use App\Models\DeliveryItem;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\StockMovement;
-use App\Notifications\PurchaseOrderUploaded;
 use App\Services\Dashboard\SchoolAdminOverview;
 use App\Services\Deliveries\FollowUp;
 use App\Services\EstorePo\EstorePoParser;
 use App\Services\EstorePo\PendingPurchaseOrderScan;
-use App\Services\EstorePo\ScannedPurchaseOrder;
-use App\Services\EstorePo\ScannedPurchaseOrderItem;
 use App\Services\EstorePo\UnreadablePurchaseOrderException;
-use App\Services\Preorders\PreorderDemand;
 use App\Services\Stock\LinkedItems;
-use App\Services\Stock\StockTeam;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -208,7 +202,7 @@ class PurchaseOrderController extends Controller
     /**
      * Save the purchase order the Specialist just scanned.
      */
-    public function store(Request $request, EstorePoParser $parser, PendingPurchaseOrderScan $pendingScans): RedirectResponse
+    public function store(Request $request, EstorePoParser $parser, PendingPurchaseOrderScan $pendingScans, SavePurchaseOrder $savePurchaseOrder): RedirectResponse
     {
         $pending = $pendingScans->get($request->session());
 
@@ -224,65 +218,15 @@ class PurchaseOrderController extends Controller
             throw ValidationException::withMessages(['save' => $exception->getMessage()]);
         }
 
-        if ($scan->hasBlockingProblems()) {
-            throw ValidationException::withMessages(['save' => 'This order cannot be saved because some essential details could not be read. Check the problems marked "Must fix".']);
-        }
-
-        if ($scan->warnings !== [] && ! $request->boolean('warnings_checked')) {
-            throw ValidationException::withMessages(['warnings_checked' => 'Confirm that you have checked the warnings above.']);
-        }
-
-        $this->ensureNotAlreadyUploaded($scan);
-
         $documentPath = 'purchase-orders/'.basename($pending['path']);
 
-        try {
-            $purchaseOrder = DB::transaction(function () use ($request, $scan, $pending, $documentPath): PurchaseOrder {
-                $purchaseOrder = PurchaseOrder::create([
-                    'order_number' => $scan->orderNumber,
-                    'school' => $scan->school,
-                    'ordered_by' => $scan->orderedBy,
-                    'uploaded_by' => $request->user()->id,
-                    'date_ordered' => $scan->dateOrdered,
-                    'time_ordered' => $scan->timeOrdered,
-                    'category' => $scan->category,
-                    'total_amount_centavos' => $scan->totalAmountCentavos,
-                    'original_file_name' => $pending['file_name'],
-                    'document_path' => $documentPath,
-                ]);
-
-                $purchaseOrder->items()->createMany(array_map(
-                    fn (ScannedPurchaseOrderItem $item): array => [
-                        'row_number' => $item->rowNumber,
-                        'item_code' => (string) $item->itemCode,
-                        'description' => $item->description,
-                        'stock_on_hand' => $item->stockOnHand,
-                        'quantity_ordered' => (int) $item->quantityOrdered,
-                        'unit_price_centavos' => (int) $item->unitPriceCentavos,
-                        'amount_centavos' => $item->amountCentavos ?? (int) $item->quantityOrdered * (int) $item->unitPriceCentavos,
-                    ],
-                    $scan->items,
-                ));
-
-                $purchaseOrder->refreshDeliveryProgress();
-                // How much of it is for buyers' preorders, and how much is the Specialist's own order.
-                PreorderDemand::record($purchaseOrder);
-
-                return $purchaseOrder;
-            });
-        } catch (UniqueConstraintViolationException) {
-            $this->ensureNotAlreadyUploaded($scan);
-
-            throw ValidationException::withMessages(['save' => "Order #{$scan->orderNumber} was already uploaded."]);
-        }
+        $purchaseOrder = $savePurchaseOrder->handle($scan, $request->user(), $pending['file_name'], $documentPath, $request->boolean('warnings_checked'));
 
         $pendingScans->keep($request->session(), $pending, $documentPath);
 
-        Notification::send(StockTeam::toTell($request->user()), new PurchaseOrderUploaded($purchaseOrder));
-
         // New item codes: link each to its product (e.g. one made for
         // preorders) so its deliveries go into stock.
-        $newCodes = $purchaseOrder->items()->notLinkedToProduct()->distinct()->count('item_code');
+        $newCodes = SavePurchaseOrder::newItemCodes($purchaseOrder);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -397,26 +341,5 @@ class PurchaseOrderController extends Controller
                 ])->values()->all(),
             ])->all(),
         ]);
-    }
-
-    /**
-     * The eStore's Order # identifies an order, so the same Order # cannot
-     * be saved twice.
-     */
-    private function ensureNotAlreadyUploaded(ScannedPurchaseOrder $scan): void
-    {
-        $duplicate = PurchaseOrder::query()
-            ->with('uploader')
-            ->where('order_number', $scan->orderNumber)
-            ->first();
-
-        if ($duplicate !== null) {
-            throw ValidationException::withMessages(['save' => sprintf(
-                'Order #%s was already uploaded on %s by %s.',
-                $scan->orderNumber,
-                $duplicate->created_at?->format('M j, Y g:i A'),
-                $duplicate->uploader->name,
-            )]);
-        }
     }
 }

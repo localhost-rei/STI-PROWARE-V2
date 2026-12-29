@@ -1000,6 +1000,36 @@ export type StockAdjustmentDetails = {
     }[];
 };
 
+/** What Scan eStore PO read from the pasted email, as on the website. */
+export type ScannedEstoreOrder = {
+    scan: {
+        order_number: string | null;
+        school: string | null;
+        ordered_by: string | null;
+        /** e.g. 2026-12-29; null when it could not be read. */
+        date_ordered: string | null;
+        /** e.g. 09:40; null when the email has no time. */
+        time_ordered: string | null;
+        category: string | null;
+        total_amount_centavos: number | null;
+        /** "Must fix" ones (blocking) stop the save; the others need "I checked the warnings above". */
+        warnings: { row: number | null; message: string; blocking: boolean }[];
+        items: {
+            row_number: number;
+            item_code: string | null;
+            description: string;
+            stock_on_hand: number | null;
+            quantity_ordered: number | null;
+            unit_price_centavos: number | null;
+            amount_centavos: number | null;
+        }[];
+    };
+    /** The order already in PROWARE with the same Order #. */
+    duplicate: { uploaded_at: string | null; uploaded_by: string } | null;
+    /** Items still waiting to arrive on another order. */
+    already_waiting: { item_code: string; description: string; order_number: string | null; remaining: number }[];
+};
+
 /** What the Put on Sale pop-up needs, the same as the website's. */
 export type ProductSaleDetails = {
     id: number;
