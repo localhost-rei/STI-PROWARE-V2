@@ -59,7 +59,7 @@ function itemsCount(order: SpecialistOrder): string {
  * each day (the website dashboard's This Month graph); To release, To pay
  * and To reorder in small cards, each opening a pop-up in the center; and
  * the first orders to release. The bar at the bottom opens Orders, Stock
- * In, Scan (the yellow button in the middle), Stock and Profile; Back
+ * In, Scan (the yellow button in the middle), Products and Profile; Back
  * returns here.
  */
 export default function SpecialistDashboardScreen() {
@@ -364,7 +364,7 @@ export default function SpecialistDashboardScreen() {
                         Scan
                     </Text>
                 </Pressable>
-                <BarButton icon={<Boxes size={22} color={NAVY} />} label="Stock" to="/staff-stock" />
+                <BarButton icon={<Boxes size={22} color={NAVY} />} label="Products" to="/staff-stock" />
                 <BarButton icon={<UserRound size={22} color={NAVY} />} label="Profile" to="/account" />
             </View>
 
@@ -440,7 +440,7 @@ export default function SpecialistDashboardScreen() {
                         subtitle="Running low. Order them in the eStore."
                         footer={
                             <SheetButton
-                                label="Open Stock"
+                                label="Open Products"
                                 navy
                                 onPress={() => {
                                     setSheet(null);

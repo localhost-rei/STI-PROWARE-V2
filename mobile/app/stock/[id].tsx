@@ -124,7 +124,7 @@ export default function StockScreen() {
                     </Pressable>
                     <View className="flex-1">
                         <Text numberOfLines={1} className="font-sans-bold text-xl text-white">
-                            {product?.name ?? 'Stock'}
+                            {product?.name ?? 'Product'}
                         </Text>
                         <Text numberOfLines={1} className="font-sans text-xs text-slate-300">
                             {product === undefined
