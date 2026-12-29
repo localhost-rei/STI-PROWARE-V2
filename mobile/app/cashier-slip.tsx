@@ -17,6 +17,7 @@ import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
 import { formatClock, formatDate, formatDateTime, formatPeso, waitingText } from '@/lib/format';
 import type { CashierLookup, PaymentRow } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -175,6 +176,10 @@ export default function CashierSlipScreen() {
                 await load();
             }
         } catch (caught) {
+            if (offlineAction(caught, markPaid)) {
+                return;
+            }
+
             const message = caught instanceof ApiError ? caught.message : 'The payment could not be recorded. Try again.';
 
             // A used or badly typed OR# belongs under the OR# field.
@@ -535,6 +540,10 @@ function UndoPayment({
             showDone('Payment undone');
             onUndone(answer.result);
         } catch (caught) {
+            if (offlineAction(caught, undo)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The payment could not be undone. Try again.');
         } finally {
             setBusy(false);

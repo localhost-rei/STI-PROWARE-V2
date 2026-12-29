@@ -19,6 +19,7 @@ import { orderStatus } from '@/lib/order-status';
 import type { ReceiptLink, StudentOrder } from '@/lib/types';
 import { useBackFromOrder } from '@/lib/use-back-from-order';
 import { useLiveReload } from '@/lib/use-live-reload';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 
@@ -88,6 +89,10 @@ export default function OrderScreen() {
             setSheetOpen(false);
             showDone('Order cancelled');
         } catch (caught) {
+            if (offlineAction(caught, () => cancel(current))) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The order could not be cancelled. Try again.');
         } finally {
             setCancelling(false);

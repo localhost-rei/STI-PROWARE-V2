@@ -41,6 +41,7 @@ import { useAuth } from '@/lib/auth';
 import { formatDate, formatPeso, formatUnits } from '@/lib/format';
 import { pickChoice, pickedVariant, startingPicks, type Picked } from '@/lib/option-picker';
 import type { StorefrontPrice, StorefrontProductDetails } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 /** How long a success message stays (a failure stays until closed). */
@@ -169,6 +170,10 @@ export default function ProductScreen() {
             setSaved(nowSaved);
             showBar({ type: 'success', message: nowSaved ? 'Added to wishlist' : 'Removed from wishlist', done: nowSaved ? 'wishlist' : undefined });
         } catch (caught) {
+            if (offlineAction(caught, toggleHeart)) {
+                return;
+            }
+
             showBar({
                 type: 'error',
                 message: caught instanceof ApiError ? caught.message : 'The wishlist could not be changed. Try again.',

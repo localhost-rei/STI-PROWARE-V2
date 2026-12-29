@@ -17,6 +17,7 @@ import { formatDate, formatUnits } from '@/lib/format';
 import { shortDay } from '@/lib/preorders';
 import type { PreorderBuyer, PreorderProductView, PreorderTab, PreorderVariantCount } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const RED = '#dc2626';
@@ -425,6 +426,10 @@ function ChangeDates({ product, open, onClose, onSaved }: { product: PreorderPro
             showDone(saved.message);
             await onSaved();
         } catch (caught) {
+            if (offlineAction(caught, save)) {
+                return;
+            }
+
             setError(actionError(caught, 'The dates could not be saved. Try again.'));
         } finally {
             setBusy(false);
@@ -514,6 +519,10 @@ function NotRestocked({
             showDone(saved.message);
             await onSaved();
         } catch (caught) {
+            if (offlineAction(caught, save)) {
+                return;
+            }
+
             setError(actionError(caught, 'It could not be marked as not restocked. Try again.'));
         } finally {
             setBusy(false);

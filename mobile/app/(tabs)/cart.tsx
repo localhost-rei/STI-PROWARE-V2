@@ -19,6 +19,7 @@ import { cartRows, type CartRow } from '@/lib/cart-rows';
 import { formatDate, formatPeso, formatUnits, isoDate } from '@/lib/format';
 import { quantityProblem, typedQuantity } from '@/lib/quantity';
 import type { CartLine, CartView, StudentOrder } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const PINK = '#ec4899';
@@ -138,9 +139,11 @@ function CartScreen() {
         setRefreshing(true);
         await refresh()
             .then(() => setLoadError(null))
-            .catch((caught) =>
-                showBar({ type: 'error', message: loadErrorMessage(caught, 'The cart could not be loaded.') }),
-            );
+            .catch((caught) => {
+                if (!offlineAction(caught, pullToRefresh)) {
+                    showBar({ type: 'error', message: loadErrorMessage(caught, 'The cart could not be loaded.') });
+                }
+            });
         setRefreshing(false);
     };
 
@@ -157,6 +160,10 @@ function CartScreen() {
             setPlaced({ order: result.order, ordered: ticked.length, left: rows.length - ticked.length, photos });
             refresh().catch(() => undefined);
         } catch (caught) {
+            if (offlineAction(caught, placeOrder)) {
+                return;
+            }
+
             showBar({
                 type: 'error',
                 message: caught instanceof ApiError ? caught.message : 'The order could not be placed. Try again.',
@@ -188,6 +195,10 @@ function CartScreen() {
 
             replace(result.cart);
         } catch (caught) {
+            if (offlineAction(caught, () => selectLines(ids, selected))) {
+                return;
+            }
+
             showBar({
                 type: 'error',
                 message: caught instanceof ApiError ? caught.message : 'The tick could not be saved. Try again.',
@@ -487,6 +498,10 @@ function CartLineRow({
             setError(null);
             onChanged(result.cart);
         } catch (caught) {
+            if (offlineAction(caught, () => save(value))) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The number could not be changed. Try again.');
             setQuantityText(String(line.quantity));
         } finally {
@@ -523,6 +538,10 @@ function CartLineRow({
             onChanged(result.cart);
             onMessage({ type: 'success', message: 'Put back in cart' });
         } catch (caught) {
+            if (offlineAction(caught, putBack)) {
+                return;
+            }
+
             onMessage({
                 type: 'error',
                 message: caught instanceof ApiError ? caught.message : `${what} could not be put back. Add it again from the store.`,
@@ -542,6 +561,12 @@ function CartLineRow({
             onChanged(result.cart);
             onMessage({ type: 'success', message: 'Moved to wishlist' });
         } catch (caught) {
+            if (offlineAction(caught, moveToWishlist)) {
+                setBusy(false);
+
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : `${what} could not be moved to your wishlist. Try again.`);
             setBusy(false);
         }
@@ -561,6 +586,12 @@ function CartLineRow({
                 undo: () => void putBack(),
             });
         } catch (caught) {
+            if (offlineAction(caught, remove)) {
+                setBusy(false);
+
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : `${what} could not be removed. Try again.`);
             setBusy(false);
         }

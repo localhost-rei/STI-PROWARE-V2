@@ -28,6 +28,7 @@ import { formatDate, formatPeso, formatUnits } from '@/lib/format';
 import { orderStatus } from '@/lib/order-status';
 import type { StudentOrder, StudentPreorder } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
+import { offlineAction } from '@/lib/no-internet';
 
 type Show = 'orders' | 'preorders';
 
@@ -598,6 +599,10 @@ function PreorderLine({
 
             onCancelled(result.message, result.preorder);
         } catch (caught) {
+            if (offlineAction(caught, cancel)) {
+                return;
+            }
+
             setError(actionError(caught, 'The preorder could not be cancelled. Try again.'));
         } finally {
             setCancelling(false);

@@ -36,6 +36,7 @@ import ServerAddressSetting from '@/components/ServerAddressSetting';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { getServerUrl } from '@/lib/config';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -135,6 +136,12 @@ export default function Login() {
         try {
             await signIn(email.trim(), password, remember);
         } catch (caught) {
+            if (offlineAction(caught, submit)) {
+                setProcessing(false);
+
+                return;
+            }
+
             setError(
                 caught instanceof ApiError
                     ? caught.message

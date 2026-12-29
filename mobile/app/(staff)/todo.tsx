@@ -16,6 +16,7 @@ import { countOptions, formatPeso, initials } from '@/lib/format';
 import { sizesLine } from '@/lib/preorders';
 import { useNotifications } from '@/lib/notifications';
 import type { SpecialistDashboard, SpecialistOrder } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const YELLOW = '#FFD400';
@@ -118,6 +119,10 @@ export default function SpecialistDashboardScreen() {
             setTyped('');
             router.push({ pathname: '/slip-check', params: { code } });
         } catch (caught) {
+            if (offlineAction(caught, findSlip)) {
+                return;
+            }
+
             setNotFound(
                 caught instanceof ApiError && caught.status === 404
                     ? `No slip matches ${code}.`

@@ -14,6 +14,7 @@ import { mostPerItem } from '@/lib/buyer-limit';
 import { formatUnits } from '@/lib/format';
 import { pickChoice, pickedVariant, type Picked } from '@/lib/option-picker';
 import type { StorefrontProductDetails, StudentPreorder } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 /**
  * Edit a waiting preorder, like the website's: another size or color of the
@@ -99,6 +100,10 @@ export default function EditPreorderSheet({
 
             onSaved(result.message, result.preorder);
         } catch (caught) {
+            if (offlineAction(caught, send)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The preorder could not be changed. Try again.');
         } finally {
             setSaving(false);

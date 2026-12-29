@@ -14,6 +14,7 @@ import UnderlineTabs from '@/components/UnderlineTabs';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { WishlistRow } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const INK = '#0f172a';
@@ -155,6 +156,14 @@ function WishlistScreen() {
             putBack(taken);
             clearTimer();
             setCanUndo(false);
+
+            // Back in the list: Remove can be pressed again once the internet is back.
+            if (offlineAction(caught)) {
+                setBar(null);
+
+                return;
+            }
+
             setBar({
                 type: 'error',
                 message:

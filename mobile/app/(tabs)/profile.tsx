@@ -12,6 +12,7 @@ import { actionError, ApiError } from '@/lib/api';
 import { useAuth, type SessionUser } from '@/lib/auth';
 import { confirm as ask } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const BAND = '#12306f';
@@ -112,6 +113,10 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
             setSheet(null);
             showDone('Name saved');
         } catch (caught) {
+            if (offlineAction(caught, saveName)) {
+                return;
+            }
+
             if (caught instanceof ApiError && caught.fieldErrors.name) {
                 setNameError(caught.fieldErrors.name);
             } else {
@@ -136,6 +141,10 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
             close();
             showDone('Password changed');
         } catch (caught) {
+            if (offlineAction(caught, changePassword)) {
+                return;
+            }
+
             // As on the website, the boxes are emptied after a refusal.
             clearPasswords();
 

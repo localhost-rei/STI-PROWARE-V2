@@ -15,6 +15,7 @@ import { showDone } from '@/lib/done';
 import { formatDate, formatDateTime, formatUnits } from '@/lib/format';
 import type { PreorderSlipData, SlipLookup, SpecialistOrder } from '@/lib/types';
 import { useLiveReload } from '@/lib/use-live-reload';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 
@@ -96,6 +97,10 @@ export default function SlipCheckScreen() {
             setReleased(true);
             showDone('Items released');
         } catch (caught) {
+            if (offlineAction(caught, () => release(path))) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The items could not be released. Try again.');
         } finally {
             await load();

@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { showDone } from '@/lib/done';
 import { formatDate, formatUnits } from '@/lib/format';
 import type { FreeUniformGroupDetails, FreeUniformPiece } from '@/lib/types';
+import { offlineAction } from '@/lib/no-internet';
 
 const NAVY = '#0b1f4d';
 const GREEN = '#047857';
@@ -287,6 +288,10 @@ function GiveNow({ student, onClose, onGiven }: { student: Student | null; onClo
             showDone(given.message);
             await onGiven();
         } catch (caught) {
+            if (offlineAction(caught, give)) {
+                return;
+            }
+
             // The server's reason, e.g. "Still out of stock: Polo M. Give it after Stock In."
             setError(actionError(caught, 'The pieces could not be given. Try again.'));
         } finally {

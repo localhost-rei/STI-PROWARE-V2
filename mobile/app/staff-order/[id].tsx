@@ -13,6 +13,7 @@ import { showDone } from '@/lib/done';
 import { formatDateTime, formatUnits } from '@/lib/format';
 import type { SlipLookup, SpecialistOrder } from '@/lib/types';
 import { useLiveReload } from '@/lib/use-live-reload';
+import { offlineAction } from '@/lib/no-internet';
 
 /** One order, with the buyer's other orders still waiting for payment or release. */
 type OrderDetails = SpecialistOrder & { other_open_orders: SlipLookup['other_open_orders'] };
@@ -68,6 +69,10 @@ export default function StaffOrderScreen() {
             await request<{ message: string }>(`/specialist/orders/${order.id}/release`, { method: 'POST' });
             showDone('Items released');
         } catch (caught) {
+            if (offlineAction(caught, release)) {
+                return;
+            }
+
             setError(caught instanceof ApiError ? caught.message : 'The items could not be released. Try again.');
         } finally {
             // Someone may have changed it on the website meanwhile.
