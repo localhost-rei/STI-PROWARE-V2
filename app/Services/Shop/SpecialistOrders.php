@@ -117,15 +117,25 @@ final class SpecialistOrders
         return [
             'order' => self::row($order),
             'slip' => IssuanceSlip::of($order),
-            'other_open_orders' => array_values(Order::query()
-                ->open()
-                ->where('user_id', $order->user_id)
-                ->whereKeyNot($order->id)
-                ->orderBy('id')
-                ->get()
-                ->map(fn (Order $other): array => ['id' => $other->id, 'number' => $other->number, 'status_label' => $other->status->staffLabel()])
-                ->all()),
+            'other_open_orders' => self::otherOpenOrders($order),
         ];
+    }
+
+    /**
+     * The same buyer's other orders still waiting for payment or release.
+     *
+     * @return list<array{id: int, number: string|null, status_label: string}>
+     */
+    public static function otherOpenOrders(Order $order): array
+    {
+        return array_values(Order::query()
+            ->open()
+            ->where('user_id', $order->user_id)
+            ->whereKeyNot($order->id)
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Order $other): array => ['id' => $other->id, 'number' => $other->number, 'status_label' => $other->status->staffLabel()])
+            ->all());
     }
 
     /**
