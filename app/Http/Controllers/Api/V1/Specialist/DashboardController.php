@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Specialist;
 use App\Http\Controllers\Controller;
 use App\Services\Dashboard\SchoolAdminDashboard;
 use App\Services\Dashboard\SpecialistDashboard;
+use App\Services\Preorders\PreorderStages;
 use App\Services\Shop\SpecialistOrders;
 use Illuminate\Http\JsonResponse;
 
@@ -16,14 +17,20 @@ use Illuminate\Http\JsonResponse;
  * - To pay: orders placed, not paid at the cashier yet.
  * - To reorder: the products with a size or color low or out of stock, with
  *   the Reorder Report's suggested order (the School Admin's list).
+ * - Preorders (29 Dec 2026): the pieces to order in the eStore and those
+ *   products, as on the website's Preorders page (To order).
  */
 class DashboardController extends Controller
 {
+    /** Products to order listed in the Preorders pop-up; the rest are on the Preorders page. */
+    public const PREORDERS_SHOWN = 10;
+
     public function __invoke(): JsonResponse
     {
         $sales = SpecialistDashboard::salesGraph(SpecialistDashboard::DEFAULT_SALES_PERIOD);
         $orders = SpecialistOrders::dashboardCards();
         $reorder = SchoolAdminDashboard::reorder();
+        $toOrder = PreorderStages::numbers('to_order');
 
         return response()->json([
             'sales' => [
@@ -41,6 +48,11 @@ class DashboardController extends Controller
             'reorder' => [
                 'count' => count($reorder['products']),
                 'products' => $reorder['products'],
+            ],
+            'preorders' => [
+                'pieces' => $toOrder['pieces'],
+                'count' => $toOrder['products'],
+                'products' => PreorderStages::rows(PreorderStages::products('to_order')->limit(self::PREORDERS_SHOWN)->get(), 'to_order'),
             ],
         ]);
     }

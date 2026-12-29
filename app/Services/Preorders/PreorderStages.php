@@ -132,23 +132,52 @@ final class PreorderStages
      */
     public static function summary(): array
     {
-        $numbers = function (string $stage, PreorderStatus $status): array {
-            $productIds = self::inStage(Product::query(), $stage)->select('id');
-            $preorders = Preorder::query()->countedAs($status)->whereIn('product_id', $productIds);
+        return [
+            'sold_out' => self::numbers('sold_out'),
+            'open' => self::numbers('open'),
+            'to_order' => self::numbers('to_order'),
+            'arrived' => self::numbers('arrived'),
+        ];
+    }
 
-            return [
-                'products' => self::inStage(Product::query(), $stage)->count(),
-                'students' => (clone $preorders)->distinct()->count('user_id'),
-                'pieces' => (int) (clone $preorders)->sum('quantity'),
-            ];
-        };
+    /**
+     * How many products, students and pieces are in one stage (Arrived
+     * counts the preorders that arrived; the others those still waiting).
+     *
+     * @return array{products: int, students: int, pieces: int}
+     */
+    public static function numbers(string $stage): array
+    {
+        $productIds = self::inStage(Product::query(), $stage)->select('id');
+        $preorders = Preorder::query()
+            ->countedAs($stage === 'arrived' ? PreorderStatus::Arrived : PreorderStatus::Active)
+            ->whereIn('product_id', $productIds);
 
         return [
-            'sold_out' => $numbers('sold_out', PreorderStatus::Active),
-            'open' => $numbers('open', PreorderStatus::Active),
-            'to_order' => $numbers('to_order', PreorderStatus::Active),
-            'arrived' => $numbers('arrived', PreorderStatus::Arrived),
+            'products' => self::inStage(Product::query(), $stage)->count(),
+            'students' => (clone $preorders)->distinct()->count('user_id'),
+            'pieces' => (int) (clone $preorders)->sum('quantity'),
         ];
+    }
+
+    /**
+     * The products as listed under a tab: each one's summary and its sizes
+     * or colors with the students and pieces counted there.
+     *
+     * @param  iterable<int, Product>  $products  loaded with withPreorderTotals
+     * @return list<array<string, mixed>>
+     */
+    public static function rows(iterable $products, string $tab): array
+    {
+        $products = collect($products);
+        $ids = $products->map(fn (Product $product): int => $product->id)->all();
+        $waiting = self::countsByVariant($ids, PreorderStatus::Active);
+        $arrived = self::countsByVariant($ids, PreorderStatus::Arrived);
+
+        return $products->map(fn (Product $product): array => [
+            ...self::productSummary($product, $tab),
+            'variants' => (self::stageOf($product, $tab) === 'arrived' ? $arrived : $waiting)->get($product->id, collect())->values()->all(),
+        ])->values()->all();
     }
 
     /**
