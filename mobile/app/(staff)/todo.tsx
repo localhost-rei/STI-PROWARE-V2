@@ -296,12 +296,14 @@ export default function SpecialistDashboardScreen() {
                                         {
                                             label: 'To release',
                                             icon: Package,
+                                            navy: true,
                                             value: `${release!.count.toLocaleString('en-PH')} ${release!.count === 1 ? 'order' : 'orders'}`,
                                             onPress: () => setSheet('release'),
                                         },
                                         {
                                             label: 'To pay',
                                             icon: Hourglass,
+                                            navy: true,
                                             value: `${pay!.count.toLocaleString('en-PH')} ${pay!.count === 1 ? 'order' : 'orders'}`,
                                             onPress: () => setSheet('pay'),
                                         },
@@ -310,12 +312,14 @@ export default function SpecialistDashboardScreen() {
                                         {
                                             label: 'To reorder',
                                             icon: ShoppingCart,
+                                            navy: true,
                                             value: `${reorder!.count.toLocaleString('en-PH')} ${reorder!.count === 1 ? 'product' : 'products'}`,
                                             onPress: () => setSheet('reorder'),
                                         },
                                         {
                                             label: 'Preorders',
                                             icon: CalendarClock,
+                                            navy: true,
                                             value: `${preorders!.pieces.toLocaleString('en-PH')} ${preorders!.pieces === 1 ? 'pc' : 'pcs'}`,
                                             onPress: () => setSheet('preorders'),
                                         },

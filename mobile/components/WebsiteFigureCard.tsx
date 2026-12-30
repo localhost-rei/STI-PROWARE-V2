@@ -12,6 +12,8 @@ export type WebsiteFigure = {
     value: string;
     /** The card whose list is shown: navy with a yellow figure, as on the website. */
     chosen?: boolean;
+    /** Navy without being chosen: the Dashboard's cards (the user, 30 Dec). */
+    navy?: boolean;
     /** A red figure (a loss). */
     red?: boolean;
     /** In place of the icon, e.g. the Price card's Available tag. */
@@ -29,6 +31,7 @@ export type WebsiteFigure = {
 export function WebsiteFigureCard({ card }: { card: WebsiteFigure }) {
     const Icon = card.icon;
     const chosen = card.chosen ?? false;
+    const dark = chosen || (card.navy ?? false);
 
     return (
         <Pressable
@@ -37,20 +40,20 @@ export function WebsiteFigureCard({ card }: { card: WebsiteFigure }) {
             accessibilityRole={card.onPress ? 'button' : undefined}
             accessibilityState={{ selected: chosen }}
             accessibilityLabel={`${card.label}, ${card.value}`}
-            className={`will-change-pressable min-w-0 flex-1 rounded-[18px] px-3 py-2.5 ${chosen ? '' : 'border border-slate-200 bg-white'} ${card.onPress ? (chosen ? 'active:opacity-80' : 'active:bg-slate-50') : ''}`}
-            style={chosen ? { backgroundColor: NAVY, borderWidth: 1, borderColor: NAVY } : undefined}
+            className={`will-change-pressable min-w-0 flex-1 rounded-[18px] px-3 py-2.5 ${dark ? '' : 'border border-slate-200 bg-white'} ${card.onPress ? (dark ? 'active:opacity-80' : 'active:bg-slate-50') : ''}`}
+            style={dark ? { backgroundColor: NAVY, borderWidth: 1, borderColor: NAVY } : undefined}
         >
             <View className="min-h-[18px] flex-row items-center justify-between gap-1.5">
-                <Text numberOfLines={1} className="min-w-0 flex-1 font-sans-bold text-[12.5px]" style={{ color: chosen ? '#ffffff' : '#64748b' }}>
+                <Text numberOfLines={1} className="min-w-0 flex-1 font-sans-bold text-[12.5px]" style={{ color: dark ? '#ffffff' : '#64748b' }}>
                     {card.label}
                 </Text>
-                {card.corner ?? <Icon size={14} color={chosen ? 'rgba(255,255,255,0.8)' : '#94a3b8'} />}
+                {card.corner ?? <Icon size={14} color={dark ? 'rgba(255,255,255,0.8)' : '#94a3b8'} />}
             </View>
             <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 className="mt-0.5 font-sans-bold text-[21px]"
-                style={{ color: chosen ? YELLOW : card.red ? RED : '#0f172a' }}
+                style={{ color: dark ? YELLOW : card.red ? RED : '#0f172a' }}
             >
                 {card.value}
             </Text>
