@@ -496,11 +496,11 @@ export default function SpecialistDashboardScreen() {
                         subtitle="Running low. Order them in the eStore."
                         footer={
                             <SheetButton
-                                label="Open Products"
+                                label="Open Reports"
                                 navy
                                 onPress={() => {
                                     setSheet(null);
-                                    router.push({ pathname: '/staff-stock', params: { tab: 'low' } });
+                                    router.push({ pathname: '/reports', params: { tab: 'reorder' } });
                                 }}
                             />
                         }
