@@ -8,13 +8,6 @@ import { formatPeso, formatUnits } from '@/lib/format';
  */
 export const PREORDER_PRICE_MAY_CHANGE = 'Pay at the cashier with your preorder slip. The price stays as it is today. After paying there is no refund.';
 
-/** "Preordered at ₱500.00 each. The price may change …" (or only the note for older preorders). */
-export function preorderPriceNote(preorderedPriceCentavos: number | null): string {
-    return preorderedPriceCentavos === null
-        ? PREORDER_PRICE_MAY_CHANGE
-        : `Preordered at ${formatPeso(preorderedPriceCentavos)} each. ${PREORDER_PRICE_MAY_CHANGE}`;
-}
-
 /**
  * The price part of the "Your preorder has arrived" notice, the same as its
  * phone push: " Price now: ₱750.00 each." or, with early-bird pieces,

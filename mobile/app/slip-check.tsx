@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { showDone } from '@/lib/done';
 import { formatDate, formatDateTime, formatUnits } from '@/lib/format';
-import type { PreorderSlipData, SlipLookup, SpecialistOrder } from '@/lib/types';
+import type { PreorderSlipData, SlipLookup } from '@/lib/types';
 import { useLiveReload } from '@/lib/use-live-reload';
 import { offlineAction } from '@/lib/no-internet';
 

@@ -1068,12 +1068,6 @@ export type CashierLookup = {
     payment: PaymentRow | null;
 };
 
-/** Today's payments (every receipt issued today); a void one is listed but not in the total. */
-export type CashierPaidToday = {
-    rows: PaymentRow[];
-    total_centavos: number;
-};
-
 /** One payment as the cashier's lists show it (a Payment Receipt). */
 export type PaymentRow = {
     id: number;
