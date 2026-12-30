@@ -52,8 +52,9 @@ final class PreorderStages
     /**
      * Keeps the products in a stage:
      * - open: Preorder products still taking preorders;
-     * - to_order: Preorder products whose preorders closed (and products
-     *   taken off preorder that still have waiting preorders);
+     * - to_order: Preorder products whose preorders closed with pieces to
+     *   order (and products taken off preorder that still have waiting
+     *   preorders);
      * - sold_out: products for sale with preorders waiting for a sold-out
      *   size, or a size marked as not restocked;
      * - arrived: products for sale whose preorders arrived.
@@ -74,7 +75,9 @@ final class PreorderStages
             ->where(fn (Builder $date) => $date->whereNull('preorders_close_on')->orWhereDate('preorders_close_on', '>=', $today));
         $toOrder = fn (Builder $products) => $products
             ->where(fn (Builder $either) => $either
-                ->where(fn (Builder $closed) => $closed->where('status', ProductStatus::Preorder)->whereDate('preorders_close_on', '<', $today))
+                // A closed preorder nobody bought has nothing to order (the user, 30 Dec 2026).
+                ->where(fn (Builder $closed) => $closed->where('status', ProductStatus::Preorder)->whereDate('preorders_close_on', '<', $today)
+                    ->whereHas('preorders', fn (Builder $preorders) => $preorders->countedAs(PreorderStatus::Active)))
                 ->orWhere(fn (Builder $other) => $other
                     ->whereNotIn('status', [ProductStatus::Preorder, ProductStatus::Available, ProductStatus::OnSale])
                     ->whereHas('preorders', fn (Builder $preorders) => $preorders->where('status', PreorderStatus::Active))));
