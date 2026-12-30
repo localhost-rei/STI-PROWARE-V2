@@ -175,6 +175,7 @@ export default function SchoolAdminDashboard({
 
                 <Cards>
                     <FigureCard
+                        navy
                         label="Delayed deliveries"
                         value={count(deliveries.delayed, 'order')}
                         title={`Not complete after ${deliveries.late_days} days`}
@@ -185,6 +186,7 @@ export default function SchoolAdminDashboard({
                         })}
                     />
                     <FigureCard
+                        navy
                         label="Out of stock"
                         value={count(reorder.out_of_stock, 'product')}
                         icon={PackageX}
@@ -194,6 +196,7 @@ export default function SchoolAdminDashboard({
                         })}
                     />
                     <FigureCard
+                        navy
                         label="Reorder now"
                         value={count(reorder.low, 'product')}
                         icon={ShoppingCart}
@@ -203,6 +206,7 @@ export default function SchoolAdminDashboard({
                         })}
                     />
                     <FigureCard
+                        navy
                         label="Back orders"
                         value={pieces(backOrders.pieces)}
                         icon={Hourglass}

@@ -145,12 +145,14 @@ export default function Dashboard({
 
                 <Cards>
                     <FigureCard
+                        navy
                         label="Orders today"
                         value={todayCounts.orders_today.toLocaleString('en-PH')}
                         icon={ShoppingBag}
                         testId="card-today"
                     />
                     <FigureCard
+                        navy
                         label="Pending payment"
                         value={todayCounts.waiting_for_payment.toLocaleString(
                             'en-PH',
@@ -159,6 +161,7 @@ export default function Dashboard({
                         testId="card-pending"
                     />
                     <FigureCard
+                        navy
                         label="Ready for release"
                         value={todayCounts.ready_for_release.toLocaleString(
                             'en-PH',
@@ -167,6 +170,7 @@ export default function Dashboard({
                         testId="card-release"
                     />
                     <FigureCard
+                        navy
                         label="Reorder now"
                         value={`${reorder.toLocaleString('en-PH')} ${reorder === 1 ? 'item' : 'items'}`}
                         icon={ShoppingCart}

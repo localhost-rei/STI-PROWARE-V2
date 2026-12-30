@@ -88,13 +88,15 @@ export function Cards({
 /**
  * One card: its name, its icon and its figure, with no small message under
  * the figure (the user, 30 Dec 2026). It chooses the list
- * (the chosen one is navy), opens a window, or goes to a page.
+ * (the chosen one is navy), opens a window, or goes to a page. The
+ * dashboards' cards are always navy (the user, 30 Dec 2026).
  */
 export function FigureCard({
     label,
     value,
     icon: Icon,
     active,
+    navy = false,
     title,
     testId,
     onClick,
@@ -105,6 +107,8 @@ export function FigureCard({
     icon: LucideIcon;
     /** Only for cards that choose the list: whether this one is chosen. */
     active?: boolean;
+    /** Navy like a chosen card, without being chosen: the dashboards' cards. */
+    navy?: boolean;
     /** What a click does, when the card's name does not say it. */
     title?: string;
     testId: string;
@@ -113,26 +117,30 @@ export function FigureCard({
     href?: ComponentProps<typeof Link>['href'];
 }) {
     const pressable = onClick !== undefined || href !== undefined;
+    const dark = active || navy;
     const look = cn(
         BOX,
         'flex h-28 w-full min-w-0 flex-col justify-center px-5.5 text-left',
         pressable &&
             'transition outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 active:scale-[0.99]',
-        active
+        dark
             ? cn(
                   NAVY,
                   'border-transparent bg-origin-border shadow-[0_10px_22px_-12px_rgba(11,31,77,0.65)]',
+                  !active &&
+                      pressable &&
+                      'hover:-translate-y-0.5 hover:shadow-[0_14px_26px_-12px_rgba(11,31,77,0.75)] hover:brightness-110',
               )
             : pressable &&
                   'hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_22px_-14px_rgba(15,23,42,0.35)]',
     );
-    const soft = active ? 'text-white/80' : 'text-slate-500';
+    const soft = dark ? 'text-white/80' : 'text-slate-500';
     const inside = (
         <>
             <span
                 className={cn(
                     'flex items-center justify-between gap-2 text-sm font-medium',
-                    !active && 'text-slate-500',
+                    !dark && 'text-slate-500',
                 )}
             >
                 <span className="truncate">{label}</span>
@@ -142,7 +150,7 @@ export function FigureCard({
                 data-test="card-value"
                 className={cn(
                     'mt-1 block truncate text-2xl font-bold tracking-tight tabular-nums',
-                    active && 'text-[#FFD400]',
+                    dark && 'text-[#FFD400]',
                 )}
             >
                 {value}

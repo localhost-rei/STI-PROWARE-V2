@@ -145,6 +145,7 @@ export default function CashierDashboard({
 
                 <Cards>
                     <FigureCard
+                        navy
                         label="Collected today"
                         value={formatPeso(today.total_centavos)}
                         icon={Banknote}
@@ -160,6 +161,7 @@ export default function CashierDashboard({
                         }
                     />
                     <FigureCard
+                        navy
                         label="Pending payment"
                         value={formatPeso(awaiting.total_centavos)}
                         icon={Hourglass}
@@ -167,6 +169,7 @@ export default function CashierDashboard({
                         onClick={() => setAwaitingOpen(true)}
                     />
                     <FigureCard
+                        navy
                         label="Voided today"
                         value={today.void_count.toLocaleString('en-PH')}
                         icon={Ban}
@@ -182,6 +185,7 @@ export default function CashierDashboard({
                         }
                     />
                     <FigureCard
+                        navy
                         label="Last payment"
                         value={formatPeso(lastPayment?.amount_centavos ?? 0)}
                         icon={ReceiptText}
