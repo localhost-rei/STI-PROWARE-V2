@@ -86,7 +86,8 @@ export function Cards({
 }
 
 /**
- * One card: its name, its icon and its figure, with no small message under\n * the figure (the user, 30 Dec 2026). It chooses the list
+ * One card: its name, its icon and its figure, with no small message under
+ * the figure (the user, 30 Dec 2026). It chooses the list
  * (the chosen one is navy), opens a window, or goes to a page.
  */
 export function FigureCard({
