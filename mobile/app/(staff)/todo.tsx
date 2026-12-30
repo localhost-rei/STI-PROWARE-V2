@@ -430,7 +430,7 @@ export default function SpecialistDashboardScreen() {
                                 navy
                                 onPress={() => {
                                     setSheet(null);
-                                    router.push('/staff-orders');
+                                    router.push({ pathname: '/staff-orders', params: { show: 'paid' } });
                                 }}
                             />
                         }
@@ -459,7 +459,16 @@ export default function SpecialistDashboardScreen() {
                         onClose={() => setSheet(null)}
                         title={`To pay · ${count(pay!.count, 'order', 'orders')}`}
                         subtitle="Not paid at the cashier yet."
-                        footer={<SheetButton label="Close" onPress={() => setSheet(null)} />}
+                        footer={
+                            <SheetButton
+                                label="Open Orders"
+                                navy
+                                onPress={() => {
+                                    setSheet(null);
+                                    router.push({ pathname: '/staff-orders', params: { show: 'placed' } });
+                                }}
+                            />
+                        }
                     >
                         {pay!.orders.length === 0 ? (
                             <EmptyLine text="Every order is paid." />
@@ -487,11 +496,11 @@ export default function SpecialistDashboardScreen() {
                         subtitle="Running low. Order them in the eStore."
                         footer={
                             <SheetButton
-                                label="Open Products"
+                                label="Open Reports"
                                 navy
                                 onPress={() => {
                                     setSheet(null);
-                                    router.push({ pathname: '/staff-stock', params: { tab: 'low' } });
+                                    router.push({ pathname: '/reports', params: { tab: 'reorder' } });
                                 }}
                             />
                         }

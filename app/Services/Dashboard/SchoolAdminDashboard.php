@@ -85,19 +85,30 @@ final class SchoolAdminDashboard
     /**
      * The products counted by Products > Reorder now and Out of stock, with
      * their sizes or colors to reorder and the Reorder Report's suggested
-     * order, the largest order first. The Specialist's phone Dashboard lists
-     * the same products under To reorder.
+     * order, the largest order first.
+     *
+     * With $wholeReorderReport, every product on the Reorder Report instead,
+     * sizes never stocked included: the Specialist's phone Dashboard (To
+     * reorder), so it counts the same products as the website's Dashboard
+     * (Reorder now) and the Reorder Report (the user, 30 Dec 2026).
      *
      * @return array{out_of_stock: int, low: int, products: list<ReorderProduct>}
      */
-    public static function reorder(): array
+    public static function reorder(bool $wholeReorderReport = false): array
     {
         $outOfStock = ProductVariant::query()->nothingLeft()->pluck('id')->flip();
         $low = ProductVariant::query()->lowOnShelf()->pluck('id')->flip();
 
         $rows = collect(ReorderList::page(null, null, 1, PHP_INT_MAX)['rows']->items())
             // A Preorder size that never had stock is not counted on Products either.
-            ->filter(fn (array $row): bool => $outOfStock->has($row['variant_id']) || $low->has($row['variant_id']));
+            ->when(! $wholeReorderReport, fn (Collection $rows): Collection => $rows->filter(
+                fn (array $row): bool => $outOfStock->has($row['variant_id']) || $low->has($row['variant_id']),
+            ));
+
+        if ($wholeReorderReport) {
+            // A size never stocked has nothing left either.
+            $outOfStock = $rows->filter(fn (array $row): bool => $row['free_to_sell'] === 0)->pluck('variant_id')->flip();
+        }
         $optionNames = Product::query()
             ->with('options')
             ->whereIn('id', $rows->pluck('product_id')->unique())

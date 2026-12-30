@@ -172,7 +172,7 @@ export default function Dashboard({
                     <FigureCard
                         navy
                         label="Reorder now"
-                        value={`${reorder.toLocaleString('en-PH')} ${reorder === 1 ? 'item' : 'items'}`}
+                        value={`${reorder.toLocaleString('en-PH')} ${reorder === 1 ? 'product' : 'products'}`}
                         icon={ShoppingCart}
                         testId="card-reorder"
                         onClick={() => setOpen('low_stock')}

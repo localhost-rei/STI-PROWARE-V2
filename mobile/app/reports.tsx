@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
     ArrowLeft,
@@ -115,7 +115,9 @@ const REORDER_LISTS: Record<ReorderStatus, { caption: string; title: string; lin
  */
 export default function ReportsScreen() {
     const insets = useSafeAreaInsets();
-    const [tab, setTab] = useState<Tab>('sales');
+    // The Dashboard's To reorder opens Reports on the Reorder tab.
+    const params = useLocalSearchParams<{ tab?: string }>();
+    const [tab, setTab] = useState<Tab>(params.tab === 'reorder' ? 'reorder' : 'sales');
     const [filters, setFilters] = useState<Filters>({ period: 'all', date_from: '', date_to: '' });
     const [choosingPeriod, setChoosingPeriod] = useState(false);
     const [choosingDates, setChoosingDates] = useState(false);

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Banknote, Boxes, Check, Flame, History, Monitor, ShoppingBag, ShoppingCart, SlidersHorizontal } from 'lucide-react-native';
+import { ArrowLeft, Banknote, Boxes, Check, History, ShoppingBag, ShoppingCart } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -218,7 +218,6 @@ export default function StockScreen() {
                             accessibilityRole="button"
                             className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white active:bg-slate-50"
                         >
-                            <History size={17} color="#334155" />
                             <Text className="font-sans-bold text-sm text-slate-700">
                                 {price ? 'Latest changes' : `Latest changes (${stock.movements.total.toLocaleString('en-PH')})`}
                             </Text>
@@ -232,7 +231,6 @@ export default function StockScreen() {
                                 className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl active:opacity-90"
                                 style={{ backgroundColor: NAVY, opacity: price.can_sell ? 1 : 0.4 }}
                             >
-                                <Flame size={17} color="#ffffff" />
                                 <Text className="font-sans-bold text-sm text-white">{price.status === 'on_sale' ? 'Change Sale' : 'Put on Sale'}</Text>
                             </Pressable>
                         )}
@@ -244,7 +242,6 @@ export default function StockScreen() {
                             className="h-12 flex-row items-center justify-center gap-2 rounded-xl border-2 bg-white active:bg-slate-50"
                             style={{ borderColor: NAVY }}
                         >
-                            <SlidersHorizontal size={17} color={NAVY} />
                             <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
                                 Adjust Stock
                             </Text>
@@ -627,10 +624,6 @@ function LatestChanges({ stock, productId, open, onClose }: { stock: ProductStoc
                             <Text className="font-sans text-[12.5px] text-slate-500">
                                 {total === 1 ? 'The only change is shown.' : `All ${total.toLocaleString('en-PH')} changes are shown.`}
                             </Text>
-                            <View className="flex-row items-center gap-1.5">
-                                <Monitor size={14} color="#64748b" />
-                                <Text className="font-sans-semibold text-xs text-slate-500">Correct stock is on the website&apos;s Stock History.</Text>
-                            </View>
                         </View>
                     )}
                 </>

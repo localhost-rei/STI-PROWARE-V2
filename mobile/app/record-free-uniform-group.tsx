@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -447,7 +447,6 @@ export default function RecordFreeUniformGroupScreen() {
                                 accessibilityRole="button"
                                 className="h-[48px] flex-row items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white active:bg-slate-50"
                             >
-                                <Plus size={18} color={NAVY} />
                                 <Text className="font-sans-bold text-[15px]" style={{ color: NAVY }}>
                                     Add a Student
                                 </Text>
@@ -559,7 +558,6 @@ function StudentCard({
                         accessibilityLabel={`Remove student ${number}`}
                         className="h-9 flex-row items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 active:bg-red-50"
                     >
-                        <Trash2 size={15} color={RED} />
                         <Text className="font-sans-bold text-[13.5px]" style={{ color: RED }}>
                             Remove
                         </Text>

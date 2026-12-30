@@ -136,7 +136,6 @@ export default function SlipCheckScreen() {
                         className="mt-5 h-[50px] w-[230px] flex-row items-center justify-center gap-2 rounded-[15px] active:opacity-90"
                         style={{ backgroundColor: NAVY }}
                     >
-                        <ScanLine size={19} color="#ffffff" />
                         <Text className="font-sans-bold text-base text-white">Scan Again</Text>
                     </Pressable>
                 </View>

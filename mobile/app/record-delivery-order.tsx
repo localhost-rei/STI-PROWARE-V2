@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Boxes, CircleCheck, PackagePlus, Search, SearchX, TriangleAlert, X } from 'lucide-react-native';
+import { ArrowLeft, Boxes, CircleCheck, Search, SearchX, TriangleAlert, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -410,7 +410,7 @@ export default function StockInOrderScreen() {
                         className="h-[52px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
                         style={{ backgroundColor: NAVY, opacity: canSave ? 1 : saving ? 0.7 : 0.45 }}
                     >
-                        {saving ? <ActivityIndicator color="#ffffff" /> : <PackagePlus size={20} color="#ffffff" strokeWidth={2.2} />}
+                        {saving && <ActivityIndicator color="#ffffff" />}
                         <Text className="font-sans-bold text-base text-white">Stock In</Text>
                     </Pressable>
                 </View>

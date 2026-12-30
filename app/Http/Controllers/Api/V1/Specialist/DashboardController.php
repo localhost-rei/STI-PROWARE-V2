@@ -37,7 +37,7 @@ class DashboardController extends Controller
     {
         $sales = SpecialistDashboard::salesGraph(SpecialistDashboard::DEFAULT_SALES_PERIOD);
         $orders = SpecialistOrders::dashboardCards();
-        $reorder = SchoolAdminDashboard::reorder();
+        $reorder = SchoolAdminDashboard::reorder(wholeReorderReport: true);
         $toOrder = PreorderStages::numbers('to_order');
         $withPieces = fn (Builder $products): Builder => $products->whereHas(
             'preorders',
