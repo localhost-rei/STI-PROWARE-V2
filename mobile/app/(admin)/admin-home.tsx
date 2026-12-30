@@ -285,7 +285,6 @@ export default function AdminHomeScreen() {
                                 <BigFigure
                                     label="Delayed deliveries"
                                     value={deliveries!.delayed === 0 ? 'None' : count(deliveries!.delayed, 'order', 'orders')}
-                                    detail={`of ${deliveries!.awaiting.toLocaleString('en-PH')} awaiting`}
                                     onPress={() =>
                                         router.push({
                                             pathname: '/admin-orders',
@@ -299,21 +298,18 @@ export default function AdminHomeScreen() {
                                         label="Out of stock"
                                         tone="red"
                                         value={reorder!.out_of_stock === 0 ? 'None' : count(reorder!.out_of_stock, 'product', 'products')}
-                                        detail={reorder!.out_of_stock === 0 ? 'all in stock' : 'sold-out variant'}
                                         onPress={() => setSheet('out')}
                                     />
                                     <SmallFigure
                                         label="Reorder now"
                                         tone="amber"
                                         value={reorder!.low === 0 ? 'None' : count(reorder!.low, 'product', 'products')}
-                                        detail={reorder!.low === 0 ? 'none running low' : 'running low'}
                                         onPress={() => setSheet('reorder')}
                                     />
                                     <SmallFigure
                                         label="Back orders"
                                         tone="blue"
                                         value={backOrders!.pieces === 0 ? 'None' : count(backOrders!.pieces, 'pc', 'pcs')}
-                                        detail={backOrders!.buyers === 0 ? 'no one waiting' : `${count(backOrders!.buyers, 'buyer', 'buyers')} waiting`}
                                         onPress={() => setSheet('back')}
                                     />
                                 </View>

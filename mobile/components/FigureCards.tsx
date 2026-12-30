@@ -23,9 +23,10 @@ type Tappable = {
 /**
  * The cashier's figures in navy cards (23 Dec 2026, the user's pick): one
  * big card for the figure that matters most (yellow amount), the others
- * small under it. Used on the Dashboard and Payment History.
+ * small under it, no small line under the figure (the user, 30 Dec).
+ * Used on the Dashboard and Payment History.
  */
-export function BigFigure({ label, value, detail, onPress, chosen = false, accessibilityLabel }: { label: string; value: string; detail: string } & Tappable) {
+export function BigFigure({ label, value, onPress, chosen = false, accessibilityLabel }: { label: string; value: string } & Tappable) {
     const body = (
         <>
             <View className="min-w-0 flex-1">
@@ -36,9 +37,6 @@ export function BigFigure({ label, value, detail, onPress, chosen = false, acces
                     {value}
                 </Text>
             </View>
-            <Text className="font-sans text-[13px]" style={{ color: TONES.plain }}>
-                {detail}
-            </Text>
         </>
     );
     const look = { backgroundColor: NAVY, borderWidth: 2, borderColor: onPress && chosen ? YELLOW : NAVY };
@@ -68,12 +66,11 @@ export function BigFigure({ label, value, detail, onPress, chosen = false, acces
 export function SmallFigure({
     label,
     value,
-    detail,
     tone,
     onPress,
     chosen = false,
     accessibilityLabel,
-}: { label: string; value: string; detail: string; tone: FigureTone } & Tappable) {
+}: { label: string; value: string; tone: FigureTone } & Tappable) {
     const body = (
         <>
             <Text numberOfLines={1} className="font-sans-bold text-[11.5px]" style={{ color: TONES[tone] }}>
@@ -81,9 +78,6 @@ export function SmallFigure({
             </Text>
             <Text numberOfLines={1} adjustsFontSizeToFit className="mt-0.5 font-sans-bold text-[15px] text-white">
                 {value}
-            </Text>
-            <Text numberOfLines={1} className="font-sans text-[11px]" style={{ color: '#8fa2cc' }}>
-                {detail || ' '}
             </Text>
         </>
     );

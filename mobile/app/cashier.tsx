@@ -10,7 +10,7 @@ import { BigFigure, SmallFigure } from '@/components/FigureCards';
 import LoadError from '@/components/LoadError';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatClock, formatPeso, initials, receiptCount, waitingText } from '@/lib/format';
+import { formatPeso, initials, waitingText } from '@/lib/format';
 import type { CashierDashboard } from '@/lib/types';
 
 const NAVY = '#0b1f4d';
@@ -79,7 +79,6 @@ export default function CashierScreen() {
 
     const today = dashboard?.today;
     const awaiting = dashboard?.awaiting;
-    const waitingCount = awaiting ? awaiting.orders + awaiting.slips : 0;
     const last = dashboard?.latest.find((row) => !row.void) ?? null;
     const firstName = (user?.name ?? '').split(' ')[0];
 
@@ -150,25 +149,22 @@ export default function CashierScreen() {
                     {/* Today's figures: Collected today big, the other three small (navy cards). Until they arrive, a dash: never a ₱0.00 that looks real. */}
                     {(dashboard !== null || error === null) && (
                         <View className="gap-2">
-                            <BigFigure label="Collected today" value={today ? formatPeso(today.total_centavos) : '—'} detail={today ? receiptCount(today.count) : 'Loading…'} />
+                            <BigFigure label="Collected today" value={today ? formatPeso(today.total_centavos) : '—'} />
                             <View className="flex-row gap-2">
                                 <SmallFigure
                                     label="Pending"
                                     tone="amber"
                                     value={awaiting ? formatPeso(awaiting.total_centavos) : '—'}
-                                    detail={awaiting ? (waitingCount === 0 ? 'None' : `${waitingCount} ${waitingCount === 1 ? 'slip' : 'slips'}`) : 'Loading…'}
                                 />
                                 <SmallFigure
                                     label="Voided today"
                                     tone="red"
                                     value={today ? String(today.void_count) : '—'}
-                                    detail={today ? (today.void_count === 0 ? 'None' : formatPeso(today.void_centavos)) : 'Loading…'}
                                 />
                                 <SmallFigure
                                     label="Last payment"
                                     tone="blue"
                                     value={dashboard ? (last ? formatPeso(last.amount_centavos) : '—') : '—'}
-                                    detail={dashboard ? (last ? formatClock(last.paid_at) : 'None yet today') : 'Loading…'}
                                 />
                             </View>
                         </View>
