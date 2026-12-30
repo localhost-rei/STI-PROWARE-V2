@@ -81,15 +81,13 @@ function priceProblem(typed: string, normal: number, cost: number | null, unit: 
         : null;
 }
 
-/** "For all 3 colors: Black 1 pc · Silver 2 pcs · Blue 9 pcs."; nothing for one. */
+/** "For all 3 variants."; "For Black, Silver." for a price shared by some; nothing for one (short: the user, 30 Dec). */
 function variantsLine(variants: ProductSaleDetails['price_groups'][number]['variants'], which: 'all' | 'these'): string | null {
-    const names = variants.map((variant) => `${variant.label} ${formatUnits(variant.stock_on_hand, 'Piece')}`).join(' · ');
-
     if (which === 'these') {
-        return `For ${names}.`;
+        return `For ${variants.map((variant) => variant.label).join(', ')}.`;
     }
 
-    return variants.length > 1 ? `For all ${variants.length} variants: ${names}.` : null;
+    return variants.length > 1 ? `For all ${variants.length} variants.` : null;
 }
 
 /**
@@ -446,8 +444,7 @@ function SaleForm({ details, open, onClose, onSaved }: { details: ProductSaleDet
                         <Problem message={serverErrors.days} />
                     ) : endsAt ? (
                         <Text className="mt-1.5 font-sans text-[12.5px] leading-[18px] text-slate-500">
-                            Ends <Text className="font-sans-bold text-slate-900">{formatDateTime(endsAt.toISOString())}</Text>, then it goes back to its normal price
-                            by itself.
+                            Ends <Text className="font-sans-bold text-slate-900">{formatDateTime(endsAt.toISOString())}</Text>.
                         </Text>
                     ) : null}
                 </View>
