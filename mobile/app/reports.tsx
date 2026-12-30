@@ -57,6 +57,7 @@ const TAG = {
     blue: { color: '#1d4ed8', background: '#dbeafe' },
     green: { color: '#047857', background: '#d1fae5' },
     red: { color: '#dc2626', background: '#fee2e2' },
+    grey: { color: '#475569', background: '#f1f5f9' },
 } as const;
 
 const DELIVERY_TAG: Record<InventoryReportRow['status'], keyof typeof TAG> = {
@@ -143,7 +144,8 @@ export default function ReportsScreen() {
 
     const periodLabel =
         filters.period === 'custom'
-            ? `${formatDate(filters.date_from)} – ${formatDate(filters.date_to)}`
+            ? // "Dec 1 – Dec 20, 2026": the year once when both days are in it.
+              `${filters.date_from.slice(0, 4) === filters.date_to.slice(0, 4) ? formatDate(filters.date_from).replace(/, \d{4}$/, '') : formatDate(filters.date_from)} – ${formatDate(filters.date_to)}`
             : (PERIODS.find((option) => option.value === filters.period)?.label ?? 'All Time');
     const noneWords = filters.period === 'today' ? 'today' : 'in this period';
 
@@ -207,7 +209,7 @@ export default function ReportsScreen() {
                             <>
                                 <Cards
                                     first={[
-                                        { label: 'Total Sales', tone: 'blue', value: formatPeso(sales.extra.cards.sales_centavos), line: `${count(sales.extra.cards.orders)} orders · ${pieces(sales.extra.cards.pieces)}` },
+                                        { label: 'Total Sales', tone: 'blue', value: formatPeso(sales.extra.cards.sales_centavos), line: `${count(sales.extra.cards.orders)} ${sales.extra.cards.orders === 1 ? 'order' : 'orders'} · ${pieces(sales.extra.cards.pieces)}` },
                                         { label: 'Total Cost', tone: 'amber', value: formatPeso(sales.extra.cards.cost_centavos), line: 'eStore cost' },
                                     ]}
                                     second={[
@@ -220,7 +222,7 @@ export default function ReportsScreen() {
                                         },
                                     ]}
                                 />
-                                <Caption text={`Sales by product · ${count(total)}`} />
+                                {rowCount > 0 && <Caption text={`Sales by product · ${count(total)}`} />}
                                 {rowCount === 0 ? (
                                     <Empty title={`No sales ${noneWords}`} line="Choose another period." />
                                 ) : (
@@ -232,7 +234,7 @@ export default function ReportsScreen() {
                                                 title={row.name}
                                                 line={`${pieces(row.pieces)} sold`}
                                                 right={formatPeso(row.sales_centavos)}
-                                                under={row.profit_centavos === null ? null : <Text className="font-sans-bold text-[13px]" style={{ color: TAG.green.color }}>{`Profit ${formatPeso(row.profit_centavos)}`}</Text>}
+                                                under={<ProfitLine centavos={row.profit_centavos} />}
                                             />
                                         ))}
                                     </Rows>
@@ -262,7 +264,7 @@ export default function ReportsScreen() {
                                         { label: 'Free Uniforms', tone: 'violet', value: pieces(inventory.extra.cards.free_pieces), line: 'given out' },
                                     ]}
                                 />
-                                <Caption text={`eStore orders · ${count(total)}`} />
+                                {rowCount > 0 && <Caption text={`eStore orders · ${count(total)}`} />}
                                 {rowCount === 0 ? (
                                     <Empty title={`No eStore orders ${noneWords}`} line="Choose another period." />
                                 ) : (
@@ -294,7 +296,7 @@ export default function ReportsScreen() {
                                         { label: 'On the Way', tone: 'green', value: items(reorder.extra.cards.on_order), line: 'ordered, not here' },
                                     ]}
                                 />
-                                <Caption text={`To reorder · ${count(total)}`} />
+                                {rowCount > 0 && <Caption text={`To reorder · ${count(total)}`} />}
                                 {rowCount === 0 ? (
                                     <Empty title="Nothing to reorder" line="Every item is above its reorder point." />
                                 ) : (
@@ -322,7 +324,7 @@ export default function ReportsScreen() {
                                         { label: 'Cancelled Preorders', tone: 'amber', value: count(cancelled.extra.cards.preorders), line: formatPeso(cancelled.extra.cards.preorders_centavos) },
                                     ]}
                                 />
-                                <Caption text={`Cancelled · ${count(total)}`} />
+                                {rowCount > 0 && <Caption text={`Cancelled · ${count(total)}`} />}
                                 {rowCount === 0 ? (
                                     <Empty title={`Nothing cancelled ${noneWords}`} line="Choose another period." />
                                 ) : (
@@ -335,9 +337,10 @@ export default function ReportsScreen() {
                                                 line={row.items_text}
                                                 right={formatPeso(row.amount_centavos)}
                                                 under={
-                                                    <Text className="font-sans text-[12.5px] text-slate-500">
-                                                        {`${formatDate(row.cancelled_at).replace(/, \d{4}$/, '')} · by ${row.cancelled_by.toLowerCase()}`}
-                                                    </Text>
+                                                    <View className="flex-row items-center gap-1.5">
+                                                        <Text className="font-sans text-[12.5px] text-slate-500">{formatDate(row.cancelled_at).replace(/, \d{4}$/, '')}</Text>
+                                                        <CancelledByTag by={row.cancelled_by} />
+                                                    </View>
                                                 }
                                             />
                                         ))}
@@ -474,6 +477,26 @@ function Row({ first, title, line, right, under }: { first: boolean; title: stri
             </View>
         </View>
     );
+}
+
+/** A product's profit in green; sold below cost, the loss in red (as the website's Loss); nothing without a Cost. */
+function ProfitLine({ centavos }: { centavos: number | null }) {
+    if (centavos === null) {
+        return null;
+    }
+
+    return (
+        <Text className="font-sans-bold text-[13px]" style={{ color: centavos < 0 ? TAG.red.color : centavos === 0 ? '#64748b' : TAG.green.color }}>
+            {centavos < 0 ? `Loss ${formatPeso(-centavos)}` : `Profit ${formatPeso(centavos)}`}
+        </Text>
+    );
+}
+
+/** Who cancelled it, as on the website: the buyer red, expired amber, a staff member grey. */
+function CancelledByTag({ by }: { by: string }) {
+    const expired = by.startsWith('Expired');
+
+    return <Tag text={expired ? 'Expired' : by} tone={by === 'Buyer' ? 'red' : expired ? 'amber' : 'grey'} />;
 }
 
 function Tag({ text, tone }: { text: string; tone: keyof typeof TAG }) {
