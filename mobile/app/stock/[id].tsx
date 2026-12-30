@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Banknote, Boxes, Check, History, Monitor, ShoppingBag, ShoppingCart } from 'lucide-react-native';
+import { ArrowLeft, Banknote, Boxes, Check, History, ShoppingBag, ShoppingCart } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -624,10 +624,6 @@ function LatestChanges({ stock, productId, open, onClose }: { stock: ProductStoc
                             <Text className="font-sans text-[12.5px] text-slate-500">
                                 {total === 1 ? 'The only change is shown.' : `All ${total.toLocaleString('en-PH')} changes are shown.`}
                             </Text>
-                            <View className="flex-row items-center gap-1.5">
-                                <Monitor size={14} color="#64748b" />
-                                <Text className="font-sans-semibold text-xs text-slate-500">Correct stock is on the website&apos;s Stock History.</Text>
-                            </View>
                         </View>
                     )}
                 </>
