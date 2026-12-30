@@ -28,6 +28,8 @@ import CenterPopup from '@/components/CenterPopup';
 import LoadError from '@/components/LoadError';
 import { DatesSheet } from '@/components/PaymentFilterParts';
 import UnderlineTabs from '@/components/UnderlineTabs';
+import { WebsiteFigureCards } from '@/components/WebsiteFigureCard';
+import type { WebsiteFigure } from '@/components/WebsiteFigureCard';
 import { formatDate, formatPeso } from '@/lib/format';
 import type {
     CancelledReportCards,
@@ -43,7 +45,6 @@ import type {
 import { usePagedList } from '@/lib/use-paged-list';
 
 const NAVY = '#0b1f4d';
-const YELLOW = '#FFD400';
 
 /** Rows shown at a time; Show more adds as many again. */
 const STEP = 10;
@@ -546,70 +547,11 @@ export default function ReportsScreen() {
     );
 }
 
-type Card = {
-    label: string;
-    icon: LucideIcon;
-    value: string;
-    line: string;
-    /** The card whose list is shown: navy with a yellow figure, as on the website. */
-    chosen?: boolean;
-    /** A red figure (a loss). */
-    red?: boolean;
-    /** Only cards that choose a list can be tapped. */
-    onPress?: () => void;
-};
+type Card = WebsiteFigure;
 
-/** The website's figure cards, two in a row: white, the chosen one navy. */
+/** The website's figure cards, two in a row. */
 function Cards({ first, second }: { first: Card[]; second?: Card[] }) {
-    return (
-        <View className="gap-2">
-            {[first, second].map((pair, index) =>
-                pair ? (
-                    <View key={index} className="flex-row gap-2">
-                        {pair.map((card) => (
-                            <FigureCard key={card.label} card={card} />
-                        ))}
-                    </View>
-                ) : null,
-            )}
-        </View>
-    );
-}
-
-function FigureCard({ card }: { card: Card }) {
-    const Icon = card.icon;
-    const chosen = card.chosen ?? false;
-    const labelColor = chosen ? '#ffffff' : '#64748b';
-
-    return (
-        <Pressable
-            onPress={card.onPress}
-            disabled={!card.onPress}
-            accessibilityRole={card.onPress ? 'button' : undefined}
-            accessibilityState={{ selected: chosen }}
-            accessibilityLabel={`${card.label}, ${card.value}, ${card.line}`}
-            className={`min-w-0 flex-1 rounded-[18px] px-3 py-2.5 ${chosen ? '' : 'border border-slate-200 bg-white'} ${card.onPress ? (chosen ? 'active:opacity-80' : 'active:bg-slate-50') : ''}`}
-            style={chosen ? { backgroundColor: NAVY, borderWidth: 1, borderColor: NAVY } : undefined}
-        >
-            <View className="flex-row items-center justify-between gap-1.5">
-                <Text numberOfLines={1} className="min-w-0 flex-1 font-sans-bold text-[12.5px]" style={{ color: labelColor }}>
-                    {card.label}
-                </Text>
-                <Icon size={14} color={chosen ? 'rgba(255,255,255,0.8)' : '#94a3b8'} />
-            </View>
-            <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                className="mt-0.5 font-sans-bold text-[21px]"
-                style={{ color: chosen ? YELLOW : card.red ? TAG.red.color : '#0f172a' }}
-            >
-                {card.value}
-            </Text>
-            <Text numberOfLines={1} className="font-sans text-[12.5px]" style={{ color: chosen ? 'rgba(255,255,255,0.8)' : '#64748b' }}>
-                {card.line}
-            </Text>
-        </Pressable>
-    );
+    return <WebsiteFigureCards rows={second ? [first, second] : [first]} />;
 }
 
 function Caption({ text }: { text: string }) {

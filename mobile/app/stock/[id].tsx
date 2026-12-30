@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Check, Flame, History, Monitor, SlidersHorizontal } from 'lucide-react-native';
+import { ArrowLeft, Banknote, Boxes, Check, Flame, History, Monitor, ShoppingBag, ShoppingCart, SlidersHorizontal } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +10,7 @@ import CenterPopup from '@/components/CenterPopup';
 import LoadError from '@/components/LoadError';
 import AdjustStockSheet from '@/components/AdjustStockSheet';
 import PutOnSaleSheet from '@/components/PutOnSaleSheet';
+import { WebsiteFigureCard } from '@/components/WebsiteFigureCard';
 import { ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatPeso, formatUnits } from '@/lib/format';
@@ -61,8 +63,8 @@ function optionWords(stock: ProductStockView): { title: string; one: string; man
 /**
  * One product's stock on the School Admin's and the Specialist's phone (new
  * look, 27 Dec 2026, the user's choice "E"): the navy top with Back, the
- * name, its safety stock and Head Office's delivery days; three navy cards
- * (On hand, To sell, To order) that each open a pop-up in the middle of the
+ * name, its safety stock and Head Office's delivery days; three cards like
+ * the website's (white, 31 Dec 2026: On hand, To sell, To order) that each open a pop-up in the middle of the
  * screen, To order listing only the sizes or colors to reorder with their
  * eStore item codes; each size or color with its Reorder Point and pieces to
  * sell (red Out of stock, amber Reorder now); and Latest changes in a pop-up,
@@ -165,29 +167,31 @@ export default function StockScreen() {
                     {price ? (
                         <>
                             <View className="flex-row gap-2">
-                                <FigureCard label="On hand" labelColor="#93c5fd" value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
+                                <FigureCard label="On hand" icon={Boxes} value={pieces(product.stock_on_hand)} line="in the stockroom" onPress={() => setPopup('on_hand')} />
                                 <FigureCard
                                     label="To sell"
-                                    labelColor="#86efac"
+                                    icon={ShoppingBag}
+                                    line="free to sell"
                                     value={pieces(product.free_to_sell ?? product.stock_on_hand)}
                                     onPress={() => setPopup('to_sell')}
                                 />
                             </View>
                             <View className="flex-row gap-2">
-                                <FigureCard label="To order" labelColor="#fcd34d" value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
+                                <FigureCard label="To order" icon={ShoppingCart} value={watched ? pieces(toOrder) : '—'} line={watched ? 'for reorder point' : 'not watched'} onPress={() => setPopup('to_order')} />
                                 <PriceCard price={price} onPress={price.can_sell ? () => setSaleOpen(true) : undefined} />
                             </View>
                         </>
                     ) : (
                         <View className="flex-row gap-2">
-                            <FigureCard label="On hand" labelColor="#93c5fd" value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
+                            <FigureCard label="On hand" icon={Boxes} value={pieces(product.stock_on_hand)} line="in the stockroom" onPress={() => setPopup('on_hand')} />
                             <FigureCard
                                 label="To sell"
-                                labelColor="#86efac"
+                                icon={ShoppingBag}
+                                line="free to sell"
                                 value={pieces(product.free_to_sell ?? product.stock_on_hand)}
                                 onPress={() => setPopup('to_sell')}
                             />
-                            <FigureCard label="To order" labelColor="#fcd34d" value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
+                            <FigureCard label="To order" icon={ShoppingCart} value={watched ? pieces(toOrder) : '—'} line={watched ? 'for reorder point' : 'not watched'} onPress={() => setPopup('to_order')} />
                         </View>
                     )}
 
@@ -280,27 +284,16 @@ export default function StockScreen() {
     );
 }
 
-/** A navy figure card (as on the Dashboard); tapping it shows what is behind the figure. */
-function FigureCard({ label, labelColor, value, onPress }: { label: string; labelColor: string; value: string; onPress: () => void }) {
-    return (
-        <Pressable
-            onPress={onPress}
-            accessibilityRole="button"
-            accessibilityLabel={`${label}, ${value}. View details.`}
-            className="flex-1 rounded-2xl px-3 py-2.5 active:opacity-85"
-            style={{ backgroundColor: NAVY }}
-        >
-            <Text className="font-sans-bold text-[11.5px]" style={{ color: labelColor }}>
-                {label}
-            </Text>
-            <Text numberOfLines={1} className="mt-0.5 font-sans-bold text-[17px] text-white">
-                {value}
-            </Text>
-        </Pressable>
-    );
+/** A figure card like the website's (31 Dec 2026): white, the name and icon, the figure and one line; tapping it shows what is behind the figure. */
+function FigureCard({ label, icon, value, line, onPress }: { label: string; icon: LucideIcon; value: string; line: string; onPress: () => void }) {
+    return <WebsiteFigureCard card={{ label, icon, value, line, onPress }} />;
 }
 
-/** The Price card (design C): white label, green Available or yellow On Sale, the sale price over the crossed-out normal one and its last day. */
+/**
+ * The Price card, white like the other cards (31 Dec 2026): the green
+ * Available or yellow On Sale tag in the corner; on sale, the sale price
+ * with the normal one and its last day under it.
+ */
 function PriceCard({ price, onPress }: { price: ProductPrice; onPress?: () => void }) {
     const onSale = price.status === 'on_sale' && price.sale_low !== null;
     const normal = price.normal_low === price.normal_high ? formatPeso(price.normal_low) : `from ${formatPeso(price.normal_low)}`;
@@ -312,40 +305,26 @@ function PriceCard({ price, onPress }: { price: ProductPrice; onPress?: () => vo
               : { text: '#334155', background: '#e2e8f0' };
 
     return (
-        <Pressable
-            onPress={onPress}
-            disabled={!onPress}
-            accessibilityRole="button"
-            accessibilityLabel={`Price, ${onSale ? formatPeso(price.sale_low) : normal}, ${price.status_label}`}
-            className="flex-1 rounded-2xl px-3 py-2.5 active:opacity-85"
-            style={{ backgroundColor: NAVY }}
-        >
-            <View className="flex-row items-center justify-between gap-1">
-                <Text className="font-sans-bold text-[11.5px] text-slate-200">Price</Text>
-                <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: pill.background }}>
-                    <Text className="font-sans-bold text-[10.5px]" style={{ color: pill.text }}>
-                        {price.status_label}
-                    </Text>
-                </View>
-            </View>
-            {onSale ? (
-                <>
-                    <View className="mt-0.5 flex-row items-baseline gap-1.5">
-                        <Text numberOfLines={1} className="font-sans-bold text-[17px]" style={{ color: YELLOW }}>
-                            {formatPeso(price.sale_low)}
-                        </Text>
-                        <Text numberOfLines={1} className="font-sans text-[11.5px] text-slate-400 line-through">
-                            {formatPeso(price.normal_low)}
+        <WebsiteFigureCard
+            card={{
+                label: 'Price',
+                icon: Banknote,
+                value: onSale ? formatPeso(price.sale_low) : normal,
+                line: onSale
+                    ? `was ${formatPeso(price.normal_low)}${price.sale_ends_at ? ` · until ${formatDate(price.sale_ends_at).replace(/, \d{4}$/, '')}` : ''}`
+                    : price.can_sell
+                      ? 'Put on Sale'
+                      : 'normal price',
+                corner: (
+                    <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: pill.background }}>
+                        <Text className="font-sans-bold text-[10.5px]" style={{ color: pill.text }}>
+                            {price.status_label}
                         </Text>
                     </View>
-                    {price.sale_ends_at && <Text className="font-sans text-[11px] text-slate-300">until {formatDate(price.sale_ends_at)}</Text>}
-                </>
-            ) : (
-                <Text numberOfLines={1} adjustsFontSizeToFit className="mt-0.5 font-sans-bold text-[17px] text-white">
-                    {normal}
-                </Text>
-            )}
-        </Pressable>
+                ),
+                onPress,
+            }}
+        />
     );
 }
 
@@ -423,7 +402,7 @@ function PopupRow({
     );
 }
 
-/** What the three navy cards open: On hand, To sell, and To order (only the sizes or colors to reorder). */
+/** What the three cards open: On hand, To sell, and To order (only the sizes or colors to reorder). */
 function CardPopups({
     stock,
     words,
