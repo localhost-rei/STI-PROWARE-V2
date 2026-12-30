@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Bell, Boxes, ChevronRight, CircleCheck, ClipboardList, ClipboardPaste, Gift, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
+import { Bell, Boxes, ChartColumn, ChevronRight, CircleCheck, ClipboardList, ClipboardPaste, Gift, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -303,6 +303,7 @@ export default function SpecialistDashboardScreen() {
                             </View>
                             <FreeUniformsRow figures={dashboard!.free_uniforms} />
                             <ScanPoRow />
+                        <ReportsRow />
 
                             <View className="mt-1.5">
                                 <View className="min-h-9 flex-row items-center justify-between px-0.5 pb-2">
@@ -656,6 +657,29 @@ function ScanPoRow() {
                 <Text className="font-sans-bold text-[16px] text-slate-900">Scan eStore PO</Text>
                 <Text numberOfLines={1} className="font-sans-semibold text-[13.5px] text-slate-500">
                     Paste the order email
+                </Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+        </Pressable>
+    );
+}
+
+/** Reports under Scan eStore PO: the website's four reports as tabs (30 Dec 2026). */
+function ReportsRow() {
+    return (
+        <Pressable
+            onPress={() => router.push('/reports')}
+            accessibilityRole="button"
+            accessibilityLabel="Reports. Sales, stock, reorder, cancelled. Open."
+            className="min-h-[60px] flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 active:bg-slate-50"
+        >
+            <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: '#e0e7ff' }}>
+                <ChartColumn size={20} color={NAVY} />
+            </View>
+            <View className="min-w-0 flex-1">
+                <Text className="font-sans-bold text-[16px] text-slate-900">Reports</Text>
+                <Text numberOfLines={1} className="font-sans-semibold text-[13.5px] text-slate-500">
+                    Sales, stock, reorder, cancelled
                 </Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />

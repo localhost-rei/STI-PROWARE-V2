@@ -116,7 +116,8 @@ class ReportController extends Controller
                 'preorders_centavos' => $report['totals']['preorder_centavos'],
             ],
             ...$this->page($report['rows'], fn (array $row): array => [
-                'key' => $row['kind'].'-'.$row['id'],
+                // Orders and preorders share one list, so the kind keeps each row apart.
+                'id' => $row['kind'].'-'.$row['id'],
                 'number' => $row['number'],
                 'type_label' => $row['type_label'],
                 'buyer_name' => $row['buyer_name'],

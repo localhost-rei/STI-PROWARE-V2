@@ -1372,3 +1372,63 @@ export type PurchaseOrderDetails = {
         items: { item_code: string; description: string; quantity_received: number }[];
     }[];
 };
+
+/** The Specialist's Reports on the phone (30 Dec 2026): the period sent back with each tab. */
+export type ReportPeriod = { period: string; date_from: string; date_to: string };
+
+export type SalesReportCards = {
+    sales_centavos: number;
+    orders: number;
+    pieces: number;
+    cost_centavos: number;
+    profit_centavos: number;
+    below_cost_loss_centavos: number;
+    below_cost_lines: number;
+};
+
+export type SalesReportRow = { id: number; name: string; pieces: number; sales_centavos: number; profit_centavos: number | null };
+
+export type InventoryReportCards = {
+    purchases_centavos: number;
+    purchase_orders: number;
+    not_received_centavos: number;
+    short_orders: number;
+    received_pieces: number;
+    free_pieces: number;
+};
+
+export type InventoryReportRow = {
+    id: number;
+    order_number: string | null;
+    date_ordered: string;
+    total_centavos: number;
+    status: 'awaiting' | 'partially_received' | 'completed' | 'completed_short';
+    status_label: string;
+};
+
+export type ReorderReportCards = { all: number; out_of_stock: number; reorder: number; on_order: number };
+
+export type ReorderReportRow = {
+    id: number;
+    product_id: number;
+    name: string;
+    variant_label: string | null;
+    free_to_sell: number;
+    suggested: number;
+    status: 'out_of_stock' | 'reorder' | 'on_order';
+    status_label: string;
+};
+
+export type CancelledReportCards = { orders: number; orders_centavos: number; preorders: number; preorders_centavos: number };
+
+export type CancelledReportRow = {
+    /** e.g. order-210 or preorder-31 (one list of both). */
+    id: string;
+    number: string | null;
+    type_label: string;
+    buyer_name: string;
+    items_text: string;
+    amount_centavos: number;
+    cancelled_at: string | null;
+    cancelled_by: string;
+};
