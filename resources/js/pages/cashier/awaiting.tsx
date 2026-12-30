@@ -150,19 +150,14 @@ export default function PendingPayment({
                 <PageTop title="Pending Payment" />
 
                 <Cards>
-                    {lists.map(({ value, label, icon, one, many }) => {
-                        const { count, centavos } = counts[value];
+                    {lists.map(({ value, label, icon }) => {
+                        const { centavos } = counts[value];
 
                         return (
                             <FigureCard
                                 key={value}
                                 label={label}
                                 value={formatPeso(centavos)}
-                                detail={
-                                    count === 0
-                                        ? `No ${many} waiting`
-                                        : `${count.toLocaleString('en-PH')} ${count === 1 ? one : many} waiting`
-                                }
                                 icon={icon}
                                 active={value === list.value}
                                 testId={`tab-${value}`}
@@ -182,11 +177,6 @@ export default function PendingPayment({
                             longest === null || longest.since === null
                                 ? 'None'
                                 : daysWaiting(longest.since)
-                        }
-                        detail={
-                            longest === null
-                                ? 'Everything is paid'
-                                : `${longest.number}, ${longest.buyer_name}`
                         }
                         icon={Clock}
                         title={

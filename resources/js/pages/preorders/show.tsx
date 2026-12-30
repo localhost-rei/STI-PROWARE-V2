@@ -52,16 +52,6 @@ export default function PreorderShow({
         product.status === 'preorder' || product.stage === 'sold_out';
     const oneSize =
         product.variants.length === 1 && product.variants[0].label === null;
-    const daysLeft =
-        product.preorders_close_on === null
-            ? null
-            : Math.round(
-                  (new Date(
-                      `${product.preorders_close_on}T00:00:00`,
-                  ).getTime() -
-                      new Date(`${today}T00:00:00`).getTime()) /
-                      86_400_000,
-              );
 
     return (
         <>
@@ -111,22 +101,12 @@ export default function PreorderShow({
                     <FigureCard
                         label="Buyers"
                         value={product.students_count.toLocaleString('en-PH')}
-                        detail={
-                            arrived
-                                ? 'who preordered it'
-                                : 'with a preorder for it'
-                        }
                         icon={Users}
                         testId="card-buyers"
                     />
                     <FigureCard
                         label={arrived ? 'Arrived for Them' : 'Preordered'}
                         value={formatUnits(product.pieces_total, 'Piece')}
-                        detail={
-                            arrived
-                                ? `notified ${formatDateOrdered(product.arrived_at)}`
-                                : `${product.paid_pieces} paid, order for the paid ones`
-                        }
                         icon={Package}
                         testId="card-pieces"
                     />
@@ -137,17 +117,6 @@ export default function PreorderShow({
                                 ? formatDateOrdered(product.preorders_close_on)
                                 : 'No date'
                         }
-                        detail={
-                            !product.accepts_preorders
-                                ? 'closed'
-                                : daysLeft === null
-                                  ? 'no close date yet'
-                                  : daysLeft <= 0
-                                    ? 'last day today'
-                                    : daysLeft === 1
-                                      ? 'closes tomorrow'
-                                      : `closes in ${daysLeft} days`
-                        }
                         icon={CalendarClock}
                         testId="card-close"
                     />
@@ -157,11 +126,6 @@ export default function PreorderShow({
                             product.preorder_pay_from
                                 ? formatDateOrdered(product.preorder_pay_from)
                                 : 'Not set'
-                        }
-                        detail={
-                            product.preorder_pay_from
-                                ? 'at the cashier, up to the close date'
-                                : 'set the dates so buyers can pay'
                         }
                         icon={CalendarDays}
                         testId="card-pay-from"

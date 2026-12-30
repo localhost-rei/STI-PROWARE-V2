@@ -548,26 +548,18 @@ function SalesNumbers({
     onBelowCost: (on: boolean) => void;
 }) {
     const lossLines = summary.below_cost_lines;
-    const share =
-        summary.price_centavos > 0
-            ? Math.round(
-                  (summary.profit_centavos / summary.price_centavos) * 1000,
-              ) / 10
-            : null;
 
     return (
         <Cards>
             <FigureCard
                 label="Total Sales"
                 value={formatPeso(summary.price_centavos)}
-                detail={`${summary.orders.toLocaleString('en-PH')} ${summary.orders === 1 ? 'order' : 'orders'} · ${formatUnits(summary.pieces, 'Piece')} sold`}
                 icon={Banknote}
                 testId="card-sales"
             />
             <FigureCard
                 label="Total Cost"
                 value={formatPeso(summary.cost_centavos)}
-                detail="eStore cost of the pieces sold"
                 icon={Wallet}
                 testId="card-cost"
             />
@@ -582,24 +574,12 @@ function SalesNumbers({
                         {formatPeso(summary.profit_centavos)}
                     </span>
                 }
-                detail={
-                    share === null
-                        ? 'Nothing sold in this period'
-                        : `${share.toLocaleString('en-PH')}% of total sales`
-                }
                 icon={summary.profit_centavos < 0 ? TrendingDown : TrendingUp}
                 testId="card-profit"
             />
             <FigureCard
                 label="Below-Cost Loss"
                 value={formatPeso(summary.below_cost_loss_centavos)}
-                detail={
-                    lossLines === 0
-                        ? 'No sales below the eStore cost'
-                        : showingBelowCost
-                          ? 'Select again to see all products'
-                          : `${lossLines} ${lossLines === 1 ? 'sale' : 'sales'} below the eStore cost`
-                }
                 icon={TrendingDown}
                 active={showingBelowCost}
                 title={
@@ -644,7 +624,6 @@ function InventoryNumbers({
             <FigureCard
                 label="Total Purchases"
                 value={formatPeso(summary.spent_centavos)}
-                detail={`${summary.purchase_orders.toLocaleString('en-PH')} ${summary.purchase_orders === 1 ? 'order' : 'orders'} from the eStore`}
                 icon={ClipboardList}
                 testId="card-purchases"
                 onClick={onPurchases}
@@ -652,11 +631,6 @@ function InventoryNumbers({
             <FigureCard
                 label="Not Received"
                 value={formatPeso(summary.not_arrived_centavos)}
-                detail={
-                    showingShort
-                        ? 'Select again to see all orders'
-                        : `${summary.short_orders.toLocaleString('en-PH')} ${summary.short_orders === 1 ? 'order' : 'orders'} closed with some missing`
-                }
                 icon={PackageX}
                 active={showingShort}
                 testId="card-not-received"
@@ -665,7 +639,6 @@ function InventoryNumbers({
             <FigureCard
                 label="Pieces Received"
                 value={formatUnits(summary.received_pieces, 'Piece')}
-                detail="from Head Office"
                 icon={PackageCheck}
                 testId="card-received"
                 onClick={onReceived}
@@ -673,7 +646,6 @@ function InventoryNumbers({
             <FigureCard
                 label="Free Uniforms Given"
                 value={formatPeso(summary.free_cost_centavos)}
-                detail={`${formatUnits(summary.free_pieces, 'Piece')} at eStore cost`}
                 title={`Cost to PROWARE. Worth ${formatPeso(summary.free_price_centavos)} at selling price.`}
                 icon={Gift}
                 testId="card-free"

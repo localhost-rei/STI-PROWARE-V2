@@ -12,7 +12,6 @@ import {
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import ItemLinkController from '@/actions/App/Http/Controllers/ItemLinkController';
-import PurchaseOrderDeliveryController from '@/actions/App/Http/Controllers/PurchaseOrderDeliveryController';
 import ConfirmDialog from '@/components/confirm-dialog';
 import DraftRestoredNotice from '@/components/draft-restored-notice';
 import InputError from '@/components/input-error';
@@ -33,6 +32,7 @@ import { useRecordDelivery } from '@/hooks/use-record-delivery';
 import { formatDateOrdered } from '@/lib/format';
 import { formatConversion, formatUnits, unitWord } from '@/lib/units';
 import { cn } from '@/lib/utils';
+import { waitingItems } from '@/routes/purchase-orders';
 import type { WaitingItemGroup } from '@/types';
 import { confirmLeave } from '@/lib/back-guard';
 
@@ -99,7 +99,7 @@ export default function RecordDeliveryDialog({
         setFailed(false);
 
         void http
-            .get(PurchaseOrderDeliveryController.waiting(purchaseOrderId).url, {
+            .get(waitingItems(purchaseOrderId).url, {
                 onSuccess: (response) => setWaiting(response),
                 onHttpException: () => {
                     setFailed(true);

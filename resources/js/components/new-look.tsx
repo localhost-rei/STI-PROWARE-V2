@@ -86,13 +86,12 @@ export function Cards({
 }
 
 /**
- * One card: its name, its figure and a line about it. It chooses the list
+ * One card: its name, its icon and its figure, with no small message under\n * the figure (the user, 30 Dec 2026). It chooses the list
  * (the chosen one is navy), opens a window, or goes to a page.
  */
 export function FigureCard({
     label,
     value,
-    detail,
     icon: Icon,
     active,
     title,
@@ -102,7 +101,6 @@ export function FigureCard({
 }: {
     label: string;
     value: ReactNode;
-    detail: string;
     icon: LucideIcon;
     /** Only for cards that choose the list: whether this one is chosen. */
     active?: boolean;
@@ -147,9 +145,6 @@ export function FigureCard({
                 )}
             >
                 {value}
-            </span>
-            <span className={cn('mt-0.5 block truncate text-[13px]', soft)}>
-                {detail}
             </span>
         </>
     );

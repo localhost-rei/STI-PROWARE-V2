@@ -51,31 +51,26 @@ type OrderFilters = ReportPeriod & {
 const cards: {
     value: Exclude<Show, 'all'>;
     label: string;
-    detail: string;
     icon: LucideIcon;
 }[] = [
     {
         value: 'paid',
         label: 'Ready to Release',
-        detail: 'Paid, hand over the items',
         icon: Package,
     },
     {
         value: 'placed',
         label: 'Pending Payment',
-        detail: 'Not yet paid at the cashier',
         icon: Hourglass,
     },
     {
         value: 'picked_up',
         label: 'Released',
-        detail: 'Handed over to the buyers',
         icon: ShoppingBag,
     },
     {
         value: 'cancelled',
         label: 'Cancelled',
-        detail: 'Cancelled or expired',
         icon: Ban,
     },
 ];
@@ -265,7 +260,6 @@ export default function OrdersIndex({
                                 value={counts[card.value].toLocaleString(
                                     'en-PH',
                                 )}
-                                detail={card.detail}
                                 icon={card.icon}
                                 active={active}
                                 testId={`card-${card.value}`}

@@ -56,14 +56,12 @@ const cards: {
     label: string;
     icon: LucideIcon;
     number: (summary: FreeUniformsSummary) => string;
-    detail: (summary: FreeUniformsSummary) => string;
 }[] = [
     {
         value: 'all',
         label: 'All Groups',
         icon: Users,
         number: (summary) => count(summary.groups, 'group', 'groups'),
-        detail: (summary) => count(summary.students, 'student', 'students'),
     },
     {
         value: 'still_to_give',
@@ -71,15 +69,12 @@ const cards: {
         icon: Hourglass,
         number: (summary) =>
             count(summary.still_to_give, 'student', 'students'),
-        detail: (summary) =>
-            `waiting for a piece · ${count(summary.groups_pending, 'group', 'groups')}`,
     },
     {
         value: 'given',
         label: 'All Given',
         icon: Gift,
         number: (summary) => count(summary.groups_given, 'group', 'groups'),
-        detail: () => 'every student got the set',
     },
 ];
 
@@ -281,7 +276,6 @@ export default function FreeUniformsIndex({
                                 key={card.value}
                                 label={card.label}
                                 value={card.number(summary)}
-                                detail={card.detail(summary)}
                                 icon={card.icon}
                                 active={active}
                                 testId={`card-${card.value}`}

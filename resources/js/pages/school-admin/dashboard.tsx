@@ -177,11 +177,6 @@ export default function SchoolAdminDashboard({
                     <FigureCard
                         label="Delayed deliveries"
                         value={count(deliveries.delayed, 'order')}
-                        detail={
-                            deliveries.awaiting > 0
-                                ? `of ${deliveries.awaiting.toLocaleString('en-PH')} awaiting delivery`
-                                : 'none awaiting delivery'
-                        }
                         title={`Not complete after ${deliveries.late_days} days`}
                         icon={AlarmClock}
                         testId="card-delayed"
@@ -192,11 +187,6 @@ export default function SchoolAdminDashboard({
                     <FigureCard
                         label="Out of stock"
                         value={count(reorder.out_of_stock, 'product')}
-                        detail={
-                            reorder.out_of_stock > 0
-                                ? 'with a sold-out variant'
-                                : 'none right now'
-                        }
                         icon={PackageX}
                         testId="card-out"
                         href={ProductController.index({
@@ -206,11 +196,6 @@ export default function SchoolAdminDashboard({
                     <FigureCard
                         label="Reorder now"
                         value={count(reorder.low, 'product')}
-                        detail={
-                            reorder.low > 0
-                                ? 'stock is running low'
-                                : 'none right now'
-                        }
                         icon={ShoppingCart}
                         testId="card-low"
                         href={ProductController.index({
@@ -220,11 +205,6 @@ export default function SchoolAdminDashboard({
                     <FigureCard
                         label="Back orders"
                         value={pieces(backOrders.pieces)}
-                        detail={
-                            backOrders.pieces > 0
-                                ? `${count(backOrders.buyers, 'buyer')} waiting for stock`
-                                : 'none right now'
-                        }
                         icon={Hourglass}
                         testId="card-back-orders"
                         onClick={() => setPopup('back_orders')}

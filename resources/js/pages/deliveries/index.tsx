@@ -158,32 +158,24 @@ export default function DeliveriesIndex({
         value: DeliveriesShow;
         label: string;
         figure: string;
-        detail: string;
         icon: LucideIcon;
     }[] = [
         {
             value: 'awaiting',
             label: 'Awaiting Delivery',
             figure: counted(cards.awaiting, 'order', 'orders'),
-            detail: `${formatUnits(cards.pieces_to_come, 'Piece')} still to come`,
             icon: Truck,
         },
         {
             value: 'delayed',
             label: 'Delayed Deliveries',
             figure: counted(cards.delayed, 'order', 'orders'),
-            detail: `waiting ${cards.follow_up_days} days or more`,
             icon: AlarmClock,
         },
         {
             value: 'received',
             label: 'Received',
             figure: counted(cards.received, 'delivery', 'deliveries'),
-            detail: cards.last_received_on
-                ? `last one ${formatDateOrdered(cards.last_received_on)}`
-                : filters.period === 'all'
-                  ? 'none yet'
-                  : 'none in this period',
             icon: PackageCheck,
         },
     ];
@@ -228,7 +220,6 @@ export default function DeliveriesIndex({
                             key={card.value}
                             label={card.label}
                             value={card.figure}
-                            detail={card.detail}
                             icon={card.icon}
                             active={filters.show === card.value}
                             testId={`card-${card.value}`}

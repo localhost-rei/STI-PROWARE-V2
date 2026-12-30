@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Ban, Banknote, ReceiptText, Smartphone } from 'lucide-react';
 import { Cards, FigureCard } from '@/components/new-look';
-import { formatPeso, receiptCount } from '@/lib/format';
+import { formatPeso } from '@/lib/format';
 import type { PaymentFilters, PaymentTotals } from '@/types';
 
 export type PaymentCard = 'total' | 'cash' | 'gcash' | 'void';
@@ -23,7 +23,6 @@ export const paymentCards: Record<
         icon: LucideIcon;
         filter: Pick<PaymentFilters, 'method' | 'status'>;
         amount: (totals: Amounts) => number;
-        detail: (totals: PaymentTotals) => string;
     }
 > = {
     total: {
@@ -31,29 +30,24 @@ export const paymentCards: Record<
         icon: ReceiptText,
         filter: { method: '', status: '' },
         amount: (totals) => totals.total_centavos,
-        detail: (totals) => receiptCount(totals.count),
     },
     cash: {
         label: 'Cash',
         icon: Banknote,
         filter: { method: 'cash', status: 'paid' },
         amount: (totals) => totals.cash_centavos,
-        detail: (totals) => receiptCount(totals.cash_count),
     },
     gcash: {
         label: 'GCash',
         icon: Smartphone,
         filter: { method: 'gcash', status: 'paid' },
         amount: (totals) => totals.gcash_centavos,
-        detail: (totals) => receiptCount(totals.gcash_count),
     },
     void: {
         label: 'Voided',
         icon: Ban,
         filter: { method: '', status: 'void' },
         amount: (totals) => totals.void_centavos,
-        detail: (totals) =>
-            `${receiptCount(totals.void_count)}${totals.void_count > 0 ? ', not counted' : ''}`,
     },
 };
 
@@ -84,7 +78,7 @@ export default function PaymentCards({
     return (
         <Cards>
             {(Object.keys(paymentCards) as PaymentCard[]).map((card) => {
-                const { label, icon, amount, detail } = paymentCards[card];
+                const { label, icon, amount } = paymentCards[card];
                 const active = chosen === card;
 
                 return (
@@ -92,7 +86,6 @@ export default function PaymentCards({
                         key={card}
                         label={label}
                         value={formatPeso(amount(totals))}
-                        detail={detail(totals)}
                         icon={icon}
                         active={active}
                         testId={`card-${card}`}

@@ -134,7 +134,6 @@ export default function CancelledReport({
         label: string;
         count: number;
         unit: [string, string];
-        detail: string;
         icon: LucideIcon;
     }[] = [
         {
@@ -142,7 +141,6 @@ export default function CancelledReport({
             label: 'Cancelled Orders',
             count: counts.order,
             unit: ['order', 'orders'],
-            detail: 'cancelled or expired in this period',
             icon: Ban,
         },
         {
@@ -150,7 +148,6 @@ export default function CancelledReport({
             label: 'Cancelled Preorders',
             count: counts.preorder,
             unit: ['preorder', 'preorders'],
-            detail: 'back orders and preorders',
             icon: CalendarX,
         },
     ];
@@ -180,11 +177,6 @@ export default function CancelledReport({
                                 key={card.value}
                                 label={card.label}
                                 value={`${card.count.toLocaleString('en-PH')} ${card.unit[card.count === 1 ? 0 : 1]}`}
-                                detail={
-                                    active
-                                        ? 'Select again to see all cancellations'
-                                        : card.detail
-                                }
                                 icon={card.icon}
                                 active={active}
                                 testId={`card-${card.value}`}
