@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, Ban, Hourglass, Inbox, Package, ScanLine, Search, SearchX, ShoppingBag, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
@@ -64,7 +64,10 @@ const SLIP_NUMBER = /^(PW|PR)-\d+$/i;
 export default function StaffOrdersScreen() {
     const insets = useSafeAreaInsets();
     const { request } = useAuth();
-    const [show, setShow] = useState<Show>('paid');
+    // The chosen card lives in the address, so a Dashboard pop-up can open Orders on its own card.
+    const params = useLocalSearchParams<{ show?: string }>();
+    const show: Show = CARDS.find((option) => option.value === params.show)?.value ?? 'paid';
+    const setShow = (next: Show): void => router.setParams({ show: next });
     const [searchText, setSearchText] = useState('');
     const [search, setSearch] = useState('');
     const [shown, setShown] = useState(STEP);
