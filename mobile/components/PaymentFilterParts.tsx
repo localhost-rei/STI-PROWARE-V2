@@ -102,7 +102,8 @@ export function PeriodChips({
 
 /**
  * Choose Dates: From and To (YYYY-MM-DD), at most one year, not after today.
- * In the middle of the screen for the School Admin (27 Dec 2026).
+ * In the middle of the screen for the School Admin (27 Dec 2026) and the
+ * Specialist's Reports (30 Dec 2026); the cashier's slides up.
  */
 export function DatesSheet({
     open,
@@ -111,7 +112,7 @@ export function DatesSheet({
     onShow,
 }: {
     open: boolean;
-    filters: PaymentFilters;
+    filters: Pick<PaymentFilters, 'date_from' | 'date_to'> & { period: string };
     onClose: () => void;
     onShow: (from: string, to: string) => void;
 }) {
@@ -144,7 +145,7 @@ export function DatesSheet({
     return (
         <BottomSheet
             plain
-            center={user?.role === 'school_admin'}
+            center={user?.role !== 'cashier'}
             open={open}
             onClose={onClose}
             title="Choose Dates"

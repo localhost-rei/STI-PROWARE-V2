@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Specialist\PreorderController as SpecialistPreor
 use App\Http\Controllers\Api\V1\Specialist\ProductAnnouncementController;
 use App\Http\Controllers\Api\V1\Specialist\ProductSaleController as SpecialistProductSaleController;
 use App\Http\Controllers\Api\V1\Specialist\PurchaseOrderScanController;
+use App\Http\Controllers\Api\V1\Specialist\ReportController;
 use App\Http\Controllers\Api\V1\Specialist\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\Specialist\StockController;
 use App\Http\Controllers\Api\V1\Specialist\TaskController;
@@ -156,6 +157,12 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         // Adjust Stock, as on the website's Stock Adjustments (29 Dec 2026).
         Route::get('products/{product}/adjustments', [StockAdjustmentController::class, 'show'])->whereNumber('product')->name('products.adjustments.show');
         Route::post('products/{product}/adjustments', [StockAdjustmentController::class, 'store'])->whereNumber('product')->name('products.adjustments.store');
+
+        // Reports, as on the website (30 Dec 2026); the Excel exports stay on the website.
+        Route::get('reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
+        Route::get('reports/inventory', [ReportController::class, 'inventory'])->name('reports.inventory');
+        Route::get('reports/reorder', [ReportController::class, 'reorder'])->name('reports.reorder');
+        Route::get('reports/cancelled', [ReportController::class, 'cancelled'])->name('reports.cancelled');
     });
 
     // Stock In at the counter and the stock lookup: the Specialist and the
