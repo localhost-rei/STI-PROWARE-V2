@@ -21,7 +21,7 @@ use Illuminate\Http\JsonResponse;
  * - To release: orders paid at the cashier, waiting to be handed over.
  * - To pay: orders placed, not paid at the cashier yet.
  * - To reorder: the products with a size or color low or out of stock, with
- *   the Reorder Report's suggested order (the School Admin's list).
+ *   the Reorder Report's suggested order (the School Admin's Reorder now).
  * - Preorders (29 Dec 2026): the pieces to order in the eStore and the
  *   products with pieces to order, from the website's Preorders page (To
  *   order); a closed preorder nobody bought has nothing to order.
@@ -37,7 +37,7 @@ class DashboardController extends Controller
     {
         $sales = SpecialistDashboard::salesGraph(SpecialistDashboard::DEFAULT_SALES_PERIOD);
         $orders = SpecialistOrders::dashboardCards();
-        $reorder = SchoolAdminDashboard::reorder(wholeReorderReport: true);
+        $reorder = SchoolAdminDashboard::reorder();
         $toOrder = PreorderStages::numbers('to_order');
         $withPieces = fn (Builder $products): Builder => $products->whereHas(
             'preorders',

@@ -1259,7 +1259,8 @@ export type AdminDashboard = {
             variants_count: number;
             out_of_stock_count: number;
             suggested: number;
-            variants: { label: string | null; left: number; suggested: number }[];
+            /** sold_out: it ran out (a size never stocked is not sold out). */
+            variants: { label: string | null; left: number; sold_out: boolean; suggested: number }[];
         }[];
     };
     back_orders: {

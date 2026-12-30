@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
  * sales or profit. The phone app has its own overview (SchoolAdminOverview).
  *
  * @phpstan-type DeliveryRow array{id: int, order_number: string|null, date_ordered: string, quantity_ordered: int, quantity_received: int, is_late: bool, reminded_at: string|null, reminded_by: string|null, can_remind: bool, remind_again_on: string|null}
- * @phpstan-type ReorderProduct array{product_id: int, product_name: string, option_name: string|null, variants_count: int, out_of_stock_count: int, awaiting_delivery: bool, suggested: int, variants: list<array{label: string|null, left: int, suggested: int}>}
+ * @phpstan-type ReorderProduct array{product_id: int, product_name: string, option_name: string|null, variants_count: int, out_of_stock_count: int, awaiting_delivery: bool, suggested: int, variants: list<array{label: string|null, left: int, sold_out: bool, suggested: int}>}
  * @phpstan-type BackOrderRow array{variant_id: int, product_name: string, variant_label: string|null, pieces: int, buyers: int}
  */
 final class SchoolAdminDashboard
@@ -83,32 +83,24 @@ final class SchoolAdminDashboard
     }
 
     /**
-     * The products counted by Products > Reorder now and Out of stock, with
-     * their sizes or colors to reorder and the Reorder Report's suggested
-     * order, the largest order first.
+     * Every product on the Reorder Report, sizes never stocked included,
+     * with its sizes or colors to reorder and the suggested order, the
+     * largest order first: Reorder now on the School Admin's Dashboard and
+     * To reorder on the Specialist's phone Dashboard, the same products as
+     * the Specialist's website Dashboard (the user, 30 Dec 2026).
      *
-     * With $wholeReorderReport, every product on the Reorder Report instead,
-     * sizes never stocked included: the Specialist's phone Dashboard (To
-     * reorder), so it counts the same products as the website's Dashboard
-     * (Reorder now) and the Reorder Report (the user, 30 Dec 2026).
+     * Out of stock stays the Products page's count (products sold out). A
+     * size's sold_out says it ran out, for that card's pop-up, while
+     * out_of_stock_count also counts the sizes never stocked.
      *
      * @return array{out_of_stock: int, low: int, products: list<ReorderProduct>}
      */
-    public static function reorder(bool $wholeReorderReport = false): array
+    public static function reorder(): array
     {
-        $outOfStock = ProductVariant::query()->nothingLeft()->pluck('id')->flip();
-        $low = ProductVariant::query()->lowOnShelf()->pluck('id')->flip();
-
-        $rows = collect(ReorderList::page(null, null, 1, PHP_INT_MAX)['rows']->items())
-            // A Preorder size that never had stock is not counted on Products either.
-            ->when(! $wholeReorderReport, fn (Collection $rows): Collection => $rows->filter(
-                fn (array $row): bool => $outOfStock->has($row['variant_id']) || $low->has($row['variant_id']),
-            ));
-
-        if ($wholeReorderReport) {
-            // A size never stocked has nothing left either.
-            $outOfStock = $rows->filter(fn (array $row): bool => $row['free_to_sell'] === 0)->pluck('variant_id')->flip();
-        }
+        $soldOut = ProductVariant::query()->nothingLeft()->pluck('id')->flip();
+        $rows = collect(ReorderList::page(null, null, 1, PHP_INT_MAX)['rows']->items());
+        // A size never stocked has nothing left either.
+        $outOfStock = $rows->filter(fn (array $row): bool => $row['free_to_sell'] === 0)->pluck('variant_id')->flip();
         $optionNames = Product::query()
             ->with('options')
             ->whereIn('id', $rows->pluck('product_id')->unique())
@@ -130,6 +122,7 @@ final class SchoolAdminDashboard
                 'variants' => array_values($rows->map(fn (array $row): array => [
                     'label' => $row['variant_label'],
                     'left' => $row['free_to_sell'],
+                    'sold_out' => $soldOut->has($row['variant_id']),
                     'suggested' => $row['reorder']['suggested'],
                 ])->all()),
             ])
@@ -137,7 +130,7 @@ final class SchoolAdminDashboard
 
         return [
             'out_of_stock' => Product::query()->soldOut()->count(),
-            'low' => Product::query()->lowButNotOut()->count(),
+            'low' => $products->count(),
             'products' => array_values($products->all()),
         ];
     }

@@ -86,7 +86,7 @@ test('the phone Dashboard shows the website\'s sales this month, the orders to r
     $this->getJson(route('api.v1.specialist.dashboard'))->assertForbidden();
 });
 
-test('the phone Dashboard\'s To reorder counts the website Dashboard\'s products, a size never stocked included', function () {
+test('the phone Dashboard\'s To reorder counts the website Dashboard\'s products, a size never stocked included, as the School Admin\'s does', function () {
     $mug = Product::factory()->create(['name' => 'STI Mug', 'status' => ProductStatus::Available]);
     ProductVariant::factory()->for($mug)->create(['status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 5]);
     $polo = Product::factory()->create(['name' => 'Senior High Polo', 'status' => ProductStatus::Available]);
@@ -104,7 +104,8 @@ test('the phone Dashboard\'s To reorder counts the website Dashboard\'s products
     expect($products['Senior High Polo']['out_of_stock_count'])->toBe(1);
 
     Sanctum::actingAs(User::factory()->schoolAdmin()->create());
-    expect($this->getJson(route('api.v1.admin.dashboard'))->json('reorder.products.*.product_name'))->toBe(['STI Mug']);
+    $admin = $this->getJson(route('api.v1.admin.dashboard'))->assertJsonPath('reorder.low', 2);
+    expect($admin->json('reorder.products.*.product_name'))->toBe($products->keys()->all());
 });
 
 test('the app lists the Specialist\'s orders exactly as the website does', function () {
