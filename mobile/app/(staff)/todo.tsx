@@ -1,6 +1,25 @@
 import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Bell, Boxes, ChartColumn, ChevronRight, CircleCheck, ClipboardList, ClipboardPaste, Gift, PackageCheck, ScanLine, Search, Truck, UserRound, X } from 'lucide-react-native';
+import {
+    Bell,
+    Boxes,
+    CalendarClock,
+    ChartColumn,
+    ChevronRight,
+    CircleCheck,
+    ClipboardList,
+    ClipboardPaste,
+    Gift,
+    Hourglass,
+    Package,
+    PackageCheck,
+    ScanLine,
+    Search,
+    ShoppingCart,
+    Truck,
+    UserRound,
+    X,
+} from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -10,6 +29,7 @@ import Svg, { Polygon, Polyline } from 'react-native-svg';
 import BottomSheet from '@/components/BottomSheet';
 import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
+import { WebsiteFigureCards } from '@/components/WebsiteFigureCard';
 import { ApiError, actionError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { countOptions, formatPeso, initials } from '@/lib/format';
@@ -269,41 +289,45 @@ export default function SpecialistDashboardScreen() {
                                 <SalesLine days={sales!.days} />
                             </View>
 
-                            <View className="flex-row gap-2">
-                                <SmallCard
-                                    label="To release"
-                                    color="#86efac"
-                                    number={release!.count}
-                                    unit={release!.count === 1 ? 'order' : 'orders'}
-                                    onPress={() => setSheet('release')}
-                                />
-                                <SmallCard
-                                    label="To pay"
-                                    color="#fcd34d"
-                                    number={pay!.count}
-                                    unit={pay!.count === 1 ? 'order' : 'orders'}
-                                    onPress={() => setSheet('pay')}
-                                />
-                            </View>
-                            <View className="flex-row gap-2">
-                                <SmallCard
-                                    label="To reorder"
-                                    color="#fca5a5"
-                                    number={reorder!.count}
-                                    unit={reorder!.count === 1 ? 'product' : 'products'}
-                                    onPress={() => setSheet('reorder')}
-                                />
-                                <SmallCard
-                                    label="Preorders"
-                                    color="#93c5fd"
-                                    number={preorders!.pieces}
-                                    unit={preorders!.pieces === 1 ? 'pc to order' : 'pcs to order'}
-                                    onPress={() => setSheet('preorders')}
-                                />
-                            </View>
+                            <WebsiteFigureCards
+                                rows={[
+                                    [
+                                        {
+                                            label: 'To release',
+                                            icon: Package,
+                                            value: `${release!.count.toLocaleString('en-PH')} ${release!.count === 1 ? 'order' : 'orders'}`,
+                                            line: release!.count === 0 ? 'no orders to release' : 'paid, not picked up yet',
+                                            onPress: () => setSheet('release'),
+                                        },
+                                        {
+                                            label: 'To pay',
+                                            icon: Hourglass,
+                                            value: `${pay!.count.toLocaleString('en-PH')} ${pay!.count === 1 ? 'order' : 'orders'}`,
+                                            line: pay!.count === 0 ? 'no orders to be paid' : 'not paid yet',
+                                            onPress: () => setSheet('pay'),
+                                        },
+                                    ],
+                                    [
+                                        {
+                                            label: 'To reorder',
+                                            icon: ShoppingCart,
+                                            value: `${reorder!.count.toLocaleString('en-PH')} ${reorder!.count === 1 ? 'product' : 'products'}`,
+                                            line: reorder!.count === 0 ? 'all above reorder point' : 'below reorder point',
+                                            onPress: () => setSheet('reorder'),
+                                        },
+                                        {
+                                            label: 'Preorders',
+                                            icon: CalendarClock,
+                                            value: `${preorders!.pieces.toLocaleString('en-PH')} ${preorders!.pieces === 1 ? 'pc' : 'pcs'}`,
+                                            line: preorders!.pieces === 0 ? 'nothing to order' : 'to order for preorders',
+                                            onPress: () => setSheet('preorders'),
+                                        },
+                                    ],
+                                ]}
+                            />
                             <FreeUniformsRow figures={dashboard!.free_uniforms} />
                             <ScanPoRow />
-                        <ReportsRow />
+                            <ReportsRow />
 
                             <View className="mt-1.5">
                                 <View className="min-h-9 flex-row items-center justify-between px-0.5 pb-2">
@@ -683,26 +707,6 @@ function ReportsRow() {
                 </Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
-        </Pressable>
-    );
-}
-
-function SmallCard({ label, color, number, unit, onPress }: { label: string; color: string; number: number; unit: string; onPress: () => void }) {
-    return (
-        <Pressable
-            onPress={onPress}
-            accessibilityRole="button"
-            accessibilityLabel={`${label}, ${number} ${unit}`}
-            className="min-w-0 flex-1 rounded-[18px] px-3 py-3 active:opacity-80"
-            style={{ backgroundColor: NAVY }}
-        >
-            <Text numberOfLines={1} className="font-sans-bold text-sm" style={{ color }}>
-                {label}
-            </Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit className="mt-0.5 text-white">
-                <Text className="font-sans-bold text-[26px]">{number.toLocaleString('en-PH')}</Text>
-                <Text className="font-sans text-[13.5px] text-slate-200"> {unit}</Text>
-            </Text>
         </Pressable>
     );
 }

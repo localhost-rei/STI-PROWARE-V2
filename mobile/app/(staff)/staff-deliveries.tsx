@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Boxes, ChevronRight, PackagePlus, Search, SearchX, Truck, X } from 'lucide-react-native';
+import { ArrowLeft, Boxes, ChevronRight, PackageCheck, PackagePlus, Search, SearchX, Truck, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -8,28 +8,34 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
+import { WebsiteFigureCards } from '@/components/WebsiteFigureCard';
 import { formatDate, formatUnits } from '@/lib/format';
 import type { RecordedDelivery, WaitingOrder } from '@/lib/types';
 import { usePagedList } from '@/lib/use-paged-list';
 
 const NAVY = '#0b1f4d';
-const YELLOW = '#FFD400';
 
 /** Rows shown at a time; Show more adds as many again. */
 const STEP = 5;
 
 type Show = 'waiting' | 'recorded';
 
-/** The two cards in the navy top. */
-const CARDS: { value: Show; label: string; empty: { icon: LucideIcon; title: string; line: string } }[] = [
+/** The two cards, white like the website's (31 Dec 2026). */
+const CARDS: { value: Show; label: string; icon: LucideIcon; units: [string, string]; line: string; empty: { icon: LucideIcon; title: string; line: string } }[] = [
     {
         value: 'waiting',
         label: 'Waiting for Delivery',
+        icon: Truck,
+        units: ['order', 'orders'],
+        line: 'from Head Office',
         empty: { icon: Boxes, title: 'Nothing is waiting for delivery', line: 'eStore orders show here once uploaded, until everything arrives.' },
     },
     {
         value: 'recorded',
         label: 'Deliveries Recorded',
+        icon: PackageCheck,
+        units: ['delivery', 'deliveries'],
+        line: 'SI and DR saved',
         empty: { icon: Truck, title: 'No deliveries recorded yet', line: 'Deliveries show here once they are stocked in.' },
     },
 ];
@@ -37,7 +43,8 @@ const CARDS: { value: Show; label: string; empty: { icon: LucideIcon; title: str
 /**
  * Stock In on the Specialist's phone (new look, 29 Dec 2026, the user's pick
  * "B", Stock In kept at the bottom): the navy top with Back, the search
- * (Order #, SI # or DR #) and two cards that choose the list. Waiting for
+ * (Order #, SI # or DR #); under it two website cards (31 Dec 2026) that
+ * choose the list. Waiting for
  * Delivery lists the eStore orders still to arrive, oldest first, with how
  * much came in; tapping one opens Stock In for it. Deliveries Recorded lists
  * what arrived, under the day it arrived. 5 at a time, then Show more.
@@ -125,7 +132,7 @@ export default function StaffDeliveriesScreen() {
     return (
         <View className="flex-1 bg-page">
             <StatusBar style="light" />
-            {/* The navy top: Back and the title, the search, then the two cards. */}
+            {/* The navy top: Back and the title and the search. */}
             <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="px-4 pb-4">
                 <View className="flex-row items-center gap-3">
                     <Pressable
@@ -167,39 +174,6 @@ export default function StaffDeliveriesScreen() {
                         </Pressable>
                     )}
                 </View>
-
-                <View className="mt-3.5 flex-row gap-2.5">
-                    {CARDS.map((option) => {
-                        const isChosen = option.value === show;
-                        const count = totals[option.value];
-
-                        return (
-                            <Pressable
-                                key={option.value}
-                                onPress={() => setShow(option.value)}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: isChosen }}
-                                accessibilityLabel={`${option.label}, ${count ?? 'loading'}`}
-                                className="flex-1 rounded-2xl px-3.5 py-2.5 active:opacity-80"
-                                style={{
-                                    backgroundColor: isChosen ? '#ffffff' : 'rgba(255,255,255,0.10)',
-                                    borderWidth: 1,
-                                    borderColor: isChosen ? '#ffffff' : 'rgba(255,255,255,0.18)',
-                                }}
-                            >
-                                <Text
-                                    className="font-sans-bold text-[26px]"
-                                    style={{ color: count === undefined ? (isChosen ? '#cbd5e1' : 'rgba(255,255,255,0.25)') : isChosen ? NAVY : YELLOW }}
-                                >
-                                    {count === undefined ? '–' : count.toLocaleString('en-PH')}
-                                </Text>
-                                <Text numberOfLines={1} className="font-sans-bold text-sm" style={{ color: isChosen ? NAVY : '#e2e8f0' }}>
-                                    {option.label}
-                                </Text>
-                            </Pressable>
-                        );
-                    })}
-                </View>
             </View>
 
             <ScrollView
@@ -209,6 +183,23 @@ export default function StaffDeliveriesScreen() {
                 keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
+                {/* The two cards, as on the website: the chosen one navy with a yellow number. */}
+                <WebsiteFigureCards
+                    rows={[
+                        CARDS.map((option) => {
+                            const count = totals[option.value];
+
+                            return {
+                                label: option.label,
+                                icon: option.icon,
+                                value: count === undefined ? '–' : `${count.toLocaleString('en-PH')} ${option.units[count === 1 ? 0 : 1]}`,
+                                line: option.line,
+                                chosen: option.value === show,
+                                onPress: option.value === show ? undefined : () => setShow(option.value),
+                            };
+                        }),
+                    ]}
+                />
                 {chosen.error ? <LoadError message={chosen.error} onRetry={chosen.reload} compact={!firstLoad} /> : null}
 
                 {firstLoad ? (

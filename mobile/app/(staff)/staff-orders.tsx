@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Inbox, ScanLine, Search, SearchX, X } from 'lucide-react-native';
+import { ArrowLeft, Ban, Hourglass, Inbox, Package, ScanLine, Search, SearchX, ShoppingBag, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import LoadError from '@/components/LoadError';
 import { SkeletonCards } from '@/components/PageState';
+import { WebsiteFigureCards } from '@/components/WebsiteFigureCard';
 import { useAuth } from '@/lib/auth';
 import { formatPeso } from '@/lib/format';
 import type { SpecialistOrder, SpecialistOrderCounts } from '@/lib/types';
@@ -22,18 +23,22 @@ const STEP = 5;
 
 type Show = 'paid' | 'placed' | 'picked_up' | 'cancelled';
 
-/** The four cards in the navy top, as on the website's Orders page. */
-const CARDS: { value: Show; label: string; empty: { title: string; line: string } }[] = [
-    { value: 'paid', label: 'Ready to Release', empty: { title: 'No orders to release', line: 'Orders paid at the cashier show here.' } },
+/** The four cards, as on the website's Orders page. */
+const CARDS: { value: Show; label: string; icon: LucideIcon; line: string; empty: { title: string; line: string } }[] = [
+    { value: 'paid', label: 'Ready to Release', icon: Package, line: 'paid, hand over the items', empty: { title: 'No orders to release', line: 'Orders paid at the cashier show here.' } },
     {
         value: 'placed',
         label: 'Waiting for Payment',
+        icon: Hourglass,
+        line: 'not paid yet',
         empty: { title: 'No orders waiting for payment', line: 'New orders show here until the cashier records the payment.' },
     },
-    { value: 'picked_up', label: 'Released', empty: { title: 'No released orders yet', line: 'Orders show here once their items are released.' } },
+    { value: 'picked_up', label: 'Released', icon: ShoppingBag, line: 'handed over to the buyers', empty: { title: 'No released orders yet', line: 'Orders show here once their items are released.' } },
     {
         value: 'cancelled',
         label: 'Cancelled',
+        icon: Ban,
+        line: 'cancelled or expired',
         empty: { title: 'No cancelled orders', line: 'Orders cancelled by the buyer or not paid in time show here.' },
     },
 ];
@@ -52,8 +57,9 @@ const SLIP_NUMBER = /^(PW|PR)-\d+$/i;
 /**
  * Students' orders on the Specialist's phone (new look, 29 Dec 2026, the
  * user's pick "B cards + C order cards"): the navy top with Back, the search
- * (Order #, OR# or name) and the yellow Scan, then four cards that choose
- * the list (Ready to Release first), then the orders 5 at a time.
+ * (Order #, OR# or name) and the yellow Scan; under it the website's four
+ * cards that choose the list (Ready to Release first; white, the chosen one
+ * navy, 31 Dec 2026), then the orders 5 at a time.
  * Typing searches the chosen list; Enter on a full slip number opens its
  * slip result. Tapping an order opens it.
  */
@@ -155,7 +161,7 @@ export default function StaffOrdersScreen() {
     return (
         <View className="flex-1 bg-page">
             <StatusBar style="light" />
-            {/* The navy top: Back and the title, the search and Scan, then the four cards. */}
+            {/* The navy top: Back and the title, the search and Scan. */}
             <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 8 }} className="px-4 pb-4">
                 <View className="flex-row items-center gap-3">
                     <Pressable
@@ -213,40 +219,6 @@ export default function StaffOrdersScreen() {
                         <ScanLine size={22} color={NAVY} strokeWidth={2.3} />
                     </Pressable>
                 </View>
-
-                <View className="mt-3.5 flex-row flex-wrap gap-2.5">
-                    {CARDS.map((option) => {
-                        const chosen = option.value === show;
-                        const count = counts?.[option.value];
-
-                        return (
-                            <Pressable
-                                key={option.value}
-                                onPress={() => setShow(option.value)}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: chosen }}
-                                accessibilityLabel={`${option.label}, ${count ?? 'loading'}`}
-                                className="rounded-2xl px-3.5 py-2.5 active:opacity-80"
-                                style={{
-                                    width: '48.5%',
-                                    backgroundColor: chosen ? '#ffffff' : 'rgba(255,255,255,0.10)',
-                                    borderWidth: 1,
-                                    borderColor: chosen ? '#ffffff' : 'rgba(255,255,255,0.18)',
-                                }}
-                            >
-                                <Text
-                                    className="font-sans-bold text-[26px]"
-                                    style={{ color: count === undefined ? (chosen ? '#cbd5e1' : 'rgba(255,255,255,0.25)') : chosen ? NAVY : YELLOW }}
-                                >
-                                    {count === undefined ? '–' : count.toLocaleString('en-PH')}
-                                </Text>
-                                <Text numberOfLines={1} className="font-sans-bold text-sm" style={{ color: chosen ? NAVY : '#e2e8f0' }}>
-                                    {option.label}
-                                </Text>
-                            </Pressable>
-                        );
-                    })}
-                </View>
             </View>
 
             <ScrollView
@@ -256,6 +228,24 @@ export default function StaffOrdersScreen() {
                 keyboardShouldPersistTaps="handled"
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} />}
             >
+                {/* The four cards, as on the website: the chosen one navy with a yellow number. */}
+                <WebsiteFigureCards
+                    rows={[CARDS.slice(0, 2), CARDS.slice(2)].map((pair) =>
+                        pair.map((option) => {
+                            const count = counts?.[option.value];
+
+                            return {
+                                label: option.label,
+                                icon: option.icon,
+                                value: count === undefined ? '–' : `${count.toLocaleString('en-PH')} ${count === 1 ? 'order' : 'orders'}`,
+                                line: option.line,
+                                chosen: option.value === show,
+                                onPress: option.value === show ? undefined : () => setShow(option.value),
+                            };
+                        }),
+                    )}
+                />
+
                 {orders.error ? <LoadError message={orders.error} onRetry={reload} compact={!firstLoad} /> : null}
 
                 {firstLoad ? (
