@@ -304,7 +304,6 @@ test('the cashier pays on the phone too, with the OR#', function () {
         ->assertJsonPath('result.receipt.or_number', '0012345');
     $this->postJson(route('api.v1.cashier.orders.paid', $order), paidInCash())->assertUnprocessable()
         ->assertJsonValidationErrors(['order' => "Order {$order->number} has already been paid."]);
-    $this->getJson(route('api.v1.cashier.paid-today'))->assertOk()->assertJsonPath('total_centavos', 8000)->assertJsonPath('rows.0.or_number', '0012345');
     $this->getJson(route('api.v1.cashier.dashboard'))->assertOk()->assertJsonPath('today.cash_centavos', 8000);
     $this->getJson('/api/v1/cashier/receipts/'.Payment::sole()->id)->assertNotFound();
 

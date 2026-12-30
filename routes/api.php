@@ -94,7 +94,6 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
     Route::middleware(['auth:sanctum', 'role:cashier'])->prefix('cashier')->name('cashier.')->group(function () {
         Route::get('dashboard', [CashierController::class, 'dashboard'])->name('dashboard');
         Route::get('slip', [CashierController::class, 'lookup'])->name('slip');
-        Route::get('paid-today', [CashierController::class, 'paidToday'])->name('paid-today');
         Route::get('awaiting', [CashierController::class, 'awaiting'])->name('awaiting');
         Route::post('orders/{order}/paid', [CashierController::class, 'payOrder'])->name('orders.paid');
         Route::post('preorder-slips/{preorderSlip}/paid', [CashierController::class, 'payPreorderSlip'])->name('preorder-slips.paid');

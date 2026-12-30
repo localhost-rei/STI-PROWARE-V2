@@ -76,26 +76,6 @@ final class CashierDesk
     }
 
     /**
-     * Today's payments (every receipt issued today, the latest first) and
-     * what they add up to; a void payment is listed but not counted.
-     *
-     * @return array{rows: list<array<string, mixed>>, total_centavos: int}
-     */
-    public static function paidToday(): array
-    {
-        $today = now()->toDateString();
-        $filters = ['period' => 'today', 'date_from' => $today, 'date_to' => $today, 'method' => '', 'type' => '', 'status' => '', 'search' => '', 'group' => 'day'];
-
-        return [
-            'rows' => array_values(CashierRecords::query($filters)
-                ->with(['cashier', 'voider', 'buyer', 'order', 'preorderSlip.preorders'])
-                ->latest('paid_at')->latest('id')->get()
-                ->map(fn (Payment $payment): array => CashierRecords::row($payment))->all()),
-            'total_centavos' => CashierRecords::totals(CashierRecords::query($filters))['total_centavos'],
-        ];
-    }
-
-    /**
      * How it was paid, for Record Payment once it is paid: the OR#, Cash
      * (received and change) or GCash (its reference), who recorded it and when.
      *
