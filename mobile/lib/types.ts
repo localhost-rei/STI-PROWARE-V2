@@ -1395,6 +1395,8 @@ export type InventoryReportCards = {
     short_orders: number;
     received_pieces: number;
     free_pieces: number;
+    /** The Free Uniforms Given card: what the given pieces cost at the eStore. */
+    free_cost_centavos: number;
 };
 
 export type InventoryReportRow = {
@@ -1402,6 +1404,8 @@ export type InventoryReportRow = {
     order_number: string | null;
     date_ordered: string;
     total_centavos: number;
+    /** What did not arrive on an order closed short (the Not Received card's list). */
+    not_received_centavos: number;
     status: 'awaiting' | 'partially_received' | 'completed' | 'completed_short';
     status_label: string;
 };

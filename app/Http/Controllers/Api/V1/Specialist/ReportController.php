@@ -16,8 +16,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
 /**
  * The Specialist's Reports on the phone (30 Dec 2026, design A): the
  * website's four reports as tabs, each with its cards and its first list,
- * from the same services as the website. Sales: the cards and Sales by
- * Product. Inventory: the cards and the eStore orders. Reorder: the counts
+ * from the same services as the website; the cards choose the list as on
+ * the website (31 Dec 2026). Sales: the cards and Sales by Product. Inventory: the cards and the eStore orders. Reorder: the counts
  * and what to reorder (stock now, no period). Cancelled: the counts and the
  * cancelled orders and preorders. The Excel exports stay on the website.
  */
@@ -27,7 +27,8 @@ class ReportController extends Controller
     {
         [$from, $to] = $request->range();
         $summary = SalesReport::summary($from, $to);
-        $products = SalesReport::soldProducts($from, $to, null);
+        // The Below-Cost Loss card: only the products sold below cost.
+        $products = SalesReport::soldProducts($from, $to, null, $request->onlyBelowCost());
 
         return response()->json([
             'period' => $this->period($request->period(), $from, $to),
@@ -54,7 +55,8 @@ class ReportController extends Controller
     {
         [$from, $to] = $request->range();
         $summary = SalesReport::summary($from, $to);
-        $orders = SalesReport::spent($from, $to);
+        // The Not Received card: only the orders closed with some missing.
+        $orders = SalesReport::spent($from, $to, $request->input('only') === 'short');
 
         return response()->json([
             'period' => $this->period($request->period(), $from, $to),
@@ -65,12 +67,14 @@ class ReportController extends Controller
                 'short_orders' => $summary['short_orders'],
                 'received_pieces' => $summary['received_pieces'],
                 'free_pieces' => $summary['free_pieces'],
+                'free_cost_centavos' => $summary['free_cost_centavos'],
             ],
             ...$this->page($orders, fn (array $row): array => [
                 'id' => $row['id'],
                 'order_number' => $row['order_number'],
                 'date_ordered' => $row['date_ordered'],
                 'total_centavos' => $row['total_centavos'],
+                'not_received_centavos' => $row['not_arrived_centavos'],
                 'status' => $row['delivery_status'],
                 'status_label' => $row['delivery_status_label'],
             ]),
@@ -79,7 +83,8 @@ class ReportController extends Controller
 
     public function reorder(ReorderReportRequest $request): JsonResponse
     {
-        $list = ReorderList::page(null, null, max(1, $request->integer('page', 1)));
+        // A card chooses the list: Out of Stock, Below Reorder Point or Awaiting Delivery; all without one.
+        $list = ReorderList::page($request->status(), null, max(1, $request->integer('page', 1)));
 
         return response()->json([
             'cards' => $list['counts'],
@@ -105,7 +110,8 @@ class ReportController extends Controller
             $from = $first;
         }
 
-        $report = CancelledReport::page($from, $to, null, null);
+        // A card chooses the list: only the orders or only the preorders; both without one.
+        $report = CancelledReport::page($from, $to, $request->type(), null);
 
         return response()->json([
             'period' => $this->period($request->period(), $from, $to),

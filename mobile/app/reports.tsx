@@ -1,6 +1,24 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, CalendarDays, Check, ChevronDown } from 'lucide-react-native';
+import {
+    ArrowLeft,
+    Ban,
+    Banknote,
+    CalendarDays,
+    CalendarX,
+    Check,
+    ChevronDown,
+    ClipboardList,
+    Gift,
+    PackageCheck,
+    PackageX,
+    ShoppingCart,
+    TrendingDown,
+    TrendingUp,
+    Truck,
+    Wallet,
+} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -25,6 +43,7 @@ import type {
 import { usePagedList } from '@/lib/use-paged-list';
 
 const NAVY = '#0b1f4d';
+const YELLOW = '#FFD400';
 
 /** Rows shown at a time; Show more adds as many again. */
 const STEP = 10;
@@ -47,9 +66,6 @@ const PERIODS: { value: string; label: string }[] = [
     { value: 'school_year', label: 'This School Year' },
     { value: 'all', label: 'All Time' },
 ];
-
-/** Label colours that stay readable on navy. */
-const TONE = { blue: '#93c5fd', amber: '#fcd34d', green: '#86efac', red: '#fca5a5', violet: '#c4b5fd' } as const;
 
 /** Tag colours, as on the website (V1's colours). */
 const TAG = {
@@ -75,14 +91,26 @@ const items = (value: number): string => `${count(value)} ${value === 1 ? 'item'
 
 type Filters = { period: string; date_from: string; date_to: string };
 
+type ReorderStatus = ReorderReportRow['status'];
+
+/** The Reorder cards' lists, as on the website. */
+const REORDER_LISTS: Record<ReorderStatus, { caption: string; title: string; line: string }> = {
+    out_of_stock: { caption: 'Out of stock', title: 'Nothing out of stock', line: 'Every item has some left to sell.' },
+    reorder: { caption: 'Below reorder point', title: 'Nothing below its reorder point', line: 'Every item with some left is above it.' },
+    on_order: { caption: 'Awaiting delivery', title: 'Nothing awaiting delivery', line: 'No item to reorder is on an eStore order.' },
+};
+
 /**
  * The Specialist's Reports on the phone (30 Dec 2026, the user's design A):
  * the website's four reports as tabs that share the width, Sales (opens
  * first), Inventory, Reorder and Cancelled. The navy top has the period (All
  * Time first, as on the website; Reorder is the stock right now, so it has
- * none). Each tab: its navy cards, then its list 10 at a time with Show
- * more. Opened from the Dashboard's Reports row. Export to Excel stays on
- * the website.
+ * none). Each tab: its cards, then its list 10 at a time with Show more.
+ * The cards look and work as on the website (31 Dec 2026): white, the
+ * chosen one navy with a yellow figure, and a tap chooses the list (Sales:
+ * Below-Cost Loss; Inventory: Not Received; Reorder: all four, Items to
+ * Reorder first; Cancelled: both). Opened from the Dashboard's Reports row.
+ * Export to Excel stays on the website.
  */
 export default function ReportsScreen() {
     const insets = useSafeAreaInsets();
@@ -92,6 +120,11 @@ export default function ReportsScreen() {
     const [choosingDates, setChoosingDates] = useState(false);
     const [shown, setShown] = useState(STEP);
     const [refreshing, setRefreshing] = useState(false);
+    // The chosen card of each tab (none = the whole list; Reorder: Items to Reorder).
+    const [onlyBelowCost, setOnlyBelowCost] = useState(false);
+    const [onlyShort, setOnlyShort] = useState(false);
+    const [reorderStatus, setReorderStatus] = useState<ReorderStatus | null>(null);
+    const [cancelledType, setCancelledType] = useState<'order' | 'preorder' | null>(null);
     const list = useRef<ScrollView>(null);
 
     const query = new URLSearchParams({ period: filters.period });
@@ -101,13 +134,17 @@ export default function ReportsScreen() {
         query.set('date_to', filters.date_to);
     }
 
-    const sales = usePagedList<SalesReportRow, { period: ReportPeriod; cards: SalesReportCards; total: number }>(`/specialist/reports/sales?${query}`);
-    const inventory = usePagedList<InventoryReportRow, { period: ReportPeriod; cards: InventoryReportCards; total: number }>(
-        `/specialist/reports/inventory?${query}`,
+    const sales = usePagedList<SalesReportRow, { period: ReportPeriod; cards: SalesReportCards; total: number }>(
+        `/specialist/reports/sales?${query}${onlyBelowCost ? '&only=below_cost' : ''}`,
     );
-    const reorder = usePagedList<ReorderReportRow, { cards: ReorderReportCards; total: number }>('/specialist/reports/reorder');
+    const inventory = usePagedList<InventoryReportRow, { period: ReportPeriod; cards: InventoryReportCards; total: number }>(
+        `/specialist/reports/inventory?${query}${onlyShort ? '&only=short' : ''}`,
+    );
+    const reorder = usePagedList<ReorderReportRow, { cards: ReorderReportCards; total: number }>(
+        `/specialist/reports/reorder${reorderStatus ? `?status=${reorderStatus}` : ''}`,
+    );
     const cancelled = usePagedList<CancelledReportRow, { period: ReportPeriod; cards: CancelledReportCards; total: number }>(
-        `/specialist/reports/cancelled?${query}`,
+        `/specialist/reports/cancelled?${query}${cancelledType ? `&type=${cancelledType}` : ''}`,
     );
     const active = { sales, inventory, reorder, cancelled }[tab];
     const { reload } = active;
@@ -148,6 +185,18 @@ export default function ReportsScreen() {
               `${filters.date_from.slice(0, 4) === filters.date_to.slice(0, 4) ? formatDate(filters.date_from).replace(/, \d{4}$/, '') : formatDate(filters.date_from)} – ${formatDate(filters.date_to)}`
             : (PERIODS.find((option) => option.value === filters.period)?.label ?? 'All Time');
     const noneWords = filters.period === 'today' ? 'today' : 'in this period';
+    const tapAgain = 'Tap again for all';
+    const salesCards = sales.extra?.cards;
+    /** A Reorder card that chooses its list; tapped again, back to Items to Reorder. */
+    const reorderCard = (label: string, icon: LucideIcon, status: ReorderStatus, value: number, line: string): Card => ({
+        label,
+        icon,
+        value: items(value),
+        line: reorderStatus === status ? tapAgain : line,
+        chosen: reorderStatus === status,
+        onPress: () => setReorderStatus(reorderStatus === status ? null : status),
+    });
+    const profitShare =salesCards && salesCards.sales_centavos > 0 ? `${((salesCards.profit_centavos / salesCards.sales_centavos) * 100).toFixed(1)}% of sales` : 'Sales − Cost';
 
     return (
         <View className="flex-1 bg-page">
@@ -209,22 +258,42 @@ export default function ReportsScreen() {
                             <>
                                 <Cards
                                     first={[
-                                        { label: 'Total Sales', tone: 'blue', value: formatPeso(sales.extra.cards.sales_centavos), line: `${count(sales.extra.cards.orders)} ${sales.extra.cards.orders === 1 ? 'order' : 'orders'} · ${pieces(sales.extra.cards.pieces)}` },
-                                        { label: 'Total Cost', tone: 'amber', value: formatPeso(sales.extra.cards.cost_centavos), line: 'eStore cost' },
+                                        {
+                                            label: 'Total Sales',
+                                            icon: Banknote,
+                                            value: formatPeso(sales.extra.cards.sales_centavos),
+                                            line: `${count(sales.extra.cards.orders)} ${sales.extra.cards.orders === 1 ? 'order' : 'orders'} · ${pieces(sales.extra.cards.pieces)}`,
+                                        },
+                                        { label: 'Total Cost', icon: Wallet, value: formatPeso(sales.extra.cards.cost_centavos), line: 'eStore cost' },
                                     ]}
                                     second={[
-                                        { label: 'Gross Profit', tone: 'green', value: formatPeso(sales.extra.cards.profit_centavos), line: 'Sales − Cost' },
+                                        {
+                                            label: 'Gross Profit',
+                                            icon: sales.extra.cards.profit_centavos < 0 ? TrendingDown : TrendingUp,
+                                            value: formatPeso(sales.extra.cards.profit_centavos),
+                                            line: profitShare,
+                                            red: sales.extra.cards.profit_centavos < 0,
+                                        },
                                         {
                                             label: 'Below-Cost Loss',
-                                            tone: 'red',
+                                            icon: TrendingDown,
                                             value: formatPeso(sales.extra.cards.below_cost_loss_centavos),
-                                            line: `${count(sales.extra.cards.below_cost_lines)} ${sales.extra.cards.below_cost_lines === 1 ? 'sale' : 'sales'}`,
+                                            line: onlyBelowCost
+                                                ? tapAgain
+                                                : `${count(sales.extra.cards.below_cost_lines)} ${sales.extra.cards.below_cost_lines === 1 ? 'sale' : 'sales'} below cost`,
+                                            chosen: onlyBelowCost,
+                                            // As on the website: only when something was sold below cost.
+                                            onPress: onlyBelowCost || sales.extra.cards.below_cost_lines > 0 ? () => setOnlyBelowCost(!onlyBelowCost) : undefined,
                                         },
                                     ]}
                                 />
-                                {rowCount > 0 && <Caption text={`Sales by product · ${count(total)}`} />}
+                                {rowCount > 0 && <Caption text={`${onlyBelowCost ? 'Sold below cost' : 'Sales by product'} · ${count(total)}`} />}
                                 {rowCount === 0 ? (
-                                    <Empty title={`No sales ${noneWords}`} line="Choose another period." />
+                                    onlyBelowCost ? (
+                                        <Empty title={`Nothing sold below cost ${noneWords}`} line="Tap the card again for all sales." />
+                                    ) : (
+                                        <Empty title={`No sales ${noneWords}`} line="Choose another period." />
+                                    )
                                 ) : (
                                     <Rows>
                                         {(sales.items ?? []).slice(0, shown).map((row, index) => (
@@ -248,25 +317,40 @@ export default function ReportsScreen() {
                                     first={[
                                         {
                                             label: 'Total Purchases',
-                                            tone: 'blue',
+                                            icon: ClipboardList,
                                             value: formatPeso(inventory.extra.cards.purchases_centavos),
                                             line: `${count(inventory.extra.cards.purchase_orders)} eStore ${inventory.extra.cards.purchase_orders === 1 ? 'order' : 'orders'}`,
+                                            // All the eStore orders again.
+                                            onPress: onlyShort ? () => setOnlyShort(false) : undefined,
                                         },
                                         {
                                             label: 'Not Received',
-                                            tone: 'amber',
+                                            icon: PackageX,
                                             value: formatPeso(inventory.extra.cards.not_received_centavos),
-                                            line: `${count(inventory.extra.cards.short_orders)} short ${inventory.extra.cards.short_orders === 1 ? 'order' : 'orders'}`,
+                                            line: onlyShort
+                                                ? tapAgain
+                                                : `${count(inventory.extra.cards.short_orders)} short ${inventory.extra.cards.short_orders === 1 ? 'order' : 'orders'}`,
+                                            chosen: onlyShort,
+                                            onPress: onlyShort || inventory.extra.cards.short_orders > 0 ? () => setOnlyShort(!onlyShort) : undefined,
                                         },
                                     ]}
                                     second={[
-                                        { label: 'Pieces Received', tone: 'green', value: pieces(inventory.extra.cards.received_pieces), line: 'from the eStore' },
-                                        { label: 'Free Uniforms', tone: 'violet', value: pieces(inventory.extra.cards.free_pieces), line: 'given out' },
+                                        { label: 'Pieces Received', icon: PackageCheck, value: pieces(inventory.extra.cards.received_pieces), line: 'from Head Office' },
+                                        {
+                                            label: 'Free Uniforms Given',
+                                            icon: Gift,
+                                            value: formatPeso(inventory.extra.cards.free_cost_centavos),
+                                            line: `${pieces(inventory.extra.cards.free_pieces)} at eStore cost`,
+                                        },
                                     ]}
                                 />
-                                {rowCount > 0 && <Caption text={`eStore orders · ${count(total)}`} />}
+                                {rowCount > 0 && <Caption text={`${onlyShort ? 'Closed with some missing' : 'eStore orders'} · ${count(total)}`} />}
                                 {rowCount === 0 ? (
-                                    <Empty title={`No eStore orders ${noneWords}`} line="Choose another period." />
+                                    onlyShort ? (
+                                        <Empty title={`No short eStore orders ${noneWords}`} line="Tap the card again for all eStore orders." />
+                                    ) : (
+                                        <Empty title={`No eStore orders ${noneWords}`} line="Choose another period." />
+                                    )
                                 ) : (
                                     <Rows>
                                         {(inventory.items ?? []).slice(0, shown).map((row, index) => (
@@ -275,8 +359,16 @@ export default function ReportsScreen() {
                                                 first={index === 0}
                                                 title={row.order_number ? `Order #${row.order_number}` : 'Order'}
                                                 line={`Ordered ${formatDate(row.date_ordered)}`}
-                                                right={formatPeso(row.total_centavos)}
-                                                under={<Tag text={row.status_label} tone={DELIVERY_TAG[row.status]} />}
+                                                right={formatPeso(onlyShort ? row.not_received_centavos : row.total_centavos)}
+                                                under={
+                                                    onlyShort ? (
+                                                        <Text className="font-sans-bold text-[13px]" style={{ color: TAG.red.color }}>
+                                                            not received
+                                                        </Text>
+                                                    ) : (
+                                                        <Tag text={row.status_label} tone={DELIVERY_TAG[row.status]} />
+                                                    )
+                                                }
                                             />
                                         ))}
                                     </Rows>
@@ -288,17 +380,28 @@ export default function ReportsScreen() {
                             <>
                                 <Cards
                                     first={[
-                                        { label: 'To Reorder', tone: 'blue', value: items(reorder.extra.cards.all), line: 'need ordering' },
-                                        { label: 'Out of Stock', tone: 'red', value: items(reorder.extra.cards.out_of_stock), line: 'none left' },
+                                        {
+                                            label: 'Items to Reorder',
+                                            icon: ShoppingCart,
+                                            value: items(reorder.extra.cards.all),
+                                            line: 'need ordering',
+                                            chosen: reorderStatus === null,
+                                            onPress: reorderStatus === null ? undefined : () => setReorderStatus(null),
+                                        },
+                                        reorderCard('Out of Stock', PackageX, 'out_of_stock', reorder.extra.cards.out_of_stock, 'none left to sell'),
                                     ]}
                                     second={[
-                                        { label: 'Running Low', tone: 'amber', value: items(reorder.extra.cards.reorder), line: 'below reorder point' },
-                                        { label: 'On the Way', tone: 'green', value: items(reorder.extra.cards.on_order), line: 'ordered, not here' },
+                                        reorderCard('Below Reorder Point', TrendingDown, 'reorder', reorder.extra.cards.reorder, 'still some left'),
+                                        reorderCard('Awaiting Delivery', Truck, 'on_order', reorder.extra.cards.on_order, 'already ordered'),
                                     ]}
                                 />
-                                {rowCount > 0 && <Caption text={`To reorder · ${count(total)}`} />}
+                                {rowCount > 0 && <Caption text={`${reorderStatus ? REORDER_LISTS[reorderStatus].caption : 'To reorder'} · ${count(total)}`} />}
                                 {rowCount === 0 ? (
-                                    <Empty title="Nothing to reorder" line="Every item is above its reorder point." />
+                                    reorderStatus ? (
+                                        <Empty title={REORDER_LISTS[reorderStatus].title} line={REORDER_LISTS[reorderStatus].line} />
+                                    ) : (
+                                        <Empty title="Nothing to reorder" line="Every item is above its reorder point." />
+                                    )
                                 ) : (
                                     <Rows>
                                         {(reorder.items ?? []).slice(0, shown).map((row, index) => (
@@ -320,13 +423,34 @@ export default function ReportsScreen() {
                             <>
                                 <Cards
                                     first={[
-                                        { label: 'Cancelled Orders', tone: 'red', value: count(cancelled.extra.cards.orders), line: formatPeso(cancelled.extra.cards.orders_centavos) },
-                                        { label: 'Cancelled Preorders', tone: 'amber', value: count(cancelled.extra.cards.preorders), line: formatPeso(cancelled.extra.cards.preorders_centavos) },
+                                        {
+                                            label: 'Cancelled Orders',
+                                            icon: Ban,
+                                            value: `${count(cancelled.extra.cards.orders)} ${cancelled.extra.cards.orders === 1 ? 'order' : 'orders'}`,
+                                            line: cancelledType === 'order' ? tapAgain : 'cancelled or expired',
+                                            chosen: cancelledType === 'order',
+                                            onPress: () => setCancelledType(cancelledType === 'order' ? null : 'order'),
+                                        },
+                                        {
+                                            label: 'Cancelled Preorders',
+                                            icon: CalendarX,
+                                            value: `${count(cancelled.extra.cards.preorders)} ${cancelled.extra.cards.preorders === 1 ? 'preorder' : 'preorders'}`,
+                                            line: cancelledType === 'preorder' ? tapAgain : 'back orders, preorders',
+                                            chosen: cancelledType === 'preorder',
+                                            onPress: () => setCancelledType(cancelledType === 'preorder' ? null : 'preorder'),
+                                        },
                                     ]}
                                 />
-                                {rowCount > 0 && <Caption text={`Cancelled · ${count(total)}`} />}
+                                {rowCount > 0 && (
+                                    <Caption
+                                        text={`${cancelledType === 'order' ? 'Cancelled orders' : cancelledType === 'preorder' ? 'Cancelled preorders' : 'Cancelled'} · ${count(total)}`}
+                                    />
+                                )}
                                 {rowCount === 0 ? (
-                                    <Empty title={`Nothing cancelled ${noneWords}`} line="Choose another period." />
+                                    <Empty
+                                        title={`${cancelledType === 'order' ? 'No cancelled orders' : cancelledType === 'preorder' ? 'No cancelled preorders' : 'Nothing cancelled'} ${noneWords}`}
+                                        line={cancelledType ? 'Tap the card again for all.' : 'Choose another period.'}
+                                    />
                                 ) : (
                                     <Rows>
                                         {(cancelled.items ?? []).slice(0, shown).map((row, index) => (
@@ -422,9 +546,20 @@ export default function ReportsScreen() {
     );
 }
 
-type Card = { label: string; tone: keyof typeof TONE; value: string; line: string };
+type Card = {
+    label: string;
+    icon: LucideIcon;
+    value: string;
+    line: string;
+    /** The card whose list is shown: navy with a yellow figure, as on the website. */
+    chosen?: boolean;
+    /** A red figure (a loss). */
+    red?: boolean;
+    /** Only cards that choose a list can be tapped. */
+    onPress?: () => void;
+};
 
-/** The navy cards, two in a row. */
+/** The website's figure cards, two in a row: white, the chosen one navy. */
 function Cards({ first, second }: { first: Card[]; second?: Card[] }) {
     return (
         <View className="gap-2">
@@ -432,22 +567,48 @@ function Cards({ first, second }: { first: Card[]; second?: Card[] }) {
                 pair ? (
                     <View key={index} className="flex-row gap-2">
                         {pair.map((card) => (
-                            <View key={card.label} accessible accessibilityLabel={`${card.label}, ${card.value}, ${card.line}`} className="min-w-0 flex-1 rounded-[18px] px-3 py-2.5" style={{ backgroundColor: NAVY }}>
-                                <Text numberOfLines={1} className="font-sans-bold text-[13.5px]" style={{ color: TONE[card.tone] }}>
-                                    {card.label}
-                                </Text>
-                                <Text numberOfLines={1} adjustsFontSizeToFit className="mt-0.5 font-sans-bold text-[19px] text-white">
-                                    {card.value}
-                                </Text>
-                                <Text numberOfLines={1} className="font-sans text-[12.5px]" style={{ color: '#cbd5e1' }}>
-                                    {card.line}
-                                </Text>
-                            </View>
+                            <FigureCard key={card.label} card={card} />
                         ))}
                     </View>
                 ) : null,
             )}
         </View>
+    );
+}
+
+function FigureCard({ card }: { card: Card }) {
+    const Icon = card.icon;
+    const chosen = card.chosen ?? false;
+    const labelColor = chosen ? '#ffffff' : '#64748b';
+
+    return (
+        <Pressable
+            onPress={card.onPress}
+            disabled={!card.onPress}
+            accessibilityRole={card.onPress ? 'button' : undefined}
+            accessibilityState={{ selected: chosen }}
+            accessibilityLabel={`${card.label}, ${card.value}, ${card.line}`}
+            className={`min-w-0 flex-1 rounded-[18px] px-3 py-2.5 ${chosen ? '' : 'border border-slate-200 bg-white'} ${card.onPress ? (chosen ? 'active:opacity-80' : 'active:bg-slate-50') : ''}`}
+            style={chosen ? { backgroundColor: NAVY, borderWidth: 1, borderColor: NAVY } : undefined}
+        >
+            <View className="flex-row items-center justify-between gap-1.5">
+                <Text numberOfLines={1} className="min-w-0 flex-1 font-sans-bold text-[12.5px]" style={{ color: labelColor }}>
+                    {card.label}
+                </Text>
+                <Icon size={14} color={chosen ? 'rgba(255,255,255,0.8)' : '#94a3b8'} />
+            </View>
+            <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                className="mt-0.5 font-sans-bold text-[21px]"
+                style={{ color: chosen ? YELLOW : card.red ? TAG.red.color : '#0f172a' }}
+            >
+                {card.value}
+            </Text>
+            <Text numberOfLines={1} className="font-sans text-[12.5px]" style={{ color: chosen ? 'rgba(255,255,255,0.8)' : '#64748b' }}>
+                {card.line}
+            </Text>
+        </Pressable>
     );
 }
 
@@ -525,8 +686,8 @@ function Skeleton() {
         <View className="gap-2" accessibilityLabel="Loading">
             {[0, 1].map((pair) => (
                 <View key={pair} className="flex-row gap-2">
-                    <View className="h-[78px] flex-1 rounded-[18px]" style={{ backgroundColor: '#cbd5e1' }} />
-                    <View className="h-[78px] flex-1 rounded-[18px]" style={{ backgroundColor: '#cbd5e1' }} />
+                    <View className="h-[82px] flex-1 rounded-[18px] bg-slate-200" />
+                    <View className="h-[82px] flex-1 rounded-[18px] bg-slate-200" />
                 </View>
             ))}
             <View className="gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5">

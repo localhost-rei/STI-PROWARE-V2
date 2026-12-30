@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\DeliveryStatus;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Order;
@@ -54,6 +55,14 @@ test('Sales gives the four cards and the sales by product for the period', funct
         ->assertOk()
         ->assertJsonPath('cards.sales_centavos', 105000)
         ->assertJsonPath('total', 1);
+
+    // The Below-Cost Loss card: only the product sold below cost; the cards stay the same.
+    $this->getJson(route('api.v1.specialist.reports.sales', ['only' => 'below_cost']))
+        ->assertOk()
+        ->assertJsonPath('cards.sales_centavos', 137000)
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.name', 'STI Pencil Case')
+        ->assertJsonPath('data.0.profit_centavos', -8000);
 });
 
 test('a wrong period is refused with the website\'s reason', function () {
@@ -80,6 +89,23 @@ test('Inventory gives the purchase cards and the eStore orders, newest first', f
         ->assertJsonPath('data.0.status_label', 'Awaiting Delivery');
 });
 
+test('the Not Received card lists only the eStore orders closed with some missing', function () {
+    $short = PurchaseOrder::factory()
+        ->withItems([['item_code' => 'PRSH01-01', 'quantity_ordered' => 10, 'quantity_delivered' => 4, 'preorder_quantity' => 0, 'unit_price_centavos' => 1000, 'amount_centavos' => 10000]])
+        ->create(['order_number' => '31514', 'date_ordered' => '2026-11-15', 'total_amount_centavos' => 10000]);
+    $short->forceFill(['delivery_status' => DeliveryStatus::CompletedShort])->save();
+    PurchaseOrder::factory()->create(['order_number' => '31522', 'date_ordered' => '2026-11-19', 'total_amount_centavos' => 230220]);
+
+    $this->getJson(route('api.v1.specialist.reports.inventory', ['only' => 'short']))
+        ->assertOk()
+        ->assertJsonPath('cards.purchase_orders', 2)
+        ->assertJsonPath('cards.not_received_centavos', 6000)
+        ->assertJsonPath('cards.short_orders', 1)
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.order_number', '31514')
+        ->assertJsonPath('data.0.total_centavos', 4000)
+        ->assertJsonPath('data.0.not_received_centavos', 6000);
+});
 test('Reorder gives the counts and what to reorder, out of stock first', function () {
     $product = Product::factory()->create(['name' => 'STI Department Shirt', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 5]);
     ProductVariant::factory()->for($product)->create(['combination' => 'Size: M', 'choices' => [['option' => 'Size', 'choice' => 'M']], 'stock_on_hand' => 2, 'reorder_point' => 5]);
@@ -94,6 +120,16 @@ test('Reorder gives the counts and what to reorder, out of stock first', functio
         ->assertJsonPath('data.1.variant_label', 'M')
         ->assertJsonPath('data.1.free_to_sell', 2)
         ->assertJsonPath('data.1.status', 'reorder');
+
+    // A card shows only its list; the counts stay the same.
+    $this->getJson(route('api.v1.specialist.reports.reorder', ['status' => 'out_of_stock']))
+        ->assertOk()
+        ->assertJsonPath('cards.all', 2)
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.variant_label', 'L');
+    $this->getJson(route('api.v1.specialist.reports.reorder', ['status' => 'on_order']))
+        ->assertOk()
+        ->assertJsonPath('total', 0);
 });
 
 test('Cancelled gives the counts and the cancelled orders, newest first', function () {
@@ -112,6 +148,15 @@ test('Cancelled gives the counts and the cancelled orders, newest first', functi
         ->assertJsonPath('data.0.buyer_name', 'Juan Dela Cruz')
         ->assertJsonPath('data.0.items_text', 'STI Enamel Pin')
         ->assertJsonPath('data.0.cancelled_by', 'Buyer');
+
+    // The Cancelled Preorders card: none here; the counts stay the same.
+    $this->getJson(route('api.v1.specialist.reports.cancelled', ['type' => 'preorder']))
+        ->assertOk()
+        ->assertJsonPath('cards.orders', 2)
+        ->assertJsonPath('total', 0);
+    $this->getJson(route('api.v1.specialist.reports.cancelled', ['type' => 'order']))
+        ->assertOk()
+        ->assertJsonPath('total', 2);
 });
 
 test('only the Specialist sees the reports', function (string $role) {
