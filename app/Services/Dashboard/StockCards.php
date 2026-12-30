@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The stock cards on the Specialist's dashboard (website and phone To-do):
+ * The stock cards on the Specialist's website dashboard:
  *
  * - Reorder: items at or below their Reorder Point, the emptiest first.
  * - Best sellers this month, by pieces sold.

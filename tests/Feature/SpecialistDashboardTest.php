@@ -42,7 +42,7 @@ test('the Today cards count the orders placed today, waiting for payment and rea
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard')
             ->where('today', ['orders_today' => 3, 'waiting_for_payment' => 2, 'ready_for_release' => 2])
-            // The old to-do list and order cards are on the phone only.
+            // No task list or order cards on the website Dashboard.
             ->missing('tasks')
             ->missing('orderCards')
         );
