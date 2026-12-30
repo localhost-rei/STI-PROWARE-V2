@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, ChevronRight, PackagePlus, Search, SearchX, Truck, X } from 'lucide-react-native';
+import { ArrowLeft, ChevronRight, Search, SearchX, Truck, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
@@ -182,7 +182,6 @@ export default function AdminStockInScreen() {
                     className="h-[52px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
                     style={{ backgroundColor: NAVY }}
                 >
-                    <PackagePlus size={20} color="#ffffff" strokeWidth={2.2} />
                     <Text className="font-sans-bold text-base text-white">Stock In</Text>
                 </Pressable>
             </View>
