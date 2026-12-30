@@ -15,7 +15,7 @@ import StaffTag from '@/components/StaffTag';
 import UnderlineTabs from '@/components/UnderlineTabs';
 import { loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatClock, formatDate, formatDateTime, formatPeso, isoDate, paymentReference, receiptCount } from '@/lib/format';
+import { formatClock, formatDate, formatDateTime, formatPeso, isoDate, paymentReference } from '@/lib/format';
 import type { Page, PaymentFilters, PaymentRow, PaymentTotals } from '@/lib/types';
 
 const NAVY = '#0b1f4d';
@@ -210,7 +210,6 @@ export default function CashierHistoryScreen() {
                     <BigFigure
                         label="Total collected"
                         value={peso(cards?.total_centavos)}
-                        detail={cards ? receiptCount(cards.count) : ''}
                         chosen={card === 'total'}
                         onPress={() => show(CARD_FILTERS.total)}
                         accessibilityLabel={figureLabel('Total collected', cards?.total_centavos, card === 'total')}
@@ -220,7 +219,6 @@ export default function CashierHistoryScreen() {
                             label="Cash"
                             tone="plain"
                             value={peso(cards?.cash_centavos)}
-                            detail={cards ? receiptCount(cards.cash_count) : ''}
                             chosen={card === 'cash'}
                             onPress={() => show(card === 'cash' ? CARD_FILTERS.total : CARD_FILTERS.cash)}
                             accessibilityLabel={figureLabel('Cash', cards?.cash_centavos, card === 'cash')}
@@ -229,7 +227,6 @@ export default function CashierHistoryScreen() {
                             label="GCash"
                             tone="plain"
                             value={peso(cards?.gcash_centavos)}
-                            detail={cards ? receiptCount(cards.gcash_count) : ''}
                             chosen={card === 'gcash'}
                             onPress={() => show(card === 'gcash' ? CARD_FILTERS.total : CARD_FILTERS.gcash)}
                             accessibilityLabel={figureLabel('GCash', cards?.gcash_centavos, card === 'gcash')}
@@ -238,7 +235,6 @@ export default function CashierHistoryScreen() {
                             label="Voided"
                             tone="red"
                             value={peso(cards?.void_centavos)}
-                            detail={cards ? (cards.void_count > 0 ? `${cards.void_count}, not counted` : 'None') : ''}
                             chosen={card === 'void'}
                             onPress={() => show(card === 'void' ? CARD_FILTERS.total : CARD_FILTERS.void)}
                             accessibilityLabel={figureLabel('Voided', cards?.void_centavos, card === 'void')}

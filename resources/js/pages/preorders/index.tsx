@@ -57,35 +57,30 @@ type Stage = 'all' | PreorderStage;
 const cards: {
     value: PreorderStage;
     label: string;
-    detail: string;
     icon: LucideIcon;
     valueText: (summary: Record<PreorderStage, PreorderStageNumbers>) => string;
 }[] = [
     {
         value: 'to_order',
         label: 'To Order in eStore',
-        detail: 'preorders closed, order them',
         icon: ShoppingCart,
         valueText: (summary) => formatUnits(summary.to_order.pieces, 'Piece'),
     },
     {
         value: 'sold_out',
         label: 'Back Orders',
-        detail: 'sold-out sizes buyers wait for',
         icon: PackageSearch,
         valueText: (summary) => formatUnits(summary.sold_out.pieces, 'Piece'),
     },
     {
         value: 'open',
         label: 'Taking Preorders',
-        detail: 'closing soonest first',
         icon: CalendarClock,
         valueText: (summary) => productCount(summary.open.products),
     },
     {
         value: 'arrived',
         label: 'Arrived',
-        detail: 'buyers notified',
         icon: PackageCheck,
         valueText: (summary) => productCount(summary.arrived.products),
     },
@@ -271,7 +266,6 @@ export default function PreordersIndex({
                                 key={card.value}
                                 label={card.label}
                                 value={card.valueText(summary)}
-                                detail={card.detail}
                                 icon={card.icon}
                                 active={active}
                                 testId={`card-${card.value}`}

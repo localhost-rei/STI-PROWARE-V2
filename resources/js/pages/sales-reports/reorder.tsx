@@ -131,31 +131,26 @@ export default function ReorderProducts({
     const cards: {
         value: ReorderStatusFilter | null;
         label: string;
-        detail: string;
         icon: LucideIcon;
     }[] = [
         {
             value: null,
             label: 'Items to Reorder',
-            detail: 'at or below their reorder point',
             icon: ShoppingCart,
         },
         {
             value: 'out_of_stock',
             label: 'Out of Stock',
-            detail: 'none left to sell',
             icon: PackageX,
         },
         {
             value: 'reorder',
             label: 'Below Reorder Point',
-            detail: 'still some left',
             icon: TrendingDown,
         },
         {
             value: 'on_order',
             label: 'Awaiting Delivery',
-            detail: 'already ordered on the eStore',
             icon: Truck,
         },
     ];
@@ -187,7 +182,6 @@ export default function ReorderProducts({
                                 key={card.label}
                                 label={card.label}
                                 value={`${count.toLocaleString('en-PH')} ${count === 1 ? 'item' : 'items'}`}
-                                detail={card.detail}
                                 icon={card.icon}
                                 active={filters.status === card.value}
                                 testId={`card-${card.value ?? 'all'}`}

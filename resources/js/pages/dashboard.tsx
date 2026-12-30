@@ -145,50 +145,34 @@ export default function Dashboard({
 
                 <Cards>
                     <FigureCard
+                        navy
                         label="Orders today"
                         value={todayCounts.orders_today.toLocaleString('en-PH')}
-                        detail={
-                            todayCounts.orders_today === 0
-                                ? 'no orders placed yet'
-                                : 'placed today'
-                        }
                         icon={ShoppingBag}
                         testId="card-today"
                     />
                     <FigureCard
+                        navy
                         label="Pending payment"
                         value={todayCounts.waiting_for_payment.toLocaleString(
                             'en-PH',
                         )}
-                        detail={
-                            todayCounts.waiting_for_payment === 0
-                                ? 'no orders to be paid'
-                                : 'not paid yet'
-                        }
                         icon={Hourglass}
                         testId="card-pending"
                     />
                     <FigureCard
+                        navy
                         label="Ready for release"
                         value={todayCounts.ready_for_release.toLocaleString(
                             'en-PH',
                         )}
-                        detail={
-                            todayCounts.ready_for_release === 0
-                                ? 'no orders to release'
-                                : 'paid, not picked up yet'
-                        }
                         icon={Package}
                         testId="card-release"
                     />
                     <FigureCard
+                        navy
                         label="Reorder now"
                         value={`${reorder.toLocaleString('en-PH')} ${reorder === 1 ? 'item' : 'items'}`}
-                        detail={
-                            reorder === 0
-                                ? 'all items above the reorder point'
-                                : 'at or below the reorder point'
-                        }
                         icon={ShoppingCart}
                         testId="card-reorder"
                         onClick={() => setOpen('low_stock')}

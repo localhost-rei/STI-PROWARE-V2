@@ -36,7 +36,7 @@ import type { ReportPeriod } from '@/components/report-period-bar';
 import StockHistoryDialog, { When } from '@/components/stock-history-dialog';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { formatDateTime } from '@/lib/format';
-import { counted, formatUnits } from '@/lib/units';
+import { formatUnits } from '@/lib/units';
 import { cn, isSameSearch } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -223,11 +223,6 @@ export default function StockMovements({
                                         formatUnits(count.pieces, 'Piece')
                                     )
                                 }
-                                detail={counted(
-                                    count.entries,
-                                    'entry',
-                                    'entries',
-                                )}
                                 icon={card.icon}
                                 active={active}
                                 testId={`card-${card.value}`}

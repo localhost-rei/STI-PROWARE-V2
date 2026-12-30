@@ -35,7 +35,6 @@ import PurchaseOrderDetailsDialog from '@/components/purchase-order-details-dial
 import { reportPeriods } from '@/components/report-period-bar';
 import { formatDateOrdered, formatDateTime, formatPeso } from '@/lib/format';
 import { managesStock } from '@/lib/roles';
-import { formatUnits } from '@/lib/units';
 import { cn, isSameSearch } from '@/lib/utils';
 import type {
     Auth,
@@ -70,7 +69,6 @@ export default function PurchaseOrdersIndex({
     purchaseOrders,
     summary,
     cards,
-    cardNotes,
     filters,
     openPurchaseOrderId,
     followUpDays,
@@ -79,8 +77,6 @@ export default function PurchaseOrdersIndex({
     purchaseOrders: Paginated<PurchaseOrderSummary>;
     summary: PurchaseOrderTotals;
     cards: Record<PurchaseOrderCard, number>;
-    /** Pieces still to come, and orders completed with some missing. */
-    cardNotes: { pieces_to_come: number; completed_short: number };
     filters: PurchaseOrderFilters;
     openPurchaseOrderId: number | null;
     /** Days after the Date Ordered an order should be complete (Maintenance). */
@@ -197,16 +193,6 @@ export default function PurchaseOrdersIndex({
     const chosenCard =
         cardLabels.find((card) => card.value === filters.show) ?? cardLabels[0];
 
-    const notes: Record<PurchaseOrderCard, string> = {
-        all: 'uploaded from the eStore',
-        awaiting: `${formatUnits(cardNotes.pieces_to_come, 'Piece')} still to come`,
-        delayed: `waiting ${followUpDays} days or more`,
-        completed:
-            cardNotes.completed_short > 0
-                ? `${cardNotes.completed_short.toLocaleString('en-PH')} with some missing`
-                : 'none with missing pieces',
-    };
-
     return (
         <>
             <Head title="Purchase Orders" />
@@ -237,7 +223,6 @@ export default function PurchaseOrdersIndex({
                                 key={card.value}
                                 label={card.label}
                                 value={`${cards[card.value].toLocaleString('en-PH')} ${cards[card.value] === 1 ? 'order' : 'orders'}`}
-                                detail={notes[card.value]}
                                 icon={card.icon}
                                 active={active}
                                 testId={`card-${card.value}`}

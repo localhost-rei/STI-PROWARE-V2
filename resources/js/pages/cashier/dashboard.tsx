@@ -31,7 +31,7 @@ import type { PaymentListRequest } from '@/components/payment-list-dialog';
 import SlipScanBox from '@/components/slip-scan-box';
 import StaffTag from '@/components/staff-tag';
 import { daysWaiting, greeting, todayIso } from '@/lib/dates';
-import { formatDateOrdered, formatPeso, receiptCount } from '@/lib/format';
+import { formatDateOrdered, formatPeso } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Auth, AwaitingRow, PaymentRow, PaymentTotals } from '@/types';
 
@@ -58,7 +58,6 @@ export default function CashierDashboard({
 }) {
     const { auth } = usePage<{ auth: Auth }>().props;
     const firstName = auth.user.name.split(' ')[0];
-    const waitingCount = awaiting.orders + awaiting.slips;
     const [popup, setPopup] = useState<PaymentListRequest | null>(null);
     const [awaitingOpen, setAwaitingOpen] = useState(false);
 
@@ -146,13 +145,9 @@ export default function CashierDashboard({
 
                 <Cards>
                     <FigureCard
+                        navy
                         label="Collected today"
                         value={formatPeso(today.total_centavos)}
-                        detail={
-                            today.count === 0
-                                ? 'No payments today'
-                                : receiptCount(today.count)
-                        }
                         icon={Banknote}
                         testId="card-total"
                         onClick={() =>
@@ -166,25 +161,17 @@ export default function CashierDashboard({
                         }
                     />
                     <FigureCard
+                        navy
                         label="Pending payment"
                         value={formatPeso(awaiting.total_centavos)}
-                        detail={
-                            waitingCount === 0
-                                ? 'No slips waiting'
-                                : `${waitingCount.toLocaleString('en-PH')} ${waitingCount === 1 ? 'slip' : 'slips'} waiting`
-                        }
                         icon={Hourglass}
                         testId="card-awaiting"
                         onClick={() => setAwaitingOpen(true)}
                     />
                     <FigureCard
+                        navy
                         label="Voided today"
                         value={today.void_count.toLocaleString('en-PH')}
-                        detail={
-                            today.void_count === 0
-                                ? 'No voided payments'
-                                : `${formatPeso(today.void_centavos)}, not counted`
-                        }
                         icon={Ban}
                         testId="card-void"
                         onClick={() =>
@@ -198,13 +185,9 @@ export default function CashierDashboard({
                         }
                     />
                     <FigureCard
+                        navy
                         label="Last payment"
                         value={formatPeso(lastPayment?.amount_centavos ?? 0)}
-                        detail={
-                            lastPayment === null
-                                ? 'No payments yet'
-                                : `${lastPayment.number}, ${lastPayment.method_label}, ${paidWhen(lastPayment.paid_at)}`
-                        }
                         icon={ReceiptText}
                         title={
                             lastPayment === null
@@ -356,16 +339,5 @@ function recordUrl(number: string | null) {
     return CashierController.record({ query: { code: number ?? '' } });
 }
 
-/** "1:08 PM" today, "Dec 10" on another day. */
-function paidWhen(moment: string): string {
-    const paid = new Date(moment);
-
-    return new Intl.DateTimeFormat(
-        'en-PH',
-        paid.toDateString() === new Date().toDateString()
-            ? { timeStyle: 'short' }
-            : { month: 'short', day: 'numeric' },
-    ).format(paid);
-}
 
 CashierDashboard.layout = { newLook: true };
