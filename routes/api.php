@@ -131,6 +131,7 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
         Route::post('locked-accounts/{user}/unlock', [LockedAccountController::class, 'unlock'])->whereNumber('user')->name('locked-accounts.unlock');
         Route::post('preorder-slips/{preorderSlip}/release', [SpecialistOrderController::class, 'preorderRelease'])->name('preorder-slips.release');
         Route::post('orders/{order}/release', [SpecialistOrderController::class, 'release'])->name('orders.release');
+        Route::get('product-announcements', [ProductAnnouncementController::class, 'index'])->name('product-announcements.index');
         Route::post('product-announcements', [ProductAnnouncementController::class, 'store'])->name('product-announcements.store');
 
         Route::get('deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');

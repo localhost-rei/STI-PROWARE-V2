@@ -65,6 +65,25 @@ test('the dashboard lists the buyers who spent the most on released orders in th
     $this->getJson(route('api.v1.specialist.tasks'))->assertJsonPath('stock_cards.top_buyers.items.0.name', 'Juan Dela Cruz');
 });
 
+test("the phone's Tell Top Buyers page lists the products in stock and the buyers to tell", function () {
+    buyerWhoSpent('Juan Dela Cruz', 120000);
+    buyerWhoSpent('Bea Villareal', 30000);
+    tumblerInStock();
+    tumblerInStock(pieces: 0)->update(['name' => 'STI Bucket Hat']);
+
+    Sanctum::actingAs($this->specialist);
+    $this->getJson(route('api.v1.specialist.product-announcements.index'))
+        ->assertOk()
+        ->assertJsonPath('buyers_count', 2)
+        ->assertJsonPath('sizes', [10, 20, 50])
+        ->assertJsonCount(1, 'products')
+        ->assertJsonPath('products.0.product_name', 'STI Thermal Tumbler')
+        ->assertJsonPath('products.0.price_from_centavos', 48000);
+
+    Sanctum::actingAs(User::factory()->schoolAdmin()->create());
+    $this->getJson(route('api.v1.specialist.product-announcements.index'))->assertForbidden();
+});
+
 test('the Specialist tells the top buyers about a product in stock, once a day at most', function () {
     Notification::fake();
     $buyers = collect(range(1, 12))->map(fn (int $rank): User => buyerWhoSpent("Buyer {$rank}", (20 - $rank) * 10000));

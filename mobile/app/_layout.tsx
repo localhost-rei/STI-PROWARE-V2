@@ -76,6 +76,7 @@ function RootNavigator() {
                 <Stack.Screen name="record-free-uniform-group" />
                 <Stack.Screen name="scan-estore-po" />
                 <Stack.Screen name="reports" />
+                <Stack.Screen name="tell-top-buyers" />
                 <Stack.Screen name="slip-check" />
             </Stack.Protected>
 

@@ -592,69 +592,21 @@ export type StudentNotification = {
 
 /* ---------- The PROWARE Specialist ---------- */
 
-/** One to-do item, as on the website dashboard. */
-export type SpecialistTask = {
-    key: string;
-    kind: string;
-    /** On an "And N more" line, the N tasks it stands for. */
-    hidden: number;
-    title: string;
-    detail: string;
-    action: { label: string; url: string; method: string };
-    /** The phone screen that opens it; null means it is done on the website. */
-    target: { screen: 'order' | 'orders' | 'stock' | 'record_delivery'; id?: number } | null;
+/** A product in stock that can be announced to the top buyers (TopBuyers on the server). */
+export type AnnounceableProduct = {
+    product_id: number;
+    product_name: string;
+    arrived_on: string | null;
+    price_from_centavos: number | null;
+    price_to_centavos: number | null;
+    announced_at: string | null;
 };
 
-export type SpecialistTasks = {
-    now: SpecialistTask[];
-    today: SpecialistTask[];
-    week: SpecialistTask[];
-    /** The website dashboard's order cards: how many, and the first few. */
-    order_cards: Record<OrderCardKey, { count: number; orders: SpecialistOrder[] }>;
-    /** Low stock, best sellers and ready to order (missing on an older server). */
-    stock_cards?: StockCardsData;
-};
-
-/** The dashboard's stock cards (StockCards on the server). */
-export type StockCardsData = {
-    low_stock: {
-        count: number;
-        items: { product_id: number; product_name: string; pieces_left: number; out_of_stock: boolean; warn_at: number; low_sizes?: string | null }[];
-    };
-    best_sellers: { from: string; items: { product_id: number; product_name: string; pieces: number }[] };
-    /** Preorder slips waiting for their items; missing on an older server. */
-    preorder_slips?: { to_verify: number; paid: number; all: number };
-    /** Missing on a server from before this card. */
-    top_buyers?: {
-        from: string;
-        buyers_count: number;
-        items: {
-            user_id: number;
-            name: string;
-            email: string;
-            orders: number;
-            pieces: number;
-            spent_centavos: number;
-            last_bought_at: string | null;
-        }[];
-        sizes: number[];
-        products: {
-            product_id: number;
-            product_name: string;
-            arrived_on: string | null;
-            price_from_centavos: number | null;
-            price_to_centavos: number | null;
-            announced_at: string | null;
-        }[];
-        last: {
-            product_name: string;
-            top: number;
-            recipients: number;
-            note: string | null;
-            sent_at: string | null;
-            sent_by: string | null;
-        } | null;
-    };
+/** The Tell Top Buyers page (31 Dec 2026): the products in stock, Top 10 / 20 / 50, and how many bought in 3 months. */
+export type TellTopBuyersData = {
+    buyers_count: number;
+    sizes: number[];
+    products: AnnounceableProduct[];
 };
 
 /** The Specialist's phone Dashboard (27 Dec 2026): sales this month, orders to release and to pay, products to reorder. */
@@ -796,8 +748,6 @@ export type PreorderBuyer = {
     held_until: string | null;
     order_number: string | null;
 };
-
-export type OrderCardKey = 'waiting' | 'paid' | 'released_today';
 
 /** A student's order on the Specialist's list. */
 export type SpecialistOrder = Omit<StudentOrder, 'can_cancel'> & {

@@ -11,6 +11,7 @@ import {
     ClipboardPaste,
     Gift,
     Hourglass,
+    Megaphone,
     Package,
     PackageCheck,
     ScanLine,
@@ -328,6 +329,7 @@ export default function SpecialistDashboardScreen() {
                             <FreeUniformsRow figures={dashboard!.free_uniforms} />
                             <ScanPoRow />
                             <ReportsRow />
+                            <TellTopBuyersRow />
 
                             <View className="mt-1.5">
                                 <View className="min-h-9 flex-row items-center justify-between px-0.5 pb-2">
@@ -704,6 +706,29 @@ function ReportsRow() {
                 <Text className="font-sans-bold text-[16px] text-slate-900">Reports</Text>
                 <Text numberOfLines={1} className="font-sans-semibold text-[13.5px] text-slate-500">
                     Sales, stock, reorder, cancelled
+                </Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+        </Pressable>
+    );
+}
+
+/** Tell Top Buyers under Reports (31 Dec 2026): the website's product announcement, in two steps. */
+function TellTopBuyersRow() {
+    return (
+        <Pressable
+            onPress={() => router.push('/tell-top-buyers')}
+            accessibilityRole="button"
+            accessibilityLabel="Tell Top Buyers. Announce a product in stock. Open."
+            className="min-h-[60px] flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 active:bg-slate-50"
+        >
+            <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: '#e0e7ff' }}>
+                <Megaphone size={20} color={NAVY} />
+            </View>
+            <View className="min-w-0 flex-1">
+                <Text className="font-sans-bold text-[16px] text-slate-900">Tell Top Buyers</Text>
+                <Text numberOfLines={1} className="font-sans-semibold text-[13.5px] text-slate-500">
+                    Announce a product in stock
                 </Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
