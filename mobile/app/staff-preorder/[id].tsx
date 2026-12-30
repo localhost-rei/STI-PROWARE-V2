@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, CalendarClock } from 'lucide-react-native';
+import { ArrowLeft, BellRing, CalendarClock, CircleCheck, Package, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import LoadError from '@/components/LoadError';
 import { DateField } from '@/components/PaymentFilterParts';
 import { isRealDay, todayIso } from '@/components/PaymentPeriodPicker';
 import SheetButton from '@/components/SheetButton';
+import { WebsiteFigureCards } from '@/components/WebsiteFigureCard';
 import { actionError, ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { showDone } from '@/lib/done';
@@ -49,7 +50,7 @@ const statusLook: Record<string, { color: string; background: string }> = {
 /**
  * One preorder product on the Specialist's phone (29 Dec 2026, design B),
  * the website's preorder details: the navy top with Back, the name and its
- * stage; three navy figures (Students, Pieces, Paid); the pieces per size or
+ * stage; three white figure cards like the website (Students, Pieces, Paid); the pieces per size or
  * color with the eStore item code; who preordered with what happened, 5 at
  * a time. A preorder product has Change Dates (Reopen when closed); on Back
  * Orders a sold-out size can be marked as not restocked. Both pop-ups sit in
@@ -167,15 +168,17 @@ export default function StaffPreorderScreen() {
                 >
                     {error && <LoadError message={error} onRetry={load} className="" compact />}
 
-                    <View className="flex-row gap-2">
-                        <Figure label="Students" labelColor="#93c5fd" value={product.students_count.toLocaleString('en-PH')} />
-                        <Figure label={arrived ? 'Arrived' : 'Pieces'} labelColor="#fcd34d" value={pieces(product.pieces_total)} />
-                        {arrived ? (
-                            <Figure label="Notified" labelColor="#86efac" value={product.arrived_at ? shortDay(product.arrived_at) : '—'} />
-                        ) : (
-                            <Figure label="Paid" labelColor="#86efac" value={pieces(product.paid_pieces)} />
-                        )}
-                    </View>
+                    <WebsiteFigureCards
+                        rows={[
+                            [
+                                { label: 'Students', icon: Users, value: product.students_count.toLocaleString('en-PH') },
+                                { label: arrived ? 'Arrived' : 'Pieces', icon: Package, value: pieces(product.pieces_total) },
+                                arrived
+                                    ? { label: 'Notified', icon: BellRing, value: product.arrived_at ? shortDay(product.arrived_at) : '—' }
+                                    : { label: 'Paid', icon: CircleCheck, value: pieces(product.paid_pieces) },
+                            ],
+                        ]}
+                    />
 
                     <Text className="mx-0.5 mt-1 font-sans-bold text-xs uppercase tracking-wide text-slate-500">Per size / color</Text>
                     <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -284,20 +287,6 @@ function stageLine(product: PreorderProductView, stage: PreorderTab | 'all'): st
     }
 
     return `Preorder · ${product.accepts_preorders ? 'closes' : 'closed'} ${formatDate(product.preorders_close_on)}`;
-}
-
-/** A navy figure (as on the Dashboard and the product page). */
-function Figure({ label, labelColor, value }: { label: string; labelColor: string; value: string }) {
-    return (
-        <View className="flex-1 rounded-2xl px-3 py-2.5" style={{ backgroundColor: NAVY }} accessible accessibilityLabel={`${label}, ${value}`}>
-            <Text className="font-sans-bold text-[11.5px]" style={{ color: labelColor }}>
-                {label}
-            </Text>
-            <Text numberOfLines={1} className="mt-0.5 font-sans-bold text-[17px] text-white">
-                {value}
-            </Text>
-        </View>
-    );
 }
 
 /** One size or color: its eStore item code and buyers; the pieces on the right; on Back Orders, Won't be restocked. */

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, CircleCheck, Hourglass, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BottomSheet from '@/components/BottomSheet';
 import LoadError from '@/components/LoadError';
 import SheetButton from '@/components/SheetButton';
+import { WebsiteFigureCards } from '@/components/WebsiteFigureCard';
 import { actionError, ApiError, loadErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { showDone } from '@/lib/done';
@@ -39,7 +40,7 @@ const stillToGive = (student: Student): FreeUniformPiece[] => [student.top, stud
 /**
  * One free uniform group on the Specialist's phone (29 Dec 2026, design A),
  * the website's group pop-up: the navy top with Back, the group number and
- * enrollment date; three navy figures (Students, Given, Pending); the note;
+ * enrollment date; three white figure cards like the website (Students, Given, Pending); the note;
  * each student with the top and bottom, Given in green or Pending in amber.
  * A student waiting for a piece has the amber line with the stock left and
  * Give Now, which asks first in a pop-up in the middle of the screen. Out of
@@ -127,15 +128,19 @@ export default function FreeUniformGroupScreen() {
                 >
                     {error && <LoadError message={error} onRetry={load} className="" compact />}
 
-                    <View className="flex-row gap-2">
-                        <Figure
-                            label="Students"
-                            labelColor="#93c5fd"
-                            value={setNames.length === 1 ? `${all.length} ${setNames[0]}` : all.length.toLocaleString('en-PH')}
-                        />
-                        <Figure label="Given" labelColor="#86efac" value={pieces(given)} />
-                        <Figure label="Pending" labelColor="#fcd34d" value={pieces(pending)} />
-                    </View>
+                    <WebsiteFigureCards
+                        rows={[
+                            [
+                                {
+                                    label: 'Students',
+                                    icon: Users,
+                                    value: setNames.length === 1 ? `${all.length} ${setNames[0]}` : all.length.toLocaleString('en-PH'),
+                                },
+                                { label: 'Given', icon: CircleCheck, value: pieces(given) },
+                                { label: 'Pending', icon: Hourglass, value: pieces(pending) },
+                            ],
+                        ]}
+                    />
 
                     {group.note ? (
                         <View className="rounded-2xl border border-slate-200 bg-white px-3.5 py-3">
@@ -163,20 +168,6 @@ export default function FreeUniformGroupScreen() {
             )}
 
             <GiveNow student={giving} onClose={() => setGiving(null)} onGiven={load} />
-        </View>
-    );
-}
-
-/** A navy figure (as on the Dashboard and the Preorders page). */
-function Figure({ label, labelColor, value }: { label: string; labelColor: string; value: string }) {
-    return (
-        <View className="flex-1 rounded-2xl px-3 py-2.5" style={{ backgroundColor: NAVY }} accessible accessibilityLabel={`${label}, ${value}`}>
-            <Text className="font-sans-bold text-[11.5px]" style={{ color: labelColor }}>
-                {label}
-            </Text>
-            <Text numberOfLines={1} className="mt-0.5 font-sans-bold text-[17px] text-white">
-                {value}
-            </Text>
         </View>
     );
 }
