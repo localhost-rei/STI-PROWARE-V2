@@ -167,31 +167,29 @@ export default function StockScreen() {
                     {price ? (
                         <>
                             <View className="flex-row gap-2">
-                                <FigureCard label="On hand" icon={Boxes} value={pieces(product.stock_on_hand)} line="in the stockroom" onPress={() => setPopup('on_hand')} />
+                                <FigureCard label="On hand" icon={Boxes} value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
                                 <FigureCard
                                     label="To sell"
                                     icon={ShoppingBag}
-                                    line="free to sell"
                                     value={pieces(product.free_to_sell ?? product.stock_on_hand)}
                                     onPress={() => setPopup('to_sell')}
                                 />
                             </View>
                             <View className="flex-row gap-2">
-                                <FigureCard label="To order" icon={ShoppingCart} value={watched ? pieces(toOrder) : '—'} line={watched ? 'for reorder point' : 'not watched'} onPress={() => setPopup('to_order')} />
+                                <FigureCard label="To order" icon={ShoppingCart} value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
                                 <PriceCard price={price} onPress={price.can_sell ? () => setSaleOpen(true) : undefined} />
                             </View>
                         </>
                     ) : (
                         <View className="flex-row gap-2">
-                            <FigureCard label="On hand" icon={Boxes} value={pieces(product.stock_on_hand)} line="in the stockroom" onPress={() => setPopup('on_hand')} />
+                            <FigureCard label="On hand" icon={Boxes} value={pieces(product.stock_on_hand)} onPress={() => setPopup('on_hand')} />
                             <FigureCard
                                 label="To sell"
                                 icon={ShoppingBag}
-                                line="free to sell"
                                 value={pieces(product.free_to_sell ?? product.stock_on_hand)}
                                 onPress={() => setPopup('to_sell')}
                             />
-                            <FigureCard label="To order" icon={ShoppingCart} value={watched ? pieces(toOrder) : '—'} line={watched ? 'for reorder point' : 'not watched'} onPress={() => setPopup('to_order')} />
+                            <FigureCard label="To order" icon={ShoppingCart} value={watched ? pieces(toOrder) : '—'} onPress={() => setPopup('to_order')} />
                         </View>
                     )}
 
@@ -284,9 +282,9 @@ export default function StockScreen() {
     );
 }
 
-/** A figure card like the website's (31 Dec 2026): white, the name and icon, the figure and one line; tapping it shows what is behind the figure. */
-function FigureCard({ label, icon, value, line, onPress }: { label: string; icon: LucideIcon; value: string; line: string; onPress: () => void }) {
-    return <WebsiteFigureCard card={{ label, icon, value, line, onPress }} />;
+/** A figure card like the website's (31 Dec 2026): white, the name and icon, the figure; tapping it shows what is behind the figure. */
+function FigureCard({ label, icon, value, onPress }: { label: string; icon: LucideIcon; value: string; onPress: () => void }) {
+    return <WebsiteFigureCard card={{ label, icon, value, onPress }} />;
 }
 
 /**
@@ -310,11 +308,6 @@ function PriceCard({ price, onPress }: { price: ProductPrice; onPress?: () => vo
                 label: 'Price',
                 icon: Banknote,
                 value: onSale ? formatPeso(price.sale_low) : normal,
-                line: onSale
-                    ? `was ${formatPeso(price.normal_low)}${price.sale_ends_at ? ` · until ${formatDate(price.sale_ends_at).replace(/, \d{4}$/, '')}` : ''}`
-                    : price.can_sell
-                      ? 'Put on Sale'
-                      : 'normal price',
                 corner: (
                     <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: pill.background }}>
                         <Text className="font-sans-bold text-[10.5px]" style={{ color: pill.text }}>

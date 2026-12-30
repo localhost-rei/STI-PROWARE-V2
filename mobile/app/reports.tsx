@@ -186,18 +186,14 @@ export default function ReportsScreen() {
               `${filters.date_from.slice(0, 4) === filters.date_to.slice(0, 4) ? formatDate(filters.date_from).replace(/, \d{4}$/, '') : formatDate(filters.date_from)} – ${formatDate(filters.date_to)}`
             : (PERIODS.find((option) => option.value === filters.period)?.label ?? 'All Time');
     const noneWords = filters.period === 'today' ? 'today' : 'in this period';
-    const tapAgain = 'Tap again for all';
-    const salesCards = sales.extra?.cards;
     /** A Reorder card that chooses its list; tapped again, back to Items to Reorder. */
-    const reorderCard = (label: string, icon: LucideIcon, status: ReorderStatus, value: number, line: string): Card => ({
+    const reorderCard = (label: string, icon: LucideIcon, status: ReorderStatus, value: number): Card => ({
         label,
         icon,
         value: items(value),
-        line: reorderStatus === status ? tapAgain : line,
         chosen: reorderStatus === status,
         onPress: () => setReorderStatus(reorderStatus === status ? null : status),
     });
-    const profitShare =salesCards && salesCards.sales_centavos > 0 ? `${((salesCards.profit_centavos / salesCards.sales_centavos) * 100).toFixed(1)}% of sales` : 'Sales − Cost';
 
     return (
         <View className="flex-1 bg-page">
@@ -263,25 +259,20 @@ export default function ReportsScreen() {
                                             label: 'Total Sales',
                                             icon: Banknote,
                                             value: formatPeso(sales.extra.cards.sales_centavos),
-                                            line: `${count(sales.extra.cards.orders)} ${sales.extra.cards.orders === 1 ? 'order' : 'orders'} · ${pieces(sales.extra.cards.pieces)}`,
                                         },
-                                        { label: 'Total Cost', icon: Wallet, value: formatPeso(sales.extra.cards.cost_centavos), line: 'eStore cost' },
+                                        { label: 'Total Cost', icon: Wallet, value: formatPeso(sales.extra.cards.cost_centavos) },
                                     ]}
                                     second={[
                                         {
                                             label: 'Gross Profit',
                                             icon: sales.extra.cards.profit_centavos < 0 ? TrendingDown : TrendingUp,
                                             value: formatPeso(sales.extra.cards.profit_centavos),
-                                            line: profitShare,
                                             red: sales.extra.cards.profit_centavos < 0,
                                         },
                                         {
                                             label: 'Below-Cost Loss',
                                             icon: TrendingDown,
                                             value: formatPeso(sales.extra.cards.below_cost_loss_centavos),
-                                            line: onlyBelowCost
-                                                ? tapAgain
-                                                : `${count(sales.extra.cards.below_cost_lines)} ${sales.extra.cards.below_cost_lines === 1 ? 'sale' : 'sales'} below cost`,
                                             chosen: onlyBelowCost,
                                             // As on the website: only when something was sold below cost.
                                             onPress: onlyBelowCost || sales.extra.cards.below_cost_lines > 0 ? () => setOnlyBelowCost(!onlyBelowCost) : undefined,
@@ -320,7 +311,6 @@ export default function ReportsScreen() {
                                             label: 'Total Purchases',
                                             icon: ClipboardList,
                                             value: formatPeso(inventory.extra.cards.purchases_centavos),
-                                            line: `${count(inventory.extra.cards.purchase_orders)} eStore ${inventory.extra.cards.purchase_orders === 1 ? 'order' : 'orders'}`,
                                             // All the eStore orders again.
                                             onPress: onlyShort ? () => setOnlyShort(false) : undefined,
                                         },
@@ -328,20 +318,16 @@ export default function ReportsScreen() {
                                             label: 'Not Received',
                                             icon: PackageX,
                                             value: formatPeso(inventory.extra.cards.not_received_centavos),
-                                            line: onlyShort
-                                                ? tapAgain
-                                                : `${count(inventory.extra.cards.short_orders)} short ${inventory.extra.cards.short_orders === 1 ? 'order' : 'orders'}`,
                                             chosen: onlyShort,
                                             onPress: onlyShort || inventory.extra.cards.short_orders > 0 ? () => setOnlyShort(!onlyShort) : undefined,
                                         },
                                     ]}
                                     second={[
-                                        { label: 'Pieces Received', icon: PackageCheck, value: pieces(inventory.extra.cards.received_pieces), line: 'from Head Office' },
+                                        { label: 'Pieces Received', icon: PackageCheck, value: pieces(inventory.extra.cards.received_pieces) },
                                         {
                                             label: 'Free Uniforms Given',
                                             icon: Gift,
                                             value: formatPeso(inventory.extra.cards.free_cost_centavos),
-                                            line: `${pieces(inventory.extra.cards.free_pieces)} at eStore cost`,
                                         },
                                     ]}
                                 />
@@ -385,15 +371,14 @@ export default function ReportsScreen() {
                                             label: 'Items to Reorder',
                                             icon: ShoppingCart,
                                             value: items(reorder.extra.cards.all),
-                                            line: 'need ordering',
                                             chosen: reorderStatus === null,
                                             onPress: reorderStatus === null ? undefined : () => setReorderStatus(null),
                                         },
-                                        reorderCard('Out of Stock', PackageX, 'out_of_stock', reorder.extra.cards.out_of_stock, 'none left to sell'),
+                                        reorderCard('Out of Stock', PackageX, 'out_of_stock', reorder.extra.cards.out_of_stock),
                                     ]}
                                     second={[
-                                        reorderCard('Below Reorder Point', TrendingDown, 'reorder', reorder.extra.cards.reorder, 'still some left'),
-                                        reorderCard('Awaiting Delivery', Truck, 'on_order', reorder.extra.cards.on_order, 'already ordered'),
+                                        reorderCard('Below Reorder Point', TrendingDown, 'reorder', reorder.extra.cards.reorder),
+                                        reorderCard('Awaiting Delivery', Truck, 'on_order', reorder.extra.cards.on_order),
                                     ]}
                                 />
                                 {rowCount > 0 && <Caption text={`${reorderStatus ? REORDER_LISTS[reorderStatus].caption : 'To reorder'} · ${count(total)}`} />}
@@ -428,7 +413,6 @@ export default function ReportsScreen() {
                                             label: 'Cancelled Orders',
                                             icon: Ban,
                                             value: `${count(cancelled.extra.cards.orders)} ${cancelled.extra.cards.orders === 1 ? 'order' : 'orders'}`,
-                                            line: cancelledType === 'order' ? tapAgain : 'cancelled or expired',
                                             chosen: cancelledType === 'order',
                                             onPress: () => setCancelledType(cancelledType === 'order' ? null : 'order'),
                                         },
@@ -436,7 +420,6 @@ export default function ReportsScreen() {
                                             label: 'Cancelled Preorders',
                                             icon: CalendarX,
                                             value: `${count(cancelled.extra.cards.preorders)} ${cancelled.extra.cards.preorders === 1 ? 'preorder' : 'preorders'}`,
-                                            line: cancelledType === 'preorder' ? tapAgain : 'back orders, preorders',
                                             chosen: cancelledType === 'preorder',
                                             onPress: () => setCancelledType(cancelledType === 'preorder' ? null : 'preorder'),
                                         },
