@@ -89,8 +89,8 @@ test('the Preorders card counts the slips still waiting for their items, unpaid 
         ->assertJsonPath('counts', ['to_verify' => 1, 'paid' => 2, 'all' => 3])
         ->assertJsonPath('data.*.buyer_name', ['Teresita Lim', 'Juan Dela Cruz'])
         ->assertJsonPath('data.1.slips.*.number', [$readyToPickUp->number]);
-    $this->getJson(route('api.v1.specialist.tasks'))
-        ->assertJsonPath('stock_cards.preorder_slips.to_verify', 1);
+    $this->actingAs($this->specialist)->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('stockCards.preorder_slips.to_verify', 1));
 });
 
 test('an unknown tab is refused and only the Specialist sees the slips', function () {

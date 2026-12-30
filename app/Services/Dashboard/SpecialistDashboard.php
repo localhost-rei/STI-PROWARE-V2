@@ -18,7 +18,7 @@ use Carbon\CarbonImmutable;
  *   sales (?sales=2026-11), with the same figures as the Sales Report
  *   (released orders).
  *
- * The Highlights come from StockCards; the phone's To-do keeps SpecialistTasks.
+ * The Highlights come from StockCards.
  *
  * @phpstan-type GraphDay array{date: string, label: string, orders: int, sales_centavos: int, profit_centavos: int|null}
  * @phpstan-type GraphMonth array{value: string, label: string}
