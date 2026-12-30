@@ -10,7 +10,6 @@ export type WebsiteFigure = {
     label: string;
     icon: LucideIcon;
     value: string;
-    line: string;
     /** The card whose list is shown: navy with a yellow figure, as on the website. */
     chosen?: boolean;
     /** A red figure (a loss). */
@@ -24,8 +23,8 @@ export type WebsiteFigure = {
 /**
  * The website's figure card on the phone (31 Dec 2026, the user's pick for
  * every Specialist page): white, the grey name with its icon on the right,
- * the big figure and one short line; the chosen card navy with a yellow
- * figure.
+ * the big figure (no small line under it: the user, 30 Dec); the chosen
+ * card navy with a yellow figure.
  */
 export function WebsiteFigureCard({ card }: { card: WebsiteFigure }) {
     const Icon = card.icon;
@@ -37,7 +36,7 @@ export function WebsiteFigureCard({ card }: { card: WebsiteFigure }) {
             disabled={!card.onPress}
             accessibilityRole={card.onPress ? 'button' : undefined}
             accessibilityState={{ selected: chosen }}
-            accessibilityLabel={`${card.label}, ${card.value}, ${card.line}`}
+            accessibilityLabel={`${card.label}, ${card.value}`}
             className={`will-change-pressable min-w-0 flex-1 rounded-[18px] px-3 py-2.5 ${chosen ? '' : 'border border-slate-200 bg-white'} ${card.onPress ? (chosen ? 'active:opacity-80' : 'active:bg-slate-50') : ''}`}
             style={chosen ? { backgroundColor: NAVY, borderWidth: 1, borderColor: NAVY } : undefined}
         >
@@ -54,9 +53,6 @@ export function WebsiteFigureCard({ card }: { card: WebsiteFigure }) {
                 style={{ color: chosen ? YELLOW : card.red ? RED : '#0f172a' }}
             >
                 {card.value}
-            </Text>
-            <Text numberOfLines={1} className="font-sans text-[12.5px]" style={{ color: chosen ? 'rgba(255,255,255,0.8)' : '#64748b' }}>
-                {card.line}
             </Text>
         </Pressable>
     );

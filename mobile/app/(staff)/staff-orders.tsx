@@ -24,21 +24,19 @@ const STEP = 5;
 type Show = 'paid' | 'placed' | 'picked_up' | 'cancelled';
 
 /** The four cards, as on the website's Orders page. */
-const CARDS: { value: Show; label: string; icon: LucideIcon; line: string; empty: { title: string; line: string } }[] = [
-    { value: 'paid', label: 'Ready to Release', icon: Package, line: 'paid, hand over the items', empty: { title: 'No orders to release', line: 'Orders paid at the cashier show here.' } },
+const CARDS: { value: Show; label: string; icon: LucideIcon; empty: { title: string; line: string } }[] = [
+    { value: 'paid', label: 'Ready to Release', icon: Package, empty: { title: 'No orders to release', line: 'Orders paid at the cashier show here.' } },
     {
         value: 'placed',
         label: 'Waiting for Payment',
         icon: Hourglass,
-        line: 'not paid yet',
         empty: { title: 'No orders waiting for payment', line: 'New orders show here until the cashier records the payment.' },
     },
-    { value: 'picked_up', label: 'Released', icon: ShoppingBag, line: 'handed over to the buyers', empty: { title: 'No released orders yet', line: 'Orders show here once their items are released.' } },
+    { value: 'picked_up', label: 'Released', icon: ShoppingBag, empty: { title: 'No released orders yet', line: 'Orders show here once their items are released.' } },
     {
         value: 'cancelled',
         label: 'Cancelled',
         icon: Ban,
-        line: 'cancelled or expired',
         empty: { title: 'No cancelled orders', line: 'Orders cancelled by the buyer or not paid in time show here.' },
     },
 ];
@@ -238,7 +236,6 @@ export default function StaffOrdersScreen() {
                                 label: option.label,
                                 icon: option.icon,
                                 value: count === undefined ? '–' : `${count.toLocaleString('en-PH')} ${count === 1 ? 'order' : 'orders'}`,
-                                line: option.line,
                                 chosen: option.value === show,
                                 onPress: option.value === show ? undefined : () => setShow(option.value),
                             };

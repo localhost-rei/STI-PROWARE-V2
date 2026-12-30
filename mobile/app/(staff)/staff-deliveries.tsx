@@ -21,13 +21,12 @@ const STEP = 5;
 type Show = 'waiting' | 'recorded';
 
 /** The two cards, white like the website's (31 Dec 2026). */
-const CARDS: { value: Show; label: string; icon: LucideIcon; units: [string, string]; line: string; empty: { icon: LucideIcon; title: string; line: string } }[] = [
+const CARDS: { value: Show; label: string; icon: LucideIcon; units: [string, string]; empty: { icon: LucideIcon; title: string; line: string } }[] = [
     {
         value: 'waiting',
         label: 'Waiting for Delivery',
         icon: Truck,
         units: ['order', 'orders'],
-        line: 'from Head Office',
         empty: { icon: Boxes, title: 'Nothing is waiting for delivery', line: 'eStore orders show here once uploaded, until everything arrives.' },
     },
     {
@@ -35,7 +34,6 @@ const CARDS: { value: Show; label: string; icon: LucideIcon; units: [string, str
         label: 'Deliveries Recorded',
         icon: PackageCheck,
         units: ['delivery', 'deliveries'],
-        line: 'SI and DR saved',
         empty: { icon: Truck, title: 'No deliveries recorded yet', line: 'Deliveries show here once they are stocked in.' },
     },
 ];
@@ -193,7 +191,6 @@ export default function StaffDeliveriesScreen() {
                                 label: option.label,
                                 icon: option.icon,
                                 value: count === undefined ? '–' : `${count.toLocaleString('en-PH')} ${option.units[count === 1 ? 0 : 1]}`,
-                                line: option.line,
                                 chosen: option.value === show,
                                 onPress: option.value === show ? undefined : () => setShow(option.value),
                             };
