@@ -31,7 +31,7 @@ type StockTab = 'all' | 'low' | 'out';
 export default function StaffStockScreen() {
     const insets = useSafeAreaInsets();
     const isSchoolAdmin = useAuth().user?.role === 'school_admin';
-    // The Dashboard's Out of stock card opens Out of stock; the To-do's link, Reorder now.
+    // The School Admin Dashboard's out-of-stock pop-up opens the Out of stock tab.
     const params = useLocalSearchParams<{ tab?: string }>();
     const tab: StockTab = params.tab === 'low' || params.tab === 'out' ? params.tab : 'all';
     const chooseTab = (next: StockTab): void => router.setParams({ tab: next });

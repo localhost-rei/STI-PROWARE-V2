@@ -21,7 +21,7 @@ import { useKeyboardHeight } from '@/lib/use-keyboard-height';
  * for at Add to Cart, Preorder, Cart, Orders and Profile (the login opens
  * on top and closes back to where the student was). A signed-in student
  * also has their orders and slips; the PROWARE Specialist sees their
- * To-do, Orders and Stock instead of the store.
+ * Dashboard, Orders and Products instead of the store.
  */
 function RootNavigator() {
     const { user, restoring, signInNotice } = useAuth();
