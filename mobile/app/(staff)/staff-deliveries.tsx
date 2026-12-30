@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Boxes, ChevronRight, PackageCheck, PackagePlus, Search, SearchX, Truck, X } from 'lucide-react-native';
+import { ArrowLeft, Boxes, ChevronRight, PackageCheck, Search, SearchX, Truck, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -245,7 +245,6 @@ export default function StaffDeliveriesScreen() {
                     className="h-[52px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
                     style={{ backgroundColor: NAVY }}
                 >
-                    <PackagePlus size={20} color="#ffffff" strokeWidth={2.2} />
                     <Text className="font-sans-bold text-base text-white">Stock In</Text>
                 </Pressable>
             </View>

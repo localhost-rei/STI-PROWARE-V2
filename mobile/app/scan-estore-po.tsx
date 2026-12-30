@@ -6,7 +6,6 @@ import {
     CircleAlert,
     CircleCheck,
     CircleX,
-    Pencil,
     type LucideIcon,
 } from "lucide-react-native";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -359,7 +358,6 @@ function OrderView({
                         accessibilityLabel="Edit the email"
                         className="h-[38px] flex-row items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 active:bg-slate-50"
                     >
-                        <Pencil size={16} color={GREY} />
                         <Text className="font-sans-bold text-[14.5px] text-slate-700">
                             Edit
                         </Text>

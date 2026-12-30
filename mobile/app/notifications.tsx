@@ -7,7 +7,6 @@ import {
     BellRing,
     CalendarClock,
     CalendarX,
-    CheckCheck,
     CircleCheck,
     CircleX,
     ClipboardCheck,
@@ -586,7 +585,7 @@ export default function NotificationsScreen() {
                         accessibilityState={{ disabled: markingAll, busy: markingAll }}
                         className={`h-9 flex-row items-center gap-1.5 rounded-lg bg-white px-3 active:bg-slate-200 ${markingAll ? 'opacity-60' : ''}`}
                     >
-                        {markingAll ? <ActivityIndicator size="small" color={NAVY} /> : <CheckCheck size={16} color={NAVY} />}
+                        {markingAll && <ActivityIndicator size="small" color={NAVY} />}
                         <Text className="font-sans-bold text-[13px]" style={{ color: NAVY }}>
                             Mark all read
                         </Text>

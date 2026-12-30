@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, ChevronRight, Gift, PackageCheck, Plus, Search, SearchX, X } from 'lucide-react-native';
+import { ArrowLeft, ChevronRight, Gift, PackageCheck, Search, SearchX, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -223,7 +223,6 @@ export default function StaffFreeUniformsScreen() {
                     className="h-[50px] flex-row items-center justify-center gap-2 rounded-xl active:opacity-90"
                     style={{ backgroundColor: NAVY }}
                 >
-                    <Plus size={18} color="#ffffff" />
                     <Text className="font-sans-bold text-[15.5px] text-white">Record a Group</Text>
                 </Pressable>
             </View>

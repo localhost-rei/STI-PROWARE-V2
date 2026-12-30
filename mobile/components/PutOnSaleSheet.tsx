@@ -1,4 +1,3 @@
-import { Flame } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
@@ -366,7 +365,7 @@ function SaleForm({ details, open, onClose, onSaved }: { details: ProductSaleDet
                             className="h-[50px] flex-1 flex-row items-center justify-center gap-2 rounded-xl active:opacity-90"
                             style={{ backgroundColor: NAVY, opacity: missing === null ? 1 : 0.4 }}
                         >
-                            {saving ? <ActivityIndicator color="#ffffff" /> : details.sale ? null : <Flame size={18} color="#ffffff" />}
+                            {saving && <ActivityIndicator color="#ffffff" />}
                             <Text className="font-sans-bold text-[15.5px] text-white">{details.sale ? 'Save Changes' : 'Put on Sale'}</Text>
                         </Pressable>
                     </View>

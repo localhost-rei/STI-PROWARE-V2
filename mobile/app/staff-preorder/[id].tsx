@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, BellRing, CalendarClock, CircleCheck, Package, Users } from 'lucide-react-native';
+import { ArrowLeft, BellRing, CircleCheck, Package, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -245,7 +245,6 @@ export default function StaffPreorderScreen() {
                             className="mt-2 h-[50px] flex-row items-center justify-center gap-2 rounded-xl active:opacity-90"
                             style={{ backgroundColor: NAVY }}
                         >
-                            <CalendarClock size={18} color="#ffffff" />
                             <Text className="font-sans-bold text-[15.5px] text-white">
                                 {product.accepts_preorders ? 'Change Dates' : 'Reopen / Change Dates'}
                             </Text>
