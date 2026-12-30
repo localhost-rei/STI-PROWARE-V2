@@ -262,28 +262,33 @@ test('the school admin dashboard counts the orders not complete yet and the dela
         ->where('cards.delayed', 7));
 });
 
-test('the school admin dashboard lists the products to reorder, the largest suggested order first', function () {
+test('the school admin dashboard lists the products to reorder, a size never stocked included, the largest suggested order first', function () {
     $product = fn (string $name, ProductStatus $status = ProductStatus::Available): Product => Product::factory()->create(['name' => $name, 'status' => $status]);
     $shirt = $product('STI Shirt');
     ProductVariant::factory()->for($shirt)->create(['choices' => [['option' => 'Size', 'choice' => 'S']], 'combination' => 'size=S', 'status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 10]);
     ProductVariant::factory()->for($shirt)->create(['choices' => [['option' => 'Size', 'choice' => 'M']], 'combination' => 'size=M', 'status' => ProductStatus::Available, 'stock_on_hand' => 4, 'reorder_point' => 10]);
     ProductVariant::factory()->for($shirt)->create(['choices' => [['option' => 'Size', 'choice' => 'L']], 'combination' => 'size=L', 'status' => ProductStatus::Available, 'stock_on_hand' => 50, 'reorder_point' => 10]);
     ProductVariant::factory()->for($product('STI Mug'))->create(['status' => ProductStatus::Available, 'stock_on_hand' => 2, 'reorder_point' => 5]);
-    // Not counted: enough stock, a size that never had stock, and a product not in the store.
-    ProductVariant::factory()->for($product('STI Cap'))->create(['status' => ProductStatus::Available, 'stock_on_hand' => 30, 'reorder_point' => 5]);
+    // A size that never had stock is counted, as on the Specialist's Dashboard, but it is not sold out.
     ProductVariant::factory()->for($product('BSIT Polo'))->create(['status' => ProductStatus::Preorder, 'stock_on_hand' => 0, 'reorder_point' => 5]);
+    // Not counted: enough stock, and a product not in the store.
+    ProductVariant::factory()->for($product('STI Cap'))->create(['status' => ProductStatus::Available, 'stock_on_hand' => 30, 'reorder_point' => 5]);
     ProductVariant::factory()->for($product('Hidden Pin', ProductStatus::Draft))->create(['status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 5]);
 
     $this->actingAs($this->schoolAdmin)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('overview.reorder.out_of_stock', 1)
-        ->where('overview.reorder.low', 2)
-        ->has('overview.reorder.products', 2)
+        ->where('overview.reorder.low', 3)
+        ->has('overview.reorder.products', 3)
         ->where('overview.reorder.products.0.product_name', 'STI Shirt')
         ->where('overview.reorder.products.0.variants_count', 2)
         ->where('overview.reorder.products.0.out_of_stock_count', 1)
         ->where('overview.reorder.products.0.variants.0.left', 0)
-        ->where('overview.reorder.products.1.product_name', 'STI Mug')
-        ->where('overview.reorder.products.1.out_of_stock_count', 0));
+        ->where('overview.reorder.products.0.variants.0.sold_out', true)
+        ->where('overview.reorder.products.1.product_name', 'BSIT Polo')
+        ->where('overview.reorder.products.1.out_of_stock_count', 1)
+        ->where('overview.reorder.products.1.variants.0.sold_out', false)
+        ->where('overview.reorder.products.2.product_name', 'STI Mug')
+        ->where('overview.reorder.products.2.out_of_stock_count', 0));
 });
 
 test('the school admin dashboard shows only the pending back orders', function () {

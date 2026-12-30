@@ -180,6 +180,6 @@ test('the School Admin uses the stock lookup and records a delivery on the phone
     expect($order->refresh()->quantity_received_total)->toBe(5)
         ->and(Delivery::sole()->recorded_by)->toBe($admin->id);
 
-    $this->getJson(route('api.v1.specialist.tasks'))->assertForbidden();
+    $this->getJson(route('api.v1.specialist.dashboard'))->assertForbidden();
     $this->getJson(route('api.v1.specialist.orders.index'))->assertForbidden();
 });

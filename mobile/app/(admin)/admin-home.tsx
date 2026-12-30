@@ -161,7 +161,7 @@ export default function AdminHomeScreen() {
     const backOrders = dashboard?.back_orders;
     const locked = dashboard?.locked_accounts ?? [];
     const late = (deliveries?.orders ?? []).filter((order) => order.is_late);
-    const soldOut = (reorder?.products ?? []).filter((product) => product.out_of_stock_count > 0);
+    const soldOut = (reorder?.products ?? []).filter((product) => product.variants.some((variant) => variant.sold_out));
     const shownProducts = (reorder?.products ?? []).filter((product) => product.product_name.toLowerCase().includes(productSearch.trim().toLowerCase()));
     const firstName = (user?.name ?? '').split(' ')[0];
     // View all opens the tab the oldest late order is in.
@@ -420,7 +420,8 @@ export default function AdminHomeScreen() {
                         ) : (
                             <View>
                                 {soldOut.map((product, index) => {
-                                    const sizes = product.variants.filter((variant) => variant.left <= 0 && variant.label).map((variant) => variant.label);
+                                    const soldOutVariants = product.variants.filter((variant) => variant.sold_out);
+                                    const sizes = soldOutVariants.filter((variant) => variant.label).map((variant) => variant.label);
 
                                     return (
                                         <SheetRow
@@ -432,7 +433,7 @@ export default function AdminHomeScreen() {
                                                 <Text className="font-sans-bold text-xs text-red-700">
                                                     {product.variants_count === 1 && sizes.length === 0
                                                         ? 'Out of stock'
-                                                        : `${countOptions(product.out_of_stock_count, product.option_name)} out`}
+                                                        : `${countOptions(soldOutVariants.length, product.option_name)} out`}
                                                 </Text>
                                             }
                                         />

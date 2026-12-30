@@ -45,11 +45,6 @@ class CashierController extends Controller
         return response()->json($result);
     }
 
-    public function paidToday(): JsonResponse
-    {
-        return response()->json(CashierDesk::paidToday());
-    }
-
     public function payOrder(RecordPaymentRequest $request, Order $order, MarkOrderPaid $markPaid): JsonResponse
     {
         $message = $markPaid->handle($order, $request->user(), $request->tender());

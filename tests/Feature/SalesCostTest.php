@@ -18,7 +18,6 @@ use App\Models\UniformSet;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
-use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-09 10:00', 'Asia/Manila'));
@@ -330,7 +329,7 @@ test('the From and To days cannot be after today', function () {
         ->assertInertia(fn (Assert $page) => $page->where('filters.date_to', '2026-10-09'));
 });
 
-test('a price set before a dearer eStore order arrived is flagged on Products and the phone To-do', function () {
+test('a price set before a dearer eStore order arrived is flagged on Products', function () {
     $variant = costedJacket(); // ₱400 a piece, sent by the Pack of 5
     $order = receivedJacketOrder(packs: 1, pricePerPack: 250000); // ₱500 a piece
     $order->update(['order_number' => '30801']);
@@ -345,13 +344,6 @@ test('a price set before a dearer eStore order arrived is flagged on Products an
             'cost_centavos' => 50000,
             'order_number' => '30801',
         ]));
-
-    Sanctum::actingAs($this->specialist);
-    $this->getJson(route('api.v1.specialist.tasks'))
-        ->assertJsonPath('now.0.kind', 'below_cost')
-        ->assertJsonPath('now.0.title', 'Selling below cost: STI Jacket')
-        ->assertJsonPath('now.0.detail', 'Sells at ₱400.00 but cost ₱500.00 per piece on Order #30801. Every sale loses money. Update the Selling Price set by Head Office.')
-        ->assertJsonPath('now.0.action.url', route('products.edit', $variant->product_id));
 
     // Head Office's new Selling Price covers the Cost: the warning goes.
     $variant->product->update(['price_centavos' => 55000]);

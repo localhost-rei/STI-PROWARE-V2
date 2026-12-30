@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The Top buyers card on the Specialist's dashboard (website and phone
- * To-do): the buyers who spent the most on released orders in the last 3
+ * The Top buyers card on the Specialist's website dashboard (the phone has
+ * Tell Top Buyers): the buyers who spent the most on released orders in the last 3
  * months, and telling the top 10, 20 or 50 of them about a product in
  * stock (a notice and a phone notification), once a day at most per
  * product.

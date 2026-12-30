@@ -69,7 +69,13 @@ type ReorderProduct = {
     awaiting_delivery: boolean;
     /** Pieces to order on the eStore. */
     suggested: number;
-    variants: { label: string | null; left: number; suggested: number }[];
+    /** sold_out: it ran out (a size never stocked is not sold out). */
+    variants: {
+        label: string | null;
+        left: number;
+        sold_out: boolean;
+        suggested: number;
+    }[];
 };
 
 type BackOrderRow = {
@@ -201,9 +207,11 @@ export default function SchoolAdminDashboard({
                         value={count(reorder.low, 'product')}
                         icon={ShoppingCart}
                         testId="card-low"
-                        href={ProductController.index({
-                            query: { stock: 'low' },
-                        })}
+                        onClick={
+                            reorder.products.length > 0
+                                ? () => setPopup('reorder')
+                                : undefined
+                        }
                     />
                     <FigureCard
                         navy

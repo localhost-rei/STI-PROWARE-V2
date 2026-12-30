@@ -44,10 +44,10 @@ test('the Specialist signs in on the app and is told apart from a student', func
 ]);
 
 test('the Specialist\'s screens need the Specialist, and the shop needs a student', function () {
-    $this->getJson(route('api.v1.specialist.tasks'))->assertUnauthorized();
+    $this->getJson(route('api.v1.specialist.dashboard'))->assertUnauthorized();
 
     Sanctum::actingAs(User::factory()->student()->create());
-    $this->getJson(route('api.v1.specialist.tasks'))->assertForbidden();
+    $this->getJson(route('api.v1.specialist.dashboard'))->assertForbidden();
     $this->getJson(route('api.v1.specialist.orders.index'))->assertForbidden();
 
     Sanctum::actingAs(User::factory()->specialist()->create());
@@ -86,7 +86,7 @@ test('the phone Dashboard shows the website\'s sales this month, the orders to r
     $this->getJson(route('api.v1.specialist.dashboard'))->assertForbidden();
 });
 
-test('the phone Dashboard\'s To reorder counts the website Dashboard\'s products, a size never stocked included', function () {
+test('the phone Dashboard\'s To reorder counts the website Dashboard\'s products, a size never stocked included, as the School Admin\'s does', function () {
     $mug = Product::factory()->create(['name' => 'STI Mug', 'status' => ProductStatus::Available]);
     ProductVariant::factory()->for($mug)->create(['status' => ProductStatus::Available, 'stock_on_hand' => 0, 'reorder_point' => 5]);
     $polo = Product::factory()->create(['name' => 'Senior High Polo', 'status' => ProductStatus::Available]);
@@ -104,23 +104,8 @@ test('the phone Dashboard\'s To reorder counts the website Dashboard\'s products
     expect($products['Senior High Polo']['out_of_stock_count'])->toBe(1);
 
     Sanctum::actingAs(User::factory()->schoolAdmin()->create());
-    expect($this->getJson(route('api.v1.admin.dashboard'))->json('reorder.products.*.product_name'))->toBe(['STI Mug']);
-});
-
-test('the to-do list is the website dashboard\'s, and says which phone screen opens each task', function () {
-    $order = juansOrder();
-    $lanyard = Product::factory()->create(['name' => 'STI Lanyard', 'status' => ProductStatus::Available, 'low_stock_alert_at' => 5]);
-    ProductVariant::factory()->for($lanyard)->create(['stock_on_hand' => 2]);
-    Sanctum::actingAs(User::factory()->specialist()->create());
-
-    $tasks = $this->getJson(route('api.v1.specialist.tasks'))->assertOk();
-
-    // Student orders are order cards, as on the website, not tasks.
-    $tasks->assertJsonPath('now.0.title', 'Reorder now: STI Lanyard')
-        ->assertJsonPath('now.0.target', ['screen' => 'stock', 'id' => $lanyard->id])
-        ->assertJsonPath('order_cards.waiting.count', 1)
-        ->assertJsonPath('order_cards.waiting.orders.0.id', $order->id);
-    expect(array_keys($tasks->json()))->toBe(['now', 'today', 'week', 'order_cards', 'stock_cards']);
+    $admin = $this->getJson(route('api.v1.admin.dashboard'))->assertJsonPath('reorder.low', 2);
+    expect($admin->json('reorder.products.*.product_name'))->toBe($products->keys()->all());
 });
 
 test('the app lists the Specialist\'s orders exactly as the website does', function () {
@@ -251,15 +236,6 @@ test('recording a delivery on the app refuses more than what is left, in the web
     ])->assertJsonValidationErrors(['items.0.quantity_received' => 'Only 10 left to receive for Order #30801.']);
 
     expect($order->refresh()->percentReceived())->toBe(0);
-});
-
-test('an order not complete after 30 days is on the phone to-do list, to ask Head Office', function () {
-    orderWith(['PRUM01-01' => 10], ['order_number' => '30801', 'date_ordered' => '2026-09-04']);
-    Sanctum::actingAs(User::factory()->specialist()->create());
-
-    $this->getJson(route('api.v1.specialist.tasks'))
-        ->assertJsonPath('today.0.title', 'Not complete after 30 days: Order #30801')
-        ->assertJsonPath('today.0.target', null);
 });
 
 test('the stock lookup finds products by name or low stock, and shows the website\'s stock history', function () {

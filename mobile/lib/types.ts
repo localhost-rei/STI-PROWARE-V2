@@ -1068,12 +1068,6 @@ export type CashierLookup = {
     payment: PaymentRow | null;
 };
 
-/** Today's payments (every receipt issued today); a void one is listed but not in the total. */
-export type CashierPaidToday = {
-    rows: PaymentRow[];
-    total_centavos: number;
-};
-
 /** One payment as the cashier's lists show it (a Payment Receipt). */
 export type PaymentRow = {
     id: number;
@@ -1265,7 +1259,8 @@ export type AdminDashboard = {
             variants_count: number;
             out_of_stock_count: number;
             suggested: number;
-            variants: { label: string | null; left: number; suggested: number }[];
+            /** sold_out: it ran out (a size never stocked is not sold out). */
+            variants: { label: string | null; left: number; sold_out: boolean; suggested: number }[];
         }[];
     };
     back_orders: {

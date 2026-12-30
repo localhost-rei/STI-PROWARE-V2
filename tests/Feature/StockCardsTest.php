@@ -11,7 +11,6 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
-use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-13 10:00', 'Asia/Manila'));
@@ -36,11 +35,6 @@ test('the dashboard shows low stock and this month\'s best sellers', function ()
         ->where('stockCards.low_stock.items.1.pieces_left', 2)
         ->where('stockCards.best_sellers.from', '2026-11-01')
         ->where('stockCards.best_sellers.items.0', ['product_id' => $lanyard->id, 'product_name' => 'STI Lanyard', 'pieces' => 3]));
-
-    // The phone's To-do has the same cards.
-    Sanctum::actingAs($this->specialist);
-    $this->getJson(route('api.v1.specialist.tasks'))
-        ->assertJsonPath('stock_cards.low_stock.count', 2);
 });
 
 test('a low item with sizes names the sizes that are low, not its total', function () {
@@ -65,9 +59,4 @@ test('Ready to order and Preorders to set up are no longer on the dashboard or i
         ->missing('stockCards.preorders_to_set_up')
         ->has('stockCards.preorder_slips'));
     $this->get(route('maintenance.index'))->assertInertia(fn (Assert $page) => $page->missing('preordersBeforeOrdering'));
-
-    Sanctum::actingAs($this->specialist);
-    $this->getJson(route('api.v1.specialist.tasks'))
-        ->assertJsonMissingPath('stock_cards.ready_to_order')
-        ->assertJsonMissingPath('stock_cards.preorders_to_set_up');
 });

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronRight, Clock, ReceiptText, ScanLine, Search, Wallet } from 'lucide-react-native';
+import { ChevronRight, Clock, ReceiptText, Search, Wallet } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -224,7 +224,6 @@ export default function CashierScreen() {
                     className="h-[52px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-90"
                     style={{ backgroundColor: NAVY }}
                 >
-                    <ScanLine size={21} color="#ffffff" />
                     <Text className="font-sans-bold text-base text-white">Scan a Slip</Text>
                 </Pressable>
             </View>

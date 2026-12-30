@@ -59,10 +59,6 @@ test('the dashboard lists the buyers who spent the most on released orders in th
         ->where('stockCards.top_buyers.sizes', [10, 20, 50])
         ->where('stockCards.top_buyers.products.0.product_name', 'STI Thermal Tumbler')
         ->where('stockCards.top_buyers.products.0.price_from_centavos', 48000));
-
-    // The phone's To-do has the same card.
-    Sanctum::actingAs($this->specialist);
-    $this->getJson(route('api.v1.specialist.tasks'))->assertJsonPath('stock_cards.top_buyers.items.0.name', 'Juan Dela Cruz');
 });
 
 test("the phone's Tell Top Buyers page lists the products in stock and the buyers to tell", function () {

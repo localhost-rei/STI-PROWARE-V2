@@ -20,7 +20,6 @@ use App\Http\Controllers\Api\V1\Specialist\PurchaseOrderScanController;
 use App\Http\Controllers\Api\V1\Specialist\ReportController;
 use App\Http\Controllers\Api\V1\Specialist\StockAdjustmentController;
 use App\Http\Controllers\Api\V1\Specialist\StockController;
-use App\Http\Controllers\Api\V1\Specialist\TaskController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use App\Http\Controllers\PurchaseOrderDeliveryController;
@@ -94,7 +93,6 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
     Route::middleware(['auth:sanctum', 'role:cashier'])->prefix('cashier')->name('cashier.')->group(function () {
         Route::get('dashboard', [CashierController::class, 'dashboard'])->name('dashboard');
         Route::get('slip', [CashierController::class, 'lookup'])->name('slip');
-        Route::get('paid-today', [CashierController::class, 'paidToday'])->name('paid-today');
         Route::get('awaiting', [CashierController::class, 'awaiting'])->name('awaiting');
         Route::post('orders/{order}/paid', [CashierController::class, 'payOrder'])->name('orders.paid');
         Route::post('preorder-slips/{preorderSlip}/paid', [CashierController::class, 'payPreorderSlip'])->name('preorder-slips.paid');
@@ -121,7 +119,6 @@ Route::prefix('v1')->name('api.v1.')->middleware(UseRequestHostForPhotos::class)
     });
 
     Route::middleware(['auth:sanctum', 'role:specialist'])->prefix('specialist')->name('specialist.')->group(function () {
-        Route::get('tasks', TaskController::class)->name('tasks');
         Route::get('dashboard', SpecialistDashboardController::class)->name('dashboard');
 
         Route::get('orders', [SpecialistOrderController::class, 'index'])->name('orders.index');

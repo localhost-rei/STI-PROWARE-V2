@@ -160,13 +160,11 @@ export function MyAccountScreen({ user, onBack }: { user: SessionUser; onBack?: 
 
     const confirmSignOut = async (): Promise<void> => {
         const afterwards =
-            user.role === 'specialist'
-                ? 'Sign in again to see your To-do.'
-                : user.role === 'school_admin'
-                  ? 'Sign in again to see the Dashboard.'
-                  : user.role === 'cashier'
-                    ? 'Sign in again to record payments.'
-                    : 'You can still browse the store.';
+            user.role === 'specialist' || user.role === 'school_admin'
+                ? 'Sign in again to see the Dashboard.'
+                : user.role === 'cashier'
+                  ? 'Sign in again to record payments.'
+                  : 'You can still browse the store.';
 
         if (await ask({ title: 'Log out?', message: afterwards, confirmLabel: 'Log out', tone: 'red' })) {
             setSigningOut(true);
