@@ -53,19 +53,23 @@ export default function ProductTile({
     width,
     onOpen,
     heart,
+    compact = false,
 }: {
     product: StorefrontTileProduct;
     width: number;
     onOpen: (product: StorefrontTileProduct) => void;
     /** Left out where the buyer has no wishlist (PROWARE staff). */
     heart?: TileHeart;
+    /** The store's tiles (31 Dec 2026): a shorter photo and tighter spacing. */
+    compact?: boolean;
 }) {
     const comingSoon = product.status === 'preorder';
     const onSale = product.status === 'on_sale' && !product.sold_out;
     const unavailable = isUnavailable(product);
     const preorderButton = takesPreorders(product);
     const percent = onSale ? salePercent(product) : null;
-    const photoHeight = Math.round(width * 0.92);
+    const photoHeight = Math.round(width * (compact ? 0.78 : 0.92));
+    const buttonPadding = compact ? 'py-2' : 'py-2.5';
 
     return (
         <Pressable
@@ -165,8 +169,8 @@ export default function ProductTile({
             {/* grow, not flex-1: in the sideways On Sale / Preorder rows a
                 zero starting height let some phones squeeze the price and
                 button out of sight under the photo. */}
-            <View className="grow gap-1.5 p-2.5">
-                <Text numberOfLines={2} className="font-sans-bold text-sm text-slate-900">
+            <View className={`grow ${compact ? 'gap-1 p-2' : 'gap-1.5 p-2.5'}`}>
+                <Text numberOfLines={2} className={`font-sans-bold text-slate-900 ${compact ? 'text-[13px]' : 'text-sm'}`}>
                     {product.name}
                 </Text>
 
@@ -209,19 +213,19 @@ export default function ProductTile({
 
                 <View className="mt-auto pt-1">
                     {product.sold_out && !product.accepts_preorders ? (
-                        <View className="items-center rounded-lg bg-slate-100 py-2.5">
+                        <View className={`items-center rounded-lg bg-slate-100 ${buttonPadding}`}>
                             <Text className="font-sans-bold text-xs text-slate-500">
                                 {product.available_soon ? 'Available soon' : 'Unavailable for now'}
                             </Text>
                         </View>
                     ) : comingSoon && !product.accepts_preorders ? (
-                        <View className="items-center rounded-lg bg-slate-100 py-2.5">
+                        <View className={`items-center rounded-lg bg-slate-100 ${buttonPadding}`}>
                             <Text className="font-sans-bold text-xs text-slate-500">Preorders closed</Text>
                         </View>
                     ) : (
                         <View
                             style={{ backgroundColor: preorderButton ? NAVY : INK }}
-                            className="flex-row items-center justify-center gap-1.5 rounded-lg py-2.5"
+                            className={`flex-row items-center justify-center gap-1.5 rounded-lg ${buttonPadding}`}
                         >
                             {preorderButton ? (
                                 <CalendarClock size={15} color="#ffffff" />

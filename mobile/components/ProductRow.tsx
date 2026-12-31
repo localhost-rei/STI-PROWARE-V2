@@ -19,11 +19,14 @@ export default function ProductRow({
     width,
     onOpen,
     heartFor,
+    compact = false,
 }: {
     products: StorefrontTileProduct[];
     width: number;
     onOpen: (product: StorefrontTileProduct) => void;
     heartFor?: (product: StorefrontTileProduct) => TileHeart | undefined;
+    /** The store's smaller tiles (ProductTile's compact). */
+    compact?: boolean;
 }) {
     const tileWidth = Math.floor((width - GAP * 2) / TILES_IN_VIEW);
 
@@ -42,6 +45,7 @@ export default function ProductRow({
                     width={tileWidth}
                     onOpen={onOpen}
                     heart={heartFor?.(product)}
+                    compact={compact}
                 />
             ))}
         </ScrollView>

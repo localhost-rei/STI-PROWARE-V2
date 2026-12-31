@@ -521,7 +521,7 @@ export default function HomeScreen() {
             {onSale.length > 0 && (
                 <View>
                     <SectionTitle title="On Sale" onViewAll={() => choose('on_sale')} />
-                    <ProductRow products={onSale} width={width} onOpen={open} heartFor={heartFor} />
+                    <ProductRow products={onSale} width={width} onOpen={open} heartFor={heartFor} compact />
                 </View>
             )}
 
@@ -537,7 +537,7 @@ export default function HomeScreen() {
                             <EmptyNote>No preorders right now. New items appear here before they arrive.</EmptyNote>
                         </View>
                     ) : (
-                        <ProductRow products={preorders} width={width} onOpen={open} heartFor={heartFor} />
+                        <ProductRow products={preorders} width={width} onOpen={open} heartFor={heartFor} compact />
                     )}
                 </View>
             )}
@@ -716,7 +716,7 @@ export default function HomeScreen() {
                 contentContainerStyle={{ gap: GAP, paddingTop: 6, paddingBottom: 32 }}
                 ListHeaderComponent={mode === 'home' ? homeHeader : mode === 'uniforms' ? uniformsHeader : fullHeader}
                 renderItem={({ item }) => (
-                    <ProductTile product={item} width={tileWidth} onOpen={open} heart={heartFor(item)} />
+                    <ProductTile product={item} width={tileWidth} onOpen={open} heart={heartFor(item)} compact />
                 )}
                 ListEmptyComponent={
                     isFullMode(mode) ? (
