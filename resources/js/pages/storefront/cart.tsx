@@ -531,7 +531,7 @@ function CartLineRow({
                     )}
                 </span>
                 <div className="min-w-0">
-                    <p className="truncate text-[15px] font-black text-slate-900">
+                    <p className="line-clamp-2 text-[15px] font-black text-slate-900">
                         {set ? set.name : line.product_name}
                     </p>
                     {set && (
