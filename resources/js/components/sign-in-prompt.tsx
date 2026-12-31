@@ -48,10 +48,13 @@ export function MicrosoftLogo({ className }: { className?: string }) {
 }
 
 /**
- * The Microsoft 365 sign-in popup. For now "Sign in with Microsoft" is a
- * placeholder: when it is connected, it will send the person to Microsoft's
- * own sign-in page for their STI account (PROWARE never asks for their
- * Microsoft password itself), then bring them back signed in.
+ * The Microsoft 365 sign-in popup, all navy like the store banner (31 Dec
+ * 2026, the user's design C): it always opens in the middle of the screen,
+ * however far the page is scrolled, and only the X closes it. For now "Sign
+ * in with Microsoft" is a placeholder: when it is connected, it will send
+ * the person to Microsoft's own sign-in page for their STI account (PROWARE
+ * never asks for their Microsoft password itself), then bring them back
+ * signed in.
  */
 function SignInPromptDialog({
     open,
@@ -72,32 +75,30 @@ function SignInPromptDialog({
 
     return (
         <Dialog open={open} onOpenChange={changeOpen}>
-            <DialogContent className="gap-0 overflow-hidden rounded-3xl border-slate-200 p-0 sm:max-w-md [&>button:last-child]:hidden">
-                <div className="flex justify-end px-5 pt-5">
-                    <DialogClose className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
-                        <X size={20} />
-                        <span className="sr-only">Close</span>
-                    </DialogClose>
-                </div>
+            <DialogContent className="gap-0 overflow-hidden rounded-3xl border-0 bg-[linear-gradient(160deg,#0b1f4d,#1d4ed8)] p-0 text-white shadow-2xl sm:max-w-md [&>button:last-child]:hidden">
+                <DialogClose className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white/12 text-white transition hover:bg-white/25 active:scale-95">
+                    <X size={20} />
+                    <span className="sr-only">Close</span>
+                </DialogClose>
 
-                <div className="px-8 pb-8 text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-[#0b1f4d]">
-                        <ShoppingCart size={26} />
+                <div className="px-8 pt-11 pb-8 text-center">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FFD400] text-[#0b1f4d]">
+                        <ShoppingCart size={30} />
                     </div>
 
-                    <DialogTitle className="mt-5 text-xl font-black text-slate-900">
-                        Sign in to continue
+                    <DialogTitle className="mt-5 text-2xl font-bold text-white">
+                        Sign in to{' '}
+                        <span className="text-[#FFD400]">continue</span>
                     </DialogTitle>
-                    <DialogDescription className="mt-2 text-sm leading-6 text-slate-500">
-                        Sign in with your STI Microsoft 365 account to add items
-                        to your cart or wishlist, or to preorder. You can keep
-                        browsing without signing in.
+                    <DialogDescription className="mt-2 text-[0.94rem] leading-6 text-white/80">
+                        Use your STI Microsoft 365 account to add to cart, save
+                        items, or preorder.
                     </DialogDescription>
 
                     <button
                         type="button"
                         onClick={() => setTriedMicrosoft(true)}
-                        className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-black text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+                        className="mt-6 flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-5 text-[0.94rem] font-bold text-[#0b1f4d] shadow-sm transition hover:bg-blue-50 active:scale-[0.98]"
                         data-test="microsoft-sign-in-button"
                     >
                         <MicrosoftLogo className="h-5 w-5" />
@@ -118,11 +119,11 @@ function SignInPromptDialog({
                         </div>
                     )}
 
-                    <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-500">
+                    <p className="mt-6 border-t border-white/15 pt-5 text-sm text-white/75">
                         Staff, or a student with a PROWARE account?{' '}
                         <Link
                             href={login()}
-                            className="font-bold text-[#16397f] hover:underline"
+                            className="font-bold text-[#FFD400] hover:underline"
                         >
                             Sign in with your email and password
                         </Link>
