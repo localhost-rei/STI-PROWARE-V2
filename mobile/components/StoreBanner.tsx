@@ -1,4 +1,4 @@
-import { ArrowRight, ImageIcon, Star } from 'lucide-react-native';
+import { ImageIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Pressable, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -7,16 +7,18 @@ import { formatPeso } from '@/lib/format';
 import type { StorefrontTileProduct } from '@/lib/types';
 
 const NAVY = '#0b1f4d';
+const YELLOW = '#facc15';
 const CHANGE_EVERY_MS = 3500;
 /** After a swipe or a tap the cards wait this long before moving again. */
 const WAIT_AFTER_TOUCH_MS = 3000;
-const CARD_WIDTH = 104;
-const CARD_PHOTO = 104;
+const CARD_WIDTH = 78;
+const CARD_PHOTO = 78;
 
 /**
- * The store banner on Home (21 Dec 2026, like the website's): who the store
- * is for, Shop Now, and the products fanned out like a hand of cards: the
- * front one with its name and price, one tilted on each side. Every few
+ * The store banner on Home (21 Dec 2026, like the website's; 31 Dec 2026, the
+ * approved app storefront): Shop STI merch online, Shop Now, and five
+ * products fanned out like a hand of cards: the front one with its name and
+ * price, two tilted on each side. Every few
  * seconds the next product comes to the front; a swipe moves them too, and
  * they do not move by themselves for people who turned off animations.
  * Tapping a card opens that product.
@@ -69,7 +71,7 @@ export default function StoreBanner({
         <View className="gap-2.5">
             <View
                 className="overflow-hidden rounded-[14px]"
-                style={{ backgroundColor: NAVY, minHeight: 196 }}
+                style={{ backgroundColor: NAVY, height: 178 }}
                 onLayout={(event) => {
                     const { width, height } = event.nativeEvent.layout;
                     setSize((current) =>
@@ -82,32 +84,30 @@ export default function StoreBanner({
                         <Defs>
                             <LinearGradient id="banner" x1="0" y1="0" x2="1" y2="1">
                                 <Stop offset="0" stopColor={NAVY} />
-                                <Stop offset="1" stopColor="#16397f" />
+                                <Stop offset="1" stopColor="#1d4ed8" />
                             </LinearGradient>
                         </Defs>
                         <Rect x="0" y="0" width={size.width} height={size.height} fill="url(#banner)" />
                     </Svg>
                 )}
 
-                <View className="flex-row">
-                    <View className="z-10 gap-2 py-5 pl-[18px]" style={{ width: count > 0 ? '60%' : '100%' }}>
-                        <View className="flex-row items-center gap-1.5 self-start rounded-md border border-white/20 bg-white/10 px-2 py-1">
-                            <Star size={11} color="#ffffff" fill="#ffffff" />
-                            <Text className="font-sans-bold text-[11px] tracking-wide text-white">OFFICIAL STORE</Text>
-                        </View>
-                        <Text className="font-sans-bold text-[23px] leading-7 text-white">Official STI merchandise</Text>
-                        <Text className="font-sans text-[13px] leading-[18px] text-slate-300">
-                            Order online, pay at the cashier, then claim your items at the PROWARE office.
+                <View className="flex-1 flex-row">
+                    <View className="z-10 pl-4 pt-[18px]" style={{ width: count > 0 ? '58%' : '100%' }}>
+                        <Text className="font-sans-bold text-[11px] tracking-wide" style={{ color: YELLOW }}>
+                            OFFICIAL STI STORE
+                        </Text>
+                        <Text className="mt-1 font-sans-bold text-xl leading-6 text-white">Shop STI merch online</Text>
+                        <Text numberOfLines={1} className="mt-1 font-sans text-[13px] text-slate-300">
+                            Uniforms, shirts and more
                         </Text>
                         <Pressable
                             onPress={onShopNow}
                             accessibilityRole="button"
-                            className="mt-1 flex-row items-center gap-1.5 self-start rounded-lg bg-white px-3.5 py-2.5 active:bg-slate-200"
+                            className="mt-3 self-start rounded-lg bg-white px-3.5 py-2.5 active:bg-slate-200"
                         >
-                            <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
+                            <Text className="font-sans-bold text-[13px]" style={{ color: NAVY }}>
                                 Shop Now
                             </Text>
-                            <ArrowRight size={16} color={NAVY} />
                         </Pressable>
                     </View>
 
@@ -115,7 +115,7 @@ export default function StoreBanner({
                         <View
                             accessibilityRole="adjustable"
                             accessibilityLabel="Popular items"
-                            className="flex-1 items-center justify-center"
+                            className="flex-1 items-center"
                             onTouchStart={(event) => {
                                 touchStartX.current = event.nativeEvent.pageX;
                             }}
@@ -129,7 +129,7 @@ export default function StoreBanner({
                             }}
                         >
                             {deck.map((product, index) => {
-                                // -1 on the left, 0 in front, 1 on the right; the rest wait hidden.
+                                // -2 and -1 on the left, 0 in front, 1 and 2 on the right; the rest wait hidden.
                                 const half = Math.floor(count / 2);
                                 const from = count === 1 ? 0 : ((index - front + count + half) % count) - half;
 
@@ -137,7 +137,7 @@ export default function StoreBanner({
                                     <DeckCard
                                         key={product.id}
                                         product={product}
-                                        from={Math.max(-2, Math.min(2, from))}
+                                        from={Math.max(-3, Math.min(3, from))}
                                         animate={!reduceMotion}
                                         onPress={() => {
                                             setWaitUntil(Date.now() + WAIT_AFTER_TOUCH_MS);
@@ -173,7 +173,7 @@ function DeckCard({
     onPress,
 }: {
     product: StorefrontTileProduct;
-    /** Its place: 0 in front, -1 and 1 beside it, -2 and 2 hidden. */
+    /** Its place: 0 in front, -2 to 2 fanned out beside it, -3 and 3 hidden. */
     from: number;
     animate: boolean;
     onPress: () => void;
@@ -191,26 +191,43 @@ function DeckCard({
     }, [from, animate, place]);
 
     const inFront = from === 0;
-    const hidden = Math.abs(from) > 1;
+    const hidden = Math.abs(from) > 2;
 
     return (
         <Animated.View
             pointerEvents={inFront ? 'auto' : 'none'}
             style={{
                 position: 'absolute',
+                bottom: 10,
                 width: CARD_WIDTH,
-                zIndex: 3 - Math.abs(from),
-                opacity: place.interpolate({ inputRange: [-2, -1, 0, 1, 2], outputRange: [0, 1, 1, 1, 0] }),
+                zIndex: 4 - Math.abs(from),
+                opacity: place.interpolate({ inputRange: [-3, -2, 0, 2, 3], outputRange: [0, 1, 1, 1, 0] }),
                 transform: [
-                    { translateX: place.interpolate({ inputRange: [-2, -1, 0, 1, 2], outputRange: [-44, -34, 0, 34, 44] }) },
-                    { translateY: place.interpolate({ inputRange: [-1, 0, 1], outputRange: [6, 0, 6], extrapolate: 'clamp' }) },
                     {
-                        rotate: place.interpolate({
-                            inputRange: [-2, -1, 0, 1, 2],
-                            outputRange: ['-16deg', '-11deg', '0deg', '11deg', '16deg'],
+                        translateX: place.interpolate({
+                            inputRange: [-3, -2, -1, 0, 1, 2, 3],
+                            outputRange: [-76, -58, -30, 0, 30, 58, 76],
                         }),
                     },
-                    { scale: place.interpolate({ inputRange: [-2, -1, 0, 1, 2], outputRange: [0.7, 0.84, 1, 0.84, 0.7] }) },
+                    {
+                        translateY: place.interpolate({
+                            inputRange: [-2, -1, 0, 1, 2],
+                            outputRange: [16, 6, 0, 6, 16],
+                            extrapolate: 'clamp',
+                        }),
+                    },
+                    {
+                        rotate: place.interpolate({
+                            inputRange: [-3, -2, -1, 0, 1, 2, 3],
+                            outputRange: ['-20deg', '-16deg', '-8deg', '0deg', '8deg', '16deg', '20deg'],
+                        }),
+                    },
+                    {
+                        scale: place.interpolate({
+                            inputRange: [-3, -2, -1, 0, 1, 2, 3],
+                            outputRange: [0.7, 0.82, 0.9, 1, 0.9, 0.82, 0.7],
+                        }),
+                    },
                 ],
             }}
             importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
@@ -236,10 +253,10 @@ function DeckCard({
                     )}
                 </View>
                 <View className="px-1 pb-0.5 pt-1" style={{ opacity: inFront ? 1 : 0 }}>
-                    <Text numberOfLines={1} className="font-sans-bold text-[11px] text-slate-900">
+                    <Text numberOfLines={1} className="font-sans-bold text-[10px] text-slate-900">
                         {product.name}
                     </Text>
-                    <Text numberOfLines={1} className="font-sans-bold text-xs" style={{ color: NAVY }}>
+                    <Text numberOfLines={1} className="font-sans-bold text-[11px]" style={{ color: NAVY }}>
                         {deckPrice(product)}
                     </Text>
                 </View>

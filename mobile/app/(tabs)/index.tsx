@@ -3,9 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import {
     Bell,
     CalendarClock,
+    ChevronRight,
     Clock,
     Flame,
-    House,
     LogIn,
     Search,
     Shirt,
@@ -49,23 +49,33 @@ const GAP = 12;
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-/** Home, or On Sale or Preorder opened on its own from the pills or View all. */
-type Mode = 'home' | 'on_sale' | 'preorder';
+/** Home, or On Sale, Preorder or Uniforms opened from the tabs or See all. */
+type Mode = 'home' | 'on_sale' | 'preorder' | 'uniforms';
 
-const PILLS: { mode: Mode; label: string; Icon: typeof House }[] = [
-    { mode: 'home', label: 'Home', Icon: House },
-    { mode: 'on_sale', label: 'On Sale', Icon: Flame },
-    { mode: 'preorder', label: 'Preorder', Icon: Clock },
+/** The tabs that show every one of their products at once. */
+type FullMode = 'on_sale' | 'preorder';
+
+/** The All Merchandise type the Uniforms tab shows (StoreType on the server). */
+const UNIFORMS = 'uniforms';
+
+const TABS: { mode: Mode; label: string }[] = [
+    { mode: 'home', label: 'Home' },
+    { mode: 'on_sale', label: 'On Sale' },
+    { mode: 'preorder', label: 'Preorder' },
+    { mode: 'uniforms', label: 'Uniforms' },
 ];
 
+const isFullMode = (mode: Mode): mode is FullMode => mode === 'on_sale' || mode === 'preorder';
+
 /**
- * Home (new look, 21 Dec 2026): the navy top with the logo, the bell, the
- * search and three pills (Home, On Sale, Preorder), then the banner with its
- * changing cards, On Sale (only while something is on sale), Preorder with
- * its countdown, Uniform Sets and All Merchandise by type. On Sale and
- * Preorder open in full under the same top. The search covers every
- * section; the hearts save items to the wishlist. When the app opens, the
- * store pop-up shows what came back in stock or is on sale (StoreSpotlight).
+ * Home (new look, 21 Dec 2026; storefront redesign, 31 Dec 2026): the white
+ * top with the logo, the search and the bell, then the banner with its five
+ * fanned cards and the tabs (Home, On Sale, Preorder, Uniforms). Home shows
+ * On Sale (only while something is on sale), Preorder with its countdown and
+ * All Merchandise by type; Uniforms shows the Uniform Sets and every uniform.
+ * The search covers every section; the hearts save items to the wishlist.
+ * When the app opens, the store pop-up shows what came back in stock or is on
+ * sale (StoreSpotlight).
  */
 export default function HomeScreen() {
     const insets = useSafeAreaInsets();
@@ -153,7 +163,7 @@ export default function HomeScreen() {
 
     // On Sale or Preorder opened on its own.
     const loadFull = useCallback(
-        async (view: Exclude<Mode, 'home'>, term: string) => {
+        async (view: FullMode, term: string) => {
             const requestNumber = ++latestFull.current;
             const sections = await request<StorefrontHome>(`/storefront${query({ view, search: term })}`);
 
@@ -206,7 +216,7 @@ export default function HomeScreen() {
             await Promise.all([
                 loadSections(term),
                 loadMerchandise(1, term, typeNow.current),
-                view === 'home' ? Promise.resolve() : loadFull(view, term),
+                isFullMode(view) ? loadFull(view, term) : Promise.resolve(),
             ]);
         } catch (caught) {
             failed(caught);
@@ -232,7 +242,7 @@ export default function HomeScreen() {
 
             loadSections(searchNow.current).catch(() => undefined);
 
-            if (modeNow.current !== 'home') {
+            if (isFullMode(modeNow.current)) {
                 loadFull(modeNow.current, searchNow.current).catch(() => undefined);
             }
 
@@ -261,7 +271,7 @@ export default function HomeScreen() {
                 searchedSections.current = search;
                 loads.push(loadSections(search));
 
-                if (mode !== 'home') {
+                if (isFullMode(mode)) {
                     loads.push(loadFull(mode, search));
                 }
             }
@@ -272,9 +282,21 @@ export default function HomeScreen() {
         }, 400);
 
         return () => clearTimeout(timer);
-        // The pill loads its own list when it is tapped.
+        // The tab loads its own list when it is tapped.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search, type, loadMerchandise, loadSections, loadFull]);
+
+    // A new type empties the grid so the old products never show under it;
+    // the search effect above loads the new ones.
+    const changeType = (next: string | null): void => {
+        if (next === type) {
+            return;
+        }
+
+        setItems([]);
+        setTotal(null);
+        setType(next);
+    };
 
     const choose = (next: Mode): void => {
         if (next === mode) {
@@ -283,17 +305,21 @@ export default function HomeScreen() {
             return;
         }
 
+        if (next === 'uniforms' || mode === 'uniforms') {
+            changeType(next === 'uniforms' ? UNIFORMS : null);
+        }
+
         setMode(next);
         setFullList(null);
         list.current?.scrollToOffset({ offset: 0, animated: false });
 
-        if (next !== 'home') {
+        if (isFullMode(next)) {
             loadFull(next, search).catch(failed);
         }
     };
 
     const toAllMerchandise = (): void => {
-        setType(null);
+        changeType(null);
 
         if (mode !== 'home') {
             setMode('home');
@@ -313,7 +339,7 @@ export default function HomeScreen() {
     };
 
     const loadMore = async (): Promise<void> => {
-        if (mode !== 'home' || loadingMore || page >= lastPage) {
+        if (isFullMode(mode) || loadingMore || total === null || page >= lastPage) {
             return;
         }
 
@@ -375,30 +401,45 @@ export default function HomeScreen() {
     const closing = soonestClose(mode === 'preorder' && fullList ? fullList : preorders, now);
     const daysLeftTag = closing ? daysLeftText(closing.at - now) : null;
 
-    // The navy top: logo, bell, search and the three pills.
+    // The white top: logo, search and bell (Sign in for a guest).
     const top = (
-        <View style={{ backgroundColor: NAVY, paddingTop: insets.top + 6 }} className="px-4 pb-3.5">
-            {isFocused && <StatusBar style="light" />}
+        <View style={{ paddingTop: insets.top + 6 }} className="bg-white px-4 pb-2">
+            {isFocused && <StatusBar style="dark" />}
             <View className="flex-row items-center gap-2.5">
-                <View className="h-[42px] w-[42px] items-center justify-center overflow-hidden rounded-[10px]" style={{ backgroundColor: YELLOW }}>
-                    <Image source={require('../../assets/sti-logo.png')} style={{ width: 37, height: 38 }} resizeMode="contain" />
+                <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-[10px]" style={{ backgroundColor: YELLOW }}>
+                    <Image source={require('../../assets/sti-logo.png')} style={{ width: 35, height: 36 }} resizeMode="contain" />
                 </View>
-                <View className="flex-1">
-                    <Text className="font-sans-bold text-lg leading-6 text-white">
-                        STI <Text style={{ color: YELLOW }}>PROWARE</Text>
-                    </Text>
-                    <Text className="font-sans text-xs text-slate-300">Official STI Merchandise</Text>
+
+                {/* The search covers every section, so it sits above them. */}
+                <View className="h-[42px] flex-1 flex-row items-center gap-2 rounded-xl bg-slate-100 px-3">
+                    <Search size={18} color="#94a3b8" />
+                    <TextInput
+                        value={search}
+                        onChangeText={setSearch}
+                        maxLength={120}
+                        placeholder="Search merchandise"
+                        placeholderTextColor="#94a3b8"
+                        autoCorrect={false}
+                        returnKeyType="search"
+                        accessibilityLabel="Search merchandise"
+                        className="flex-1 py-2 font-sans-medium text-sm text-slate-900"
+                    />
+                    {search !== '' && (
+                        <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
+                            <X size={18} color="#64748b" />
+                        </Pressable>
+                    )}
                 </View>
+
                 {user === null ? (
                     <Pressable
                         onPress={() => router.push('/login')}
                         accessibilityRole="button"
-                        className="flex-row items-center gap-1.5 rounded-lg bg-white px-3 py-2 active:bg-slate-200"
+                        className="h-[42px] flex-row items-center gap-1.5 rounded-lg px-3 active:opacity-80"
+                        style={{ backgroundColor: NAVY }}
                     >
-                        <LogIn size={16} color={NAVY} />
-                        <Text className="font-sans-bold text-sm" style={{ color: NAVY }}>
-                            Sign in
-                        </Text>
+                        <LogIn size={16} color="#ffffff" />
+                        <Text className="font-sans-bold text-sm text-white">Sign in</Text>
                     </Pressable>
                 ) : (
                     <Pressable
@@ -406,14 +447,11 @@ export default function HomeScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
                         hitSlop={6}
-                        className="h-10 w-10 items-center justify-center rounded-full active:bg-white/15"
+                        className="h-10 w-10 items-center justify-center rounded-full active:bg-slate-100"
                     >
-                        <Bell size={23} color="#ffffff" />
+                        <Bell size={24} color="#0f172a" />
                         {unreadCount > 0 && (
-                            <View
-                                className="absolute right-0 top-0 min-w-[18px] items-center rounded-full border-2 bg-red-500 px-1"
-                                style={{ borderColor: NAVY }}
-                            >
+                            <View className="absolute right-0 top-0 min-w-[18px] items-center rounded-full border-2 border-white bg-red-500 px-1">
                                 <Text className="font-sans-bold text-[10px] text-white">
                                     {unreadCount > 99 ? '99+' : unreadCount}
                                 </Text>
@@ -422,54 +460,48 @@ export default function HomeScreen() {
                     </Pressable>
                 )}
             </View>
+        </View>
+    );
 
-            {/* The search covers every section, so it sits above them. */}
-            <View className="mt-3 h-11 flex-row items-center gap-2.5 rounded-[10px] bg-white px-3.5">
-                <Search size={18} color={NAVY} />
-                <TextInput
-                    value={search}
-                    onChangeText={setSearch}
-                    maxLength={120}
-                    placeholder="Search merchandise"
-                    placeholderTextColor="#94a3b8"
-                    autoCorrect={false}
-                    returnKeyType="search"
-                    accessibilityLabel="Search merchandise"
-                    className="flex-1 py-2 font-sans-medium text-sm text-slate-900"
-                />
-                {search !== '' && (
-                    <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
-                        <X size={18} color="#64748b" />
-                    </Pressable>
-                )}
-            </View>
-
-            <View className="mt-3 flex-row gap-2">
-                {PILLS.map(({ mode: pill, label, Icon }) => {
-                    const on = mode === pill;
+    // The banner (not while searching) and the tabs, at the top of every tab.
+    const storeTop = (
+        <View className="gap-2">
+            {!isSearching && home !== null && (
+                <View className="px-4">
+                    <StoreBanner deck={home.deck ?? []} onOpen={open} onShopNow={toAllMerchandise} />
+                </View>
+            )}
+            <View className="flex-row border-b border-slate-200 px-4">
+                {TABS.map(({ mode: tab, label }) => {
+                    const on = mode === tab;
 
                     return (
                         <Pressable
-                            key={pill}
-                            onPress={() => choose(pill)}
+                            key={tab}
+                            onPress={() => choose(tab)}
                             accessibilityRole="tab"
                             accessibilityState={{ selected: on }}
-                            className={`h-[38px] flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border ${on ? 'border-white bg-white' : 'border-white/20 bg-white/10 active:bg-white/20'}`}
+                            className="flex-1 items-center pt-2.5 active:bg-slate-50"
                         >
-                            <Icon size={15} color={on ? NAVY : '#ffffff'} />
-                            <Text className={`font-sans-bold text-[13px] ${on ? '' : 'text-white'}`} style={on ? { color: NAVY } : undefined}>
-                                {label}
-                            </Text>
-                            {pill === 'preorder' && daysLeftTag && (
-                                <View
-                                    className="absolute -right-1 -top-2 rounded border-2 px-1.5"
-                                    style={{ backgroundColor: YELLOW, borderColor: NAVY }}
+                            <View>
+                                <Text
+                                    className={`text-[15px] ${on ? 'font-sans-bold' : 'font-sans-semibold text-slate-500'}`}
+                                    style={on ? { color: NAVY } : undefined}
                                 >
-                                    <Text className="font-sans-bold text-[10px]" style={{ color: NAVY }}>
-                                        {daysLeftTag}
-                                    </Text>
-                                </View>
-                            )}
+                                    {label}
+                                </Text>
+                                {tab === 'preorder' && daysLeftTag && (
+                                    <View className="absolute -right-4 -top-3 rounded px-1" style={{ backgroundColor: YELLOW }}>
+                                        <Text className="font-sans-bold text-[9px]" style={{ color: NAVY }}>
+                                            {daysLeftTag}
+                                        </Text>
+                                    </View>
+                                )}
+                            </View>
+                            <View
+                                className="mt-2.5 h-[3px] self-stretch rounded-full"
+                                style={{ backgroundColor: on ? NAVY : 'transparent' }}
+                            />
                         </Pressable>
                     );
                 })}
@@ -479,35 +511,23 @@ export default function HomeScreen() {
 
     const homeHeader = (
         <View className="gap-6 pb-1">
+            {storeTop}
+
             {error && <LoadError message={error} onRetry={loadAll} className="mx-4" shape="grid" compact={home !== null} />}
 
             {/* One loading look for the whole store, not one per section. */}
             {home === null && !error && <LoadingState className="mx-4" shape="grid" />}
 
-            {!isSearching && home !== null && (
-                <View className="px-4">
-                    <StoreBanner deck={home.deck ?? []} onOpen={open} onShopNow={toAllMerchandise} />
-                </View>
-            )}
-
             {onSale.length > 0 && (
                 <View>
-                    <SectionTitle
-                        icon={<Flame size={18} color="#dc2626" />}
-                        iconClass="bg-red-50"
-                        title="On Sale"
-                        description="Lower prices for a short time"
-                        onViewAll={() => choose('on_sale')}
-                    />
-                    <ProductRow products={onSale} width={width} onOpen={open} heartFor={heartFor} />
+                    <SectionTitle title="On Sale" onViewAll={() => choose('on_sale')} />
+                    <ProductRow products={onSale} width={width} onOpen={open} heartFor={heartFor} compact />
                 </View>
             )}
 
             {home !== null && !(isSearching && preorders.length === 0) && (
                 <View>
                     <SectionTitle
-                        icon={<Clock size={18} color={NAVY} />}
-                        iconClass="bg-indigo-50"
                         title="Preorder"
                         countdown={closing ? countdownParts(closing.at - now) : null}
                         onViewAll={preorders.length > 0 ? () => choose('preorder') : undefined}
@@ -517,20 +537,51 @@ export default function HomeScreen() {
                             <EmptyNote>No preorders right now. New items appear here before they arrive.</EmptyNote>
                         </View>
                     ) : (
-                        <ProductRow products={preorders} width={width} onOpen={open} heartFor={heartFor} />
+                        <ProductRow products={preorders} width={width} onOpen={open} heartFor={heartFor} compact />
                     )}
                 </View>
             )}
 
+            <View onLayout={(event) => (merchandiseY.current = event.nativeEvent.layout.y)}>
+                <SectionTitle title="All Merchandise" count={total !== null ? itemsText(total) : undefined} />
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 6, paddingHorizontal: SIDE }}
+                >
+                    {[{ value: null, label: 'All' }, ...(home?.types ?? [])].map((chip) => {
+                        const on = type === chip.value;
+
+                        return (
+                            <Pressable
+                                key={chip.label}
+                                onPress={() => setType(chip.value)}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: on }}
+                                className={`h-9 justify-center rounded-full border px-4 ${on ? '' : 'border-slate-300 bg-white active:bg-slate-100'}`}
+                                style={on ? { backgroundColor: NAVY, borderColor: NAVY } : undefined}
+                            >
+                                <Text className={`font-sans-bold text-[13px] ${on ? 'text-white' : 'text-slate-700'}`}>{chip.label}</Text>
+                            </Pressable>
+                        );
+                    })}
+                </ScrollView>
+            </View>
+        </View>
+    );
+
+    // Uniforms: the Uniform Sets, then every uniform on its own.
+    const uniformsHeader = (
+        <View className="gap-6 pb-1">
+            {storeTop}
+
+            {error && <LoadError message={error} onRetry={loadAll} className="mx-4" shape="grid" compact={home !== null} />}
+
+            {home === null && !error && <LoadingState className="mx-4" shape="grid" />}
+
             {home !== null && home.uniform_sets.length > 0 && (
                 <View className="px-4">
-                    <SectionTitle
-                        icon={<Shirt size={18} color={NAVY} />}
-                        iconClass="bg-indigo-50"
-                        title="Uniform Sets"
-                        description="The whole uniform in one go, in your sizes"
-                        flush
-                    />
+                    <SectionTitle title="Uniform Sets" flush />
                     <View className="gap-2.5">
                         {home.uniform_sets.map((set) => (
                             <View key={set.id} className="flex-row items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -577,54 +628,20 @@ export default function HomeScreen() {
                 </View>
             )}
 
-            <View onLayout={(event) => (merchandiseY.current = event.nativeEvent.layout.y)}>
-                <SectionTitle
-                    icon={<Store size={18} color={NAVY} />}
-                    iconClass="bg-indigo-50"
-                    title="All Merchandise"
-                    description="Uniforms, clothing and more"
-                    count={total !== null ? itemsText(total) : undefined}
-                />
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 6, paddingHorizontal: SIDE }}
-                >
-                    {[{ value: null, label: 'All' }, ...(home?.types ?? [])].map((chip) => {
-                        const on = type === chip.value;
-
-                        return (
-                            <Pressable
-                                key={chip.label}
-                                onPress={() => setType(chip.value)}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: on }}
-                                className={`h-9 justify-center rounded-lg border px-3.5 ${on ? '' : 'border-slate-200 bg-white active:bg-slate-100'}`}
-                                style={on ? { backgroundColor: NAVY, borderColor: NAVY } : undefined}
-                            >
-                                <Text className={`font-sans-bold text-[13px] ${on ? 'text-white' : 'text-slate-600'}`}>{chip.label}</Text>
-                            </Pressable>
-                        );
-                    })}
-                </ScrollView>
-            </View>
+            <SectionTitle title="Uniforms" count={total !== null ? itemsText(total) : undefined} />
         </View>
     );
 
     const fullHeader =
         mode === 'on_sale' ? (
-            <View className="gap-3 pb-1">
+            <View className="gap-6 pb-1">
+                {storeTop}
                 {error && <LoadError message={error} onRetry={loadAll} className="mx-4" shape="grid" compact={fullList !== null} />}
-                <SectionTitle
-                    icon={<Flame size={18} color="#dc2626" />}
-                    iconClass="bg-red-50"
-                    title="On Sale"
-                    description="Lower prices for a short time"
-                    count={fullList ? itemsText(fullList.length) : undefined}
-                />
+                <SectionTitle title="On Sale" count={fullList ? itemsText(fullList.length) : undefined} />
             </View>
         ) : (
             <View className="gap-1 pb-1">
+                <View className="mb-5">{storeTop}</View>
                 {error && <LoadError message={error} onRetry={loadAll} className="mx-4 mb-2" shape="grid" compact={fullList !== null} />}
                 {closing && (
                     <View className="mx-4 mt-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
@@ -653,13 +670,7 @@ export default function HomeScreen() {
                         </View>
                     </View>
                 )}
-                <SectionTitle
-                    icon={<Clock size={18} color={NAVY} />}
-                    iconClass="bg-indigo-50"
-                    title="Preorder"
-                    description="Order now, claim it when it arrives"
-                    count={fullList ? itemsText(fullList.length) : undefined}
-                />
+                <SectionTitle title="Preorder" count={fullList ? itemsText(fullList.length) : undefined} />
             </View>
         );
 
@@ -698,26 +709,46 @@ export default function HomeScreen() {
             <FlatList
                 ref={list}
                 className="flex-1"
-                data={mode === 'home' ? items : (fullList ?? [])}
+                data={isFullMode(mode) ? (fullList ?? []) : items}
                 keyExtractor={(product) => String(product.id)}
                 numColumns={2}
                 columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
-                contentContainerStyle={{ gap: GAP, paddingTop: 14, paddingBottom: 32 }}
-                ListHeaderComponent={mode === 'home' ? homeHeader : fullHeader}
+                contentContainerStyle={{ gap: GAP, paddingTop: 6, paddingBottom: 32 }}
+                ListHeaderComponent={mode === 'home' ? homeHeader : mode === 'uniforms' ? uniformsHeader : fullHeader}
                 renderItem={({ item }) => (
-                    <ProductTile product={item} width={tileWidth} onOpen={open} heart={heartFor(item)} />
+                    <ProductTile product={item} width={tileWidth} onOpen={open} heart={heartFor(item)} compact />
                 )}
                 ListEmptyComponent={
-                    mode !== 'home' ? (
+                    isFullMode(mode) ? (
                         fullList === null ? (
                             error ? null : <LoadingState className="mx-4 mt-2" shape="grid" />
                         ) : (
                             fullEmpty
                         )
-                    ) : home === null ? null : (
+                    ) : home === null ? null : total === null ? (
+                        error ? null : <LoadingState className="mx-4 mt-2" shape="grid" />
+                    ) : mode === 'uniforms' ? (
                         <View className="gap-3 px-4">
                             <EmptyNote>
-                                {isSearching && type === null && onSale.length + preorders.length + home.uniform_sets.length > 0
+                                {isSearching
+                                    ? 'No uniforms match your search. Try another name, or clear the search.'
+                                    : 'No uniforms to show right now.'}
+                            </EmptyNote>
+                            {isSearching && (
+                                <Pressable
+                                    onPress={() => setSearch('')}
+                                    accessibilityRole="button"
+                                    className="flex-row items-center gap-2 self-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 active:bg-slate-100"
+                                >
+                                    <X size={16} color="#334155" />
+                                    <Text className="font-sans-bold text-sm text-slate-700">Clear Search</Text>
+                                </Pressable>
+                            )}
+                        </View>
+                    ) : (
+                        <View className="gap-3 px-4">
+                            <EmptyNote>
+                                {isSearching && type === null && onSale.length + preorders.length > 0
                                     ? `No other merchandise matches “${search.trim()}”. The matches are above.`
                                     : isSearching
                                       ? 'No merchandise matches your search. Try another name, or choose All.'
@@ -834,19 +865,13 @@ function itemsText(count: number): string {
 }
 
 function SectionTitle({
-    icon,
-    iconClass,
     title,
-    description,
     count,
     countdown,
     onViewAll,
     flush = false,
 }: {
-    icon: React.ReactNode;
-    iconClass: string;
     title: string;
-    description?: string;
     count?: string;
     countdown?: { unit: string; value: string }[] | null;
     onViewAll?: () => void;
@@ -855,12 +880,8 @@ function SectionTitle({
 }) {
     return (
         <View className={`mb-3 flex-row items-center gap-2.5 ${flush ? '' : 'px-4'}`}>
-            <View className={`h-9 w-9 items-center justify-center rounded-lg ${iconClass}`}>{icon}</View>
             <View className="flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
-                <View className={countdown ? '' : 'flex-1'}>
-                    <Text className="font-sans-bold text-lg leading-6 text-slate-900">{title}</Text>
-                    {description && <Text className="font-sans text-xs text-slate-500">{description}</Text>}
-                </View>
+                <Text className="font-sans-bold text-lg leading-6 text-slate-900">{title}</Text>
                 {countdown && (
                     <View
                         className="flex-row gap-1"
@@ -880,10 +901,11 @@ function SectionTitle({
                 <Pressable
                     onPress={onViewAll}
                     accessibilityRole="button"
-                    accessibilityLabel={`View all: ${title}`}
-                    className="h-9 justify-center rounded-lg border border-slate-300 bg-white px-3 active:bg-slate-100"
+                    accessibilityLabel={`See all: ${title}`}
+                    className="h-9 flex-row items-center gap-0.5 rounded-lg border border-slate-300 bg-white pl-3 pr-2 active:bg-slate-100"
                 >
-                    <Text className="font-sans-bold text-[13px] text-slate-900">View all</Text>
+                    <Text className="font-sans-bold text-[13px] text-slate-900">See all</Text>
+                    <ChevronRight size={16} color="#0f172a" />
                 </Pressable>
             )}
         </View>
