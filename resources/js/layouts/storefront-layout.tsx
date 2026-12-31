@@ -2,20 +2,14 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     CalendarClock,
     ChevronDown,
-    Clock,
-    Flame,
     Heart,
-    House,
     LayoutDashboard,
     LogOut,
     Package,
     Search,
-    Shirt,
     ShoppingCart,
-    Store,
     UserRound,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import CartController from '@/actions/App/Http/Controllers/CartController';
@@ -78,18 +72,18 @@ export default function StorefrontLayout({
                             </div>
                         )}
 
-                        <main className="mx-auto max-w-7xl px-4 pt-4 pb-16 md:px-8">
+                        {/* Home's banner runs the full width; it places its own sections. */}
+                        <main
+                            className={
+                                onStorefront
+                                    ? 'pb-16'
+                                    : 'mx-auto max-w-7xl px-4 pt-4 pb-16 md:px-8'
+                            }
+                        >
                             {children}
                         </main>
 
-                        <footer className="border-t border-slate-200 bg-white">
-                            <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-sm text-slate-500 md:flex-row md:justify-between md:px-8">
-                                <p className="font-bold text-slate-700">
-                                    STI PROWARE
-                                </p>
-                                <p>Official STI merchandise</p>
-                            </div>
-                        </footer>
+                        <StorefrontFooter />
                     </div>
                 </AddToCartProvider>
             </PreorderProvider>
@@ -98,10 +92,12 @@ export default function StorefrontLayout({
 }
 
 /**
- * The store's top bar, like an online shop's: the logo, a wide search, then
- * only icons: the wishlist and the cart with their counts, the bell, and the
- * buyer's name with a menu (My Orders, My Preorders, My Wishlist, My
- * Account, Log out).
+ * The store's top bar, all navy (31 Dec 2026, the user's merged design): the
+ * logo with STI PROWARE, a wide search in the middle, then only icons: the
+ * wishlist and the cart with their counts, the bell, and the buyer's name
+ * with a menu (My Orders, My Preorders, My Wishlist, My Account, Log out).
+ * Under it, on the same navy, the store's sections and the buyer's My Orders
+ * and My Preorders buttons.
  */
 function StorefrontTopBar() {
     const {
@@ -113,11 +109,11 @@ function StorefrontTopBar() {
     const isStudent = isBuyer(auth.user);
     const onWishlist = usePage().component === 'storefront/wishlist';
     const iconButton =
-        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60';
+        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white transition outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60 active:scale-95 md:h-12 md:w-12';
 
     return (
         <header className="sticky top-0 z-20 bg-[#0b1f4d] shadow-sm">
-            <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 md:gap-5 md:px-8">
+            <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 md:h-21 md:gap-5 md:px-8">
                 <Link
                     href={home()}
                     className="flex shrink-0 items-center gap-3"
@@ -125,14 +121,16 @@ function StorefrontTopBar() {
                     <img
                         src="/images/sti-logo.png"
                         alt="STI College"
-                        className="h-11 w-11 rounded-xl object-cover shadow-sm"
+                        className="h-11 w-11 rounded-xl object-cover shadow-sm md:h-12 md:w-12"
                     />
-                    <span className="hidden text-xl font-black tracking-tight text-white md:block">
-                        PROWARE
+                    <span className="hidden text-[1.4rem] font-bold tracking-tight whitespace-nowrap text-white md:block">
+                        STI <span className="text-[#FFD400]">PROWARE</span>
                     </span>
                 </Link>
 
-                <StorefrontSearch />
+                <div className="flex min-w-0 flex-1 justify-center">
+                    <StorefrontSearch />
+                </div>
 
                 {isStudent ? (
                     <Link
@@ -206,7 +204,7 @@ function StorefrontTopBar() {
                 ) : auth.user ? (
                     <Link
                         href={dashboard()}
-                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#FFD400] px-4 text-sm font-black text-[#0b1f4d] transition hover:bg-yellow-300"
+                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#FFD400] px-4 text-sm font-black text-[#0b1f4d] transition hover:bg-yellow-300 md:h-12"
                     >
                         <LayoutDashboard size={17} />
                         <span className="hidden sm:inline">My Dashboard</span>
@@ -215,7 +213,7 @@ function StorefrontTopBar() {
                     <button
                         type="button"
                         onClick={openSignIn}
-                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-black text-slate-800 transition hover:bg-slate-50"
+                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-white px-4 text-[0.94rem] font-bold text-[#0b1f4d] transition hover:bg-blue-50 active:scale-95 md:h-12 md:px-5"
                     >
                         <MicrosoftLogo className="h-4 w-4" />
                         <span className="hidden sm:inline">Sign in</span>
@@ -227,34 +225,60 @@ function StorefrontTopBar() {
     );
 }
 
-const menu: {
-    label: string;
-    view: StorefrontFilters['view'];
-    icon: LucideIcon;
-    /** The icon's color when the section is not the one open. */
-    tone: string;
-}[] = [
-    { label: 'Home', view: null, icon: House, tone: 'text-[#16397f]' },
-    { label: 'On Sale', view: 'on_sale', icon: Flame, tone: 'text-red-600' },
-    {
-        label: 'Preorder',
-        view: 'preorder',
-        icon: Clock,
-        tone: 'text-amber-600',
-    },
-    {
-        label: 'All Merchandise',
-        view: 'merchandise',
-        icon: Store,
-        tone: 'text-teal-700',
-    },
-    {
-        label: 'Uniform Sets',
-        view: 'uniform_sets',
-        icon: Shirt,
-        tone: 'text-violet-600',
-    },
+const menu: { label: string; view: StorefrontFilters['view'] }[] = [
+    { label: 'Home', view: null },
+    { label: 'On Sale', view: 'on_sale' },
+    { label: 'Preorder', view: 'preorder' },
+    { label: 'All Merchandise', view: 'merchandise' },
+    { label: 'Uniform Sets', view: 'uniform_sets' },
 ];
+
+/**
+ * The store's navy footer (31 Dec 2026): who runs the store, and the
+ * store's sections.
+ */
+function StorefrontFooter() {
+    return (
+        <footer className="bg-[#0b1f4d] text-white/80">
+            <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-9 md:flex-row md:items-center md:justify-between md:px-8">
+                <div>
+                    <Link
+                        href={home()}
+                        className="inline-flex items-center gap-3"
+                    >
+                        <img
+                            src="/images/sti-logo.png"
+                            alt="STI College"
+                            className="h-10 w-10 rounded-xl object-cover"
+                        />
+                        <span className="text-lg font-bold text-white">
+                            STI <span className="text-[#FFD400]">PROWARE</span>
+                        </span>
+                    </Link>
+                    <p className="mt-2 text-sm">
+                        Official STI merchandise · STI College Ormoc
+                    </p>
+                </div>
+                <nav
+                    aria-label="Store sections"
+                    className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium"
+                >
+                    {menu
+                        .filter((item) => item.view !== null)
+                        .map((item) => (
+                            <Link
+                                key={item.label}
+                                href={home({ query: { view: item.view } })}
+                                className="transition hover:text-[#FFD400]"
+                            >
+                                {item.label}
+                            </Link>
+                        ))}
+                </nav>
+            </div>
+        </footer>
+    );
+}
 
 /** "Today", "1 day", "11 days": until the first preorder closes. */
 function daysLeftText(closesOn: string): string {
@@ -274,10 +298,11 @@ function daysLeftText(closesOn: string): string {
 }
 
 /**
- * The store's sections, under the top bar of every buyer page (10 Dec
- * 2026, the user's chosen design A): each with a colored icon, the open one
- * filled yellow (the new look, 13 Dec 2026), and live tags while there is a sale ("20% OFF") or open
- * preorders ("11 days" until the first one closes).
+ * The store's sections, under the top bar of every buyer page, on the same
+ * navy (31 Dec 2026): words only, the open one white with a yellow line
+ * under it, and live tags while there is a sale ("20% OFF") or open
+ * preorders ("11 days" until the first one closes). A signed-in buyer's My
+ * Orders and My Preorders are buttons at the end, always in sight.
  */
 function StoreMenu() {
     const page = usePage<{ filters?: StorefrontFilters }>();
@@ -288,11 +313,13 @@ function StoreMenu() {
               {
                   label: 'My Orders',
                   href: StudentOrderController.index(),
+                  icon: Package,
                   open: page.component === 'storefront/my-orders',
               },
               {
                   label: 'My Preorders',
                   href: StudentPreorderController.index(),
+                  icon: CalendarClock,
                   open: page.component === 'storefront/my-preorders',
               },
           ]
@@ -342,67 +369,65 @@ function StoreMenu() {
     }, [current, page.component]);
 
     return (
-        <nav aria-label="Store" className="border-b border-slate-200 bg-white">
-            <div
-                ref={row}
-                className="mx-auto flex h-[54px] max-w-7xl [scrollbar-width:none] items-center gap-1.5 overflow-x-auto px-4 md:px-8"
-            >
-                {menu.map((item) => {
-                    const open = item.view === current;
-                    const tag = tagOf(item.view);
-                    const Icon = item.icon;
+        <nav aria-label="Store" className="bg-[#0b1f4d]">
+            <div className="mx-auto max-w-7xl px-4 md:px-8">
+                <div
+                    ref={row}
+                    className="flex h-12 scrollbar-none items-center gap-6 overflow-x-auto border-t border-white/12 md:h-16 md:gap-8"
+                >
+                    {menu.map((item) => {
+                        const open = item.view === current;
+                        const tag = tagOf(item.view);
 
-                    return (
+                        return (
+                            <Link
+                                key={item.label}
+                                href={home({
+                                    query: item.view ? { view: item.view } : {},
+                                })}
+                                aria-current={open ? 'page' : undefined}
+                                className={cn(
+                                    'relative flex h-full shrink-0 items-center gap-2 text-[0.94rem] whitespace-nowrap transition md:text-[1.06rem]',
+                                    open
+                                        ? 'font-bold text-white'
+                                        : 'font-medium text-white/75 hover:text-white',
+                                )}
+                            >
+                                {item.label}
+                                {tag && (
+                                    <span
+                                        title={tag.title}
+                                        className={cn(
+                                            'rounded-full px-1.5 py-px text-[11px] font-black',
+                                            tag.className,
+                                        )}
+                                    >
+                                        {tag.text}
+                                    </span>
+                                )}
+                                {open && (
+                                    <span className="absolute inset-x-0 bottom-2 h-0.75 rounded-full bg-[#FFD400] md:bottom-3" />
+                                )}
+                            </Link>
+                        );
+                    })}
+                    {mine.map((item, index) => (
                         <Link
                             key={item.label}
-                            href={home({
-                                query: item.view ? { view: item.view } : {},
-                            })}
-                            aria-current={open ? 'page' : undefined}
+                            href={item.href}
+                            aria-current={item.open ? 'page' : undefined}
                             className={cn(
-                                'flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[0.94rem] font-extrabold whitespace-nowrap transition active:scale-95',
-                                open
-                                    ? 'bg-[#FFD400] text-[#0b1f4d]'
-                                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
+                                'flex h-9 shrink-0 items-center gap-2 rounded-xl border border-white/40 px-3.5 text-sm font-bold whitespace-nowrap text-white transition hover:bg-white/10 active:scale-95 md:h-10',
+                                index === 0 ? 'ml-auto' : '-ml-3 md:-ml-5',
+                                item.open &&
+                                    'border-[#FFD400] bg-white/15 ring-1 ring-[#FFD400]',
                             )}
                         >
-                            <Icon
-                                size={17}
-                                strokeWidth={2.3}
-                                className={open ? 'text-[#0b1f4d]' : item.tone}
-                            />
+                            <item.icon size={16} className="text-[#FFD400]" />
                             {item.label}
-                            {tag && (
-                                <span
-                                    title={tag.title}
-                                    className={cn(
-                                        'rounded-full px-1.5 py-px text-[11px] font-black',
-                                        tag.className,
-                                        open && 'ring-2 ring-white/70',
-                                    )}
-                                >
-                                    {tag.text}
-                                </span>
-                            )}
                         </Link>
-                    );
-                })}
-                {mine.map((item, index) => (
-                    <Link
-                        key={item.label}
-                        href={item.href}
-                        aria-current={item.open ? 'page' : undefined}
-                        className={cn(
-                            'flex h-10 shrink-0 items-center rounded-xl px-3.5 text-[0.94rem] font-extrabold whitespace-nowrap transition active:scale-95',
-                            index === 0 ? 'ml-auto' : 'ml-1',
-                            // Dark (user's choice 11 Dec 2026, the new look 13 Dec 2026); the open one is ringed.
-                            'bg-[#0f172a] text-white hover:bg-slate-700',
-                            item.open && 'ring-2 ring-[#FFD400] ring-offset-2',
-                        )}
-                    >
-                        {item.label}
-                    </Link>
-                ))}
+                    ))}
+                </div>
             </div>
         </nav>
     );
@@ -594,7 +619,7 @@ function StorefrontSearch() {
                 event.preventDefault();
                 search(term, { scroll: true });
             }}
-            className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-white px-4 text-slate-400 transition focus-within:ring-4 focus-within:ring-white/30"
+            className="flex h-11 w-full max-w-148 min-w-0 items-center gap-2 rounded-xl border border-transparent bg-white px-4 text-slate-400 transition focus-within:ring-4 focus-within:ring-white/30 md:h-12"
         >
             <Search size={18} className="shrink-0" />
             <input

@@ -1,9 +1,13 @@
-import { useForm, usePage } from '@inertiajs/react';
-import { ImageIcon, LoaderCircle, Shirt, X } from 'lucide-react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import { ArrowRight, ImageIcon, LoaderCircle, Shirt, X } from 'lucide-react';
 import { useState } from 'react';
 import CartController from '@/actions/App/Http/Controllers/CartController';
 import InputError from '@/components/input-error';
 import { useSignInPrompt } from '@/components/sign-in-prompt';
+import StoreSectionTitle, {
+    viewAllClasses,
+} from '@/components/store-section-title';
+import { home } from '@/routes';
 import {
     Dialog,
     DialogClose,
@@ -20,14 +24,18 @@ import { isBuyer, NOT_A_BUYER } from '@/lib/roles';
 
 /**
  * The Uniform Sets section of the storefront: each course's whole uniform
- * in one go, at what its top and bottom cost. Buy the Set opens the picker
- * (a signed-out visitor is asked to sign in first). Hidden when no set is
- * for sale.
+ * in one go, at what its top and bottom cost (31 Dec 2026, the user's
+ * design A): a photo card with the set's name, its pieces and its price in
+ * big yellow letters. Buy the Set opens the picker (a signed-out visitor is
+ * asked to sign in first). Hidden when no set is for sale.
  */
 export default function UniformSetSection({
     sets,
+    viewAll = false,
 }: {
     sets: StorefrontUniformSet[];
+    /** On Home: a View all button opening the section on its own. */
+    viewAll?: boolean;
 }) {
     const { auth } = usePage<{ auth: { user: User | null } }>().props;
     const openSignIn = useSignInPrompt();
@@ -41,57 +49,66 @@ export default function UniformSetSection({
         <section
             id="uniform-sets"
             aria-label="Uniform Sets"
-            className="scroll-mt-30"
+            className="scroll-mt-40"
         >
-            <h2 className="mb-2.5 flex items-center gap-2.5 text-xl font-black tracking-tight text-slate-900">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0b1f4d] text-white">
-                    <Shirt className="size-5" />
-                </span>
-                Uniform Sets
-            </h2>
+            <StoreSectionTitle
+                title="Uniform Sets"
+                lead="A course's whole uniform at one price."
+                actions={
+                    viewAll && (
+                        <Link
+                            href={home({ query: { view: 'uniform_sets' } })}
+                            aria-label="View all: Uniform Sets"
+                            className={viewAllClasses}
+                        >
+                            View all
+                            <ArrowRight size={17} />
+                        </Link>
+                    )
+                }
+            />
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {sets.map((set) => (
                     <article
                         key={set.id}
-                        className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                        className="group relative flex h-80 flex-col justify-end overflow-hidden rounded-3xl bg-slate-200 text-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/15"
                     >
-                        <div className="flex aspect-square items-center justify-center bg-slate-100 text-slate-300">
-                            {set.photo_url ? (
-                                <img
-                                    src={set.photo_url}
-                                    alt=""
-                                    loading="lazy"
-                                    className="h-full w-full object-cover"
-                                />
-                            ) : (
-                                <ImageIcon size={36} />
-                            )}
-                        </div>
-                        <div className="flex flex-1 flex-col gap-2 p-3">
-                            <h3 className="text-sm leading-5 font-bold text-slate-900">
-                                {set.name}
-                            </h3>
-                            <p className="text-xs leading-5 text-slate-500">
+                        {set.photo_url ? (
+                            <img
+                                src={set.photo_url}
+                                alt=""
+                                loading="lazy"
+                                className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                        ) : (
+                            <ImageIcon
+                                size={40}
+                                className="absolute inset-0 m-auto text-slate-400"
+                            />
+                        )}
+                        <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,31,77,0)_25%,rgba(11,31,77,0.95)_100%)]" />
+
+                        <div className="relative p-5">
+                            <h3 className="text-xl font-bold">{set.name}</h3>
+                            <p className="mt-0.5 text-sm leading-5 text-white/80">
                                 {set.options
                                     .map(
                                         (option) =>
-                                            `${option.label}: ${option.top.kind} + ${option.bottoms.map((bottom) => bottom.kind).join(' or ')}`,
+                                            `${option.top.kind} + ${option.bottoms.map((bottom) => bottom.kind).join(' or ')}`,
                                     )
-                                    .join(' · ')}
+                                    .join(', or ')}
                             </p>
-                            <p className="flex items-baseline gap-1">
+                            <p className="mt-2 flex items-baseline gap-1 whitespace-nowrap text-[#FFD400]">
                                 {set.price_from && (
-                                    <span className="text-xs text-slate-500">
+                                    <span className="text-sm font-semibold">
                                         From
                                     </span>
                                 )}
-                                <span className="text-base font-black text-[#0b1f4d]">
+                                <span className="text-xl font-bold">
                                     {formatPeso(set.price_centavos)}
                                 </span>
-                                <span className="text-xs text-slate-500">
-                                    / set
-                                </span>
+                                <span className="text-sm">/ set</span>
                             </p>
                             <button
                                 type="button"
@@ -100,7 +117,7 @@ export default function UniformSetSection({
                                         ? openSignIn()
                                         : setBuying(set)
                                 }
-                                className="mt-auto inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0f172a] px-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]"
+                                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#FFD400] px-4 text-sm font-bold text-[#0b1f4d] shadow-sm transition hover:bg-yellow-300 active:scale-95"
                             >
                                 <Shirt size={16} />
                                 Buy the Set
