@@ -179,7 +179,7 @@ export default function Dashboard({
                     />
                 </Cards>
 
-                <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+                <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_24rem]">
                     <DashboardSalesGraph data={salesGraph} />
                     <Highlights data={stockCards} onOpen={setOpen} />
                 </div>
