@@ -7,28 +7,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Aptos, the Microsoft 365 font, on the website as in the phone app (31 Dec
-   2026): a regular and a bold, so medium text is regular and semibold or
-   heavier is bold. */
-@font-face {
-    font-family: 'Aptos';
-    font-weight: 100 500;
-    font-style: normal;
-    font-display: swap;
-    src: url('../fonts/Aptos-Regular.ttf') format('truetype');
-}
-
-@font-face {
-    font-family: 'Aptos';
-    font-weight: 600 900;
-    font-style: normal;
-    font-display: swap;
-    src: url('../fonts/Aptos-Bold.ttf') format('truetype');
-}
-
+/* The website's font (31 Dec 2026): the iPhone's own font (SF Pro) on Apple
+   devices, and Inter, its look-alike, everywhere else. */
 @theme {
     --font-sans:
-        'Aptos', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter',
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
@@ -172,15 +156,23 @@
     }
 }
 
-/* The buyers' pages are a size smaller on a computer (8 Dec 2026): text,
-   photos, buttons and spacing together. Staff pages keep their size. */
+/* The buyers' pages are a size smaller on a computer (8 Dec 2026, and 10%
+   smaller again on 31 Dec): text, photos, buttons and spacing together. */
 @media (min-width: 768px) {
     html:has([data-store-page]) {
-        font-size: 87.5%;
+        font-size: 78.75%;
     }
 }
 
-/* The staff pages in the new look (11 Dec 2026): navy around the page, and Aptos, pop-ups included. */
+/* The staff pages (Specialist, School Admin, Cashier) are a little smaller on
+   a computer (31 Dec 2026): text, buttons, cards and spacing together. */
+@media (min-width: 768px) {
+    html:has([data-staff-page]) {
+        font-size: 90%;
+    }
+}
+
+/* The staff pages in the new look (11 Dec 2026): navy around the page, and the website's font, pop-ups included. */
 html:has([data-new-look]) {
     background-color: #0b1f4d;
 }

@@ -48,6 +48,12 @@ export default defineConfig({
                     subsets: ['latin', 'latin-ext'],
                     preload: false,
                 }),
+                // The website's font where the iPhone font (SF Pro) is not
+                // on the device: Windows and Android.
+                bunny('Inter', {
+                    weights: [400, 500, 600, 700],
+                    subsets: ['latin', 'latin-ext'],
+                }),
             ],
         }),
         inertia(),

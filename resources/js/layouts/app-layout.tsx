@@ -27,6 +27,7 @@ export default function AppLayout({
         return (
             <div
                 data-new-look
+                data-staff-page
                 className="min-h-screen bg-[#0b1f4d] text-slate-950"
             >
                 {!menuHidden && <AppSidebar newLook />}
@@ -51,7 +52,7 @@ export default function AppLayout({
     }
 
     return (
-        <div className="min-h-screen bg-[#F3F7FA]">
+        <div data-staff-page className="min-h-screen bg-[#F3F7FA]">
             <AppSidebar />
             <StaffTopBar />
 

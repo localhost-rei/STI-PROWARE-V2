@@ -246,12 +246,12 @@ function Row({
                 <Icon size={18} />
             </span>
             <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] leading-4.25 text-slate-500">
+                <p className="truncate text-[0.8125rem] leading-4.25 text-slate-500">
                     {title}
                 </p>
                 <p
                     className={cn(
-                        'truncate text-[15.5px] leading-5.25 font-semibold',
+                        'truncate text-[0.96875rem] leading-5.25 font-semibold',
                         empty && 'text-slate-400',
                     )}
                     title={value}
@@ -259,7 +259,7 @@ function Row({
                     {value}
                 </p>
                 <p
-                    className="truncate text-[13px] leading-4.25 text-slate-500"
+                    className="truncate text-[0.8125rem] leading-4.25 text-slate-500"
                     title={detail}
                 >
                     {detail}
